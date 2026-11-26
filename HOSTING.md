@@ -9,6 +9,8 @@ LendLedger supports Neon PostgreSQL for hosted deployment and SQLite for local d
 4. Deploy the updated repository. The app creates/updates its tables automatically at startup.
 5. Keep `COOKIE_SECURE=1` for HTTPS. Set `ALLOW_SIGNUP=0` after account creation if you want to close public registration.
 
+**Important:** Setting `DATABASE_URL` switches the app to Neon; it does not copy records from an existing SQLite database. The Neon tables start empty. Create your account again in the Neon-backed app, and only migrate existing records using a separately verified export/import. Do not delete the old deployment or SQLite files until you have confirmed what data you need.
+
 No Render persistent disk is needed when `DATABASE_URL` points to Neon. The app uses Neon PostgreSQL for users, sessions, loans, payments and audit records.
 
 ## Local development
