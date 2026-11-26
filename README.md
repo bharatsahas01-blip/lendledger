@@ -2,10 +2,12 @@
 
 ## Run on your computer
 1. You need Node.js 22.13 or newer (check with `node -v`).
-2. Unzip, open the folder in VS Code, open Terminal > New Terminal, and run `node app.js`.
-3. Open http://127.0.0.1:8000, create an account, and click "Load sample data" to try it.
+2. Unzip, open the folder in VS Code, and run `npm install`.
+3. Run `node app.js`.
+4. Open http://127.0.0.1:8000, create an account, and click "Load sample data" to try it.
+5. Local mode uses SQLite. To use Neon locally, set `DATABASE_URL` to your Neon connection string before starting.
 
-No packages to install. Data is stored in `data/lendledger.db`.
+The `pg` package is used for Neon PostgreSQL. Without `DATABASE_URL`, local development uses SQLite at `data/lendledger.db`.
 
 ## Features
 - Separate account per lender. Each sees only their own borrowers, payments, exports and activity.
@@ -45,7 +47,7 @@ customer terms.
 |---|---|---|
 | ALLOW_SIGNUP | 1 | Set 0 after creating your customers' accounts |
 | COOKIE_SECURE | 0 | Set 1 when served over HTTPS |
-| DB_PATH | data/lendledger.db | Database location |
+| DB_PATH | data/lendledger.db | Local SQLite database path (only when DATABASE_URL is not set) |\n| DATABASE_URL | unset | Neon PostgreSQL connection string; set this on Render |
 | HOST, PORT | 127.0.0.1, 8000 | Local server address |
 
 ## Tests

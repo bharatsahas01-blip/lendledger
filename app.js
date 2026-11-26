@@ -1,374 +1,199 @@
 'use strict';
-/* LendLedger web app. Node.js built-ins only.  Run:  node app.js */
-const http = require('node:http');
-const fs = require('node:fs');
-const path = require('node:path');
-const crypto = require('node:crypto');
-const { open } = require('./db');
-const { hashPassword, checkPassword } = require('./auth');
-const { LoanError, addMonths, evaluate, pct } = require('./engine');
-const demo = require('./demo');
+const $ = (s, el = document) => el.querySelector(s);
+const root = $('#root'), dlg = $('#dlg');
+let me = null, data = null, filter = {q: '', status: '', sort: 'dpd', dir: -1};
 
-const SESSION_SECONDS = 60 * 60 * 12;
-const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
-const PHONE = /^\+?[0-9][0-9 \-]{7,17}$/;
-const FAILS = new Map();
-const DUMMY_HASH = hashPassword('not-a-real-password');
-const db = open();
+// All user text goes through esc() before it is placed in HTML.
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+const rs = p => '₹' + (p / 100).toLocaleString('en-IN', {maximumFractionDigits: 2});
+const dt = s => s ? new Date(s + 'T00:00:00').toLocaleDateString('en-IN', {day: '2-digit', month: 'short', year: 'numeric'}) : '—';
+const basis = l => `${l.roi}% ${l.period === 'once' ? 'one-time' : 'per ' + l.period}`;
+const LATE = {Current: 'On time', 'SMA-0': '1–30 days late', 'SMA-1': '31–60 days late', 'SMA-2': '61–90 days late', NPA: '90+ days late', Closed: 'Closed'};
+const tag = l => `<span class="tag ${l.bucket}">${LATE[l.bucket]}</span>`;
+const meter = p => `<div class="meter ${p >= 100 ? 'done' : ''}"><i style="width:${Math.min(p, 100)}%"></i></div>`;
 
-const today = () => new Date(Date.now() + 5.5 * 36e5).toISOString().slice(0, 10); // India time
-const flag = (name, def = '0') => (process.env[name] ?? def) === '1';
-const now = () => Math.floor(Date.now() / 1000);
-const tokenHash = t => crypto.createHash('sha256').update(t).digest('hex');
-const get = (sql, ...a) => db.prepare(sql).get(...a);
-const all = (sql, ...a) => db.prepare(sql).all(...a);
-const run = (sql, ...a) => db.prepare(sql).run(...a);
+function toast(m) { const t = $('#toast'); t.textContent = m; t.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => t.style.display = 'none', 3500); }
+async function call(path, method = 'GET', body) {
+  const r = await fetch('/api/' + path, {method, headers: {'X-App': 'lendledger', 'Content-Type': 'application/json'}, body: body && JSON.stringify(body)});
+  const j = await r.json().catch(() => ({}));
+  if (r.status === 401 && path !== 'login') { me = data = null; dlg.close(); showAuth(); }
+  if (!r.ok) throw new Error(j.error || 'Request failed');
+  return j;
+}
+const safely = fn => async (...a) => { try { await fn(...a); } catch (e) { toast(e.message); } };
 
-class HttpError extends Error {
-  constructor(status, message) { super(message); this.status = status; }
+async function showAuth(signup = false) {
+  const cfg = await (await fetch('/api/config')).json();
+  root.innerHTML = `<div class="auth"><form id="auth"><div class="logo">Lend<span>Ledger</span></div>
+  <p>${signup ? 'Create your private lender account' : 'Sign in to your borrower tracker'}</p><div class="err" hidden></div>
+  ${signup ? '<label>Your name<input name="name" required maxlength="100"></label><label>Business name<input name="business" maxlength="100"></label>' : ''}
+  <label>Email<input name="email" type="email" required autocomplete="username"></label>
+  <label>Password<input name="password" type="password" required ${signup ? 'minlength="8"' : ''} autocomplete="${signup ? 'new-password' : 'current-password'}"></label>
+  <button class="btn">${signup ? 'Create account' : 'Sign in'}</button>
+  ${cfg.signup ? `<a href="#" id="swap">${signup ? 'I already have an account' : 'Create a new account'}</a>` : ''}</form></div>`;
+  if ($('#swap')) $('#swap').onclick = e => { e.preventDefault(); showAuth(!signup); };
+  submit($('#auth'), async v => { await call(signup ? 'signup' : 'login', 'POST', v); location.hash = '#overview'; await start(); });
 }
-const bad = m => new HttpError(400, m);
-
-// ---------- validation ----------
-function text(d, key, limit = 200, required = false, label = key) {
-  const v = String(d[key] ?? '').trim();
-  if (required && !v) throw bad(label + ' is required.');
-  if (v.length > limit) throw bad(label + ' is too long.');
-  return v;
-}
-function money(d, key, label, minimum = 1) {
-  const v = Number(d[key] || 0);
-  if (!Number.isFinite(v)) throw bad(label + ' must be a number.');
-  const paise = Math.round(v * 100);
-  if (paise < minimum || paise > 1e12) throw bad(label + ' is out of range.');
-  return paise;
-}
-function day(value, label) {
-  const s = String(value);
-  const ok = /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s)) && new Date(s).toISOString().startsWith(s);
-  if (!ok) throw bad(label + ' must be a valid date.');
-  if (s < '2000' || s >= '2101') throw bad(label + ' is out of range.');
-  return s;
-}
-function phone(d, key, label, required) {
-  const v = text(d, key, 20, required, label);
-  if (v && !PHONE.test(v)) throw bad(label + ' is not a valid phone number.');
-  return v;
-}
-function choice(d, key, options) {
-  if (!options.includes(d[key])) throw bad(`Invalid value for ${key}.`);
-  return d[key];
-}
-function cleanLoan(d) {
-  const number = v => String(v ?? '').trim() === '' ? NaN : Number(v);
-  const roi = number(d.roi), tenure = number(d.tenure);
-  if (!Number.isFinite(roi) || !Number.isInteger(tenure)) throw bad('ROI and tenure must be numbers.');
-  if (roi < 0 || roi > 200) throw bad('ROI must be between 0 and 200.');
-  if (tenure < 1 || tenure > 360) throw bad('Tenure must be 1 to 360 months.');
-  const start = day(d.start, 'Start date');
-  if (start > today()) throw bad('Start date cannot be in the future.');
-  return {
-    name: text(d, 'name', 100, true, 'Borrower name'), phone: phone(d, 'phone', 'Phone', true),
-    followup: d.followup ? day(d.followup, 'Next follow-up date') : '',
-    address: text(d, 'address', 300), principal: money(d, 'principal', 'Principal'), roi, tenure, start,
-    period: choice(d, 'period', ['month', 'year', 'once']), method: choice(d, 'method', ['reducing', 'flat']),
-    collateral_type: text(d, 'collateral_type', 40) || 'None', collateral_desc: text(d, 'collateral_desc', 300),
-    collateral_value: money(d, 'collateral_value', 'Collateral value', 0),
-    guarantor_name: text(d, 'guarantor_name', 100),
-    guarantor_phone: phone(d, 'guarantor_phone', 'Guarantor phone', false), notes: text(d, 'notes', 1000),
+function submit(form, fn) {
+  form.onsubmit = async e => {
+    e.preventDefault();
+    const btn = e.submitter; if (btn) btn.disabled = true;
+    try { await fn(Object.fromEntries(new FormData(form))); }
+    catch (x) { const el = $('.err', form); el.textContent = x.message; el.hidden = false; }
+    finally { if (btn) btn.disabled = false; }
   };
 }
-
-// ---------- data access: every query is scoped to the signed-in user ----------
-function getLoan(uid, id) {
-  const loan = get('SELECT * FROM loans WHERE id=? AND user_id=?', id, uid);
-  if (!loan) throw new HttpError(404, 'Loan not found.');
-  return loan;
-}
-const getPayments = id => all('SELECT * FROM payments WHERE loan_id=?', id);
-function compute(loan, payments) {
-  try { return evaluate(loan, payments, today()); } catch (e) { if (e instanceof LoanError) throw bad(e.message); throw e; }
-}
-function view(loan, result, detail = false) {
-  const { user_id, ...out } = loan;
-  const r = { ...result };
-  if (!detail) { delete r.charges; delete r.ledger; }
-  return { ...out, ...r };
-}
-function allLoans(uid) {
-  const pays = new Map();
-  for (const p of all('SELECT p.* FROM payments p JOIN loans l ON l.id=p.loan_id WHERE l.user_id=?', uid)) {
-    if (!pays.has(p.loan_id)) pays.set(p.loan_id, []);
-    pays.get(p.loan_id).push(p);
-  }
-  return all('SELECT * FROM loans WHERE user_id=? ORDER BY id DESC', uid).map(l => [l, compute(l, pays.get(l.id) || [])]);
-}
-const log = (uid, action, detail) => run('INSERT INTO audit(user_id,action,detail) VALUES(?,?,?)', uid, action, detail);
-function insertLoan(uid, data) {
-  run('UPDATE users SET loan_seq=loan_seq+1 WHERE id=?', uid);
-  const code = 'LN-' + String(get('SELECT loan_seq FROM users WHERE id=?', uid).loan_seq).padStart(4, '0');
-  const row = { ...data, user_id: uid, code };
-  const keys = Object.keys(row);
-  const r = run(`INSERT INTO loans(${keys.join(',')}) VALUES(${keys.map(() => '?').join(',')})`, ...Object.values(row));
-  return { id: Number(r.lastInsertRowid), code };
-}
-function dashboard(uid) {
-  const items = allLoans(uid), date = today();
-  const t = {};
-  for (const k of ['outstanding', 'interest_paid', 'principal_paid', 'interest_due', 'overdue_amount',
-    'total_received', 'fallen', 'fallen_paid', 'beyond_breakeven']) t[k] = items.reduce((s, [, r]) => s + r[k], 0);
-  const count = f => items.filter(([l, r]) => f(l, r)).length;
-  const outstandingWhere = f => items.filter(([l, r]) => f(l, r)).reduce((s, [, r]) => s + r.outstanding, 0);
-  t.disbursed = items.reduce((s, [l]) => s + l.principal, 0);
-  t.loans = items.length;
-  t.active = count((l, r) => r.status !== 'Closed');
-  t.overdue_loans = count((l, r) => r.status === 'Overdue');
-  t.broke_even = count((l, r) => r.cover_pct >= 100);
-  t.cover_pct = t.disbursed ? pct(t.interest_paid, t.disbursed) : 0;
-  for (const d of [30, 90]) t['par' + d] = t.outstanding ? pct(outstandingWhere((l, r) => r.dpd > d), t.outstanding) : 0;
-  t.efficiency = t.fallen ? pct(t.fallen_paid, t.fallen) : null;
-  t.secured = outstandingWhere(l => l.collateral_type !== 'None');
-  const buckets = ['Current', 'SMA-0', 'SMA-1', 'SMA-2', 'NPA'].map(name => ({ name,
-    count: count((l, r) => r.bucket === name), outstanding: outstandingWhere((l, r) => r.bucket === name) }));
-  const first = date.slice(0, 8) + '01';
-  const months = Array.from({ length: 12 }, (_, n) => ({ month: addMonths(first, n - 11).slice(0, 7), given: 0, principal: 0, interest: 0 }));
-  const index = new Map(months.map(m => [m.month, m]));
-  for (const [l, r] of items) {
-    const m = index.get(l.start.slice(0, 7));
-    if (m) m.given += l.principal;
-    for (const p of r.ledger) {
-      const pm = index.get(p.date.slice(0, 7));
-      if (pm) { pm.principal += p.to_principal; pm.interest += p.to_interest; }
-    }
-  }
-  return { today: date, totals: t, buckets, months, loans: items.map(([l, r]) => view(l, r)) };
-}
-function csvExport(uid) {
-  const safe = v => /^[=+\-@\t\r]/.test(String(v)) ? "'" + v : String(v); // stop spreadsheet formula injection
-  const cell = v => /[",\r\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v);
-  const rs = p => (p / 100).toFixed(2);
-  const rows = [['Loan ID', 'Name', 'Phone', 'Principal', 'ROI %', 'ROI basis', 'Start date', 'Next follow-up',
-    'Status', 'Days overdue', 'Overdue amount', 'Principal outstanding', 'Interest paid', 'Interest due',
-    'Interest cover %', 'Collateral', 'Guarantor', 'Guarantor phone']];
-  for (const [l, r] of allLoans(uid)) {
-    rows.push([l.code, safe(l.name), safe(l.phone), rs(l.principal), l.roi, l.period, l.start, l.followup,
-      r.status, r.dpd, rs(r.overdue_amount), rs(r.outstanding), rs(r.interest_paid), rs(r.interest_due),
-      r.cover_pct, safe(l.collateral_type), safe(l.guarantor_name),
-      safe(l.guarantor_phone)]);
-  }
-  return rows.map(r => r.map(cell).join(',')).join('\r\n') + '\r\n';
+function modal(title, inner, action, fn) {
+  dlg.innerHTML = `<form><h2>${esc(title)}</h2>${inner}<div class="err" hidden></div><div class="actions"><button type="button" class="btn alt" id="cancel">Cancel</button><button class="btn">${esc(action)}</button></div></form>`;
+  $('#cancel', dlg).onclick = () => dlg.close();
+  submit($('form', dlg), fn);
+  dlg.showModal();
+  return $('form', dlg);
 }
 
-// ---------- API ----------
-function api(req, method, url, body, headers) {
-  const ip = req.socket.remoteAddress || '';
-  const token = /(?:^|;\s*)sid=([A-Za-z0-9_-]+)/.exec(req.headers.cookie || '')?.[1] || '';
-  const setCookie = (value, age) => {
-    headers['Set-Cookie'] = `sid=${value}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${age}` + (flag('COOKIE_SECURE') ? '; Secure' : '');
-  };
-  const signIn = uid => {
-    const t = crypto.randomBytes(32).toString('base64url');
-    run('DELETE FROM sessions WHERE expires<?', now());
-    run('INSERT INTO sessions VALUES(?,?,?)', tokenHash(t), uid, now() + SESSION_SECONDS);
-    setCookie(t, SESSION_SECONDS);
-  };
-  const is = (m, p) => method === m && url === p;
-  const password = v => {
-    const pw = String(v ?? '');
-    if (pw.length < 8 || pw.length > 128) throw bad('Password must be 8 to 128 characters.');
-    return pw;
-  };
-
-  if (is('GET', '/api/config')) return { signup: flag('ALLOW_SIGNUP', '1') };
-  if (is('POST', '/api/signup')) {
-    if (!flag('ALLOW_SIGNUP', '1')) throw new HttpError(403, 'Sign-up is turned off. Ask your provider for an account.');
-    const email = text(body, 'email', 120, true, 'Email').toLowerCase();
-    if (!EMAIL.test(email)) throw bad('Enter a valid email.');
-    const pw = password(body.password);
-    const name = text(body, 'name', 100, true, 'Name'), business = text(body, 'business', 100);
-    if (get('SELECT 1 FROM users WHERE email=?', email)) throw new HttpError(409, 'An account with this email already exists.');
-    const r = run('INSERT INTO users(name,business,email,password) VALUES(?,?,?,?)', name, business, email, hashPassword(pw));
-    signIn(Number(r.lastInsertRowid));
-    return { ok: true };
-  }
-  if (is('POST', '/api/login')) {
-    const email = text(body, 'email', 120, true, 'Email').toLowerCase();
-    const key = ip + '|' + email;
-    const recent = (FAILS.get(key) || []).filter(t => t > now() - 900);
-    if (recent.length >= 5) throw new HttpError(429, 'Too many attempts. Try again in 15 minutes.');
-    const u = get('SELECT * FROM users WHERE email=?', email);
-    const ok = checkPassword(String(body.password ?? '').slice(0, 128), u ? u.password : DUMMY_HASH);
-    if (!(u && ok)) {
-      FAILS.set(key, [...recent, now()]);
-      throw new HttpError(401, 'Wrong email or password.');
-    }
-    FAILS.delete(key);
-    signIn(u.id);
-    return { ok: true };
-  }
-
-  // Everything below needs a valid session.
-  const user = token ? get('SELECT u.* FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token=? AND s.expires>?', tokenHash(token), now()) : null;
-  if (!user) throw new HttpError(401, 'Please sign in.');
-  const uid = user.id;
-
-  if (is('GET', '/api/me')) return { name: user.name, business: user.business, email: user.email };
-  if (is('POST', '/api/logout')) {
-    run('DELETE FROM sessions WHERE token=?', tokenHash(token));
-    setCookie('', 0);
-    return { ok: true };
-  }
-  if (is('POST', '/api/password')) {
-    if (!checkPassword(String(body.old ?? '').slice(0, 128), user.password)) throw bad('Current password is wrong.');
-    run('UPDATE users SET password=? WHERE id=?', hashPassword(password(body.new)), uid);
-    run('DELETE FROM sessions WHERE user_id=?', uid);
-    signIn(uid);
-    log(uid, 'Password changed', '');
-    return { ok: true };
-  }
-  if (is('GET', '/api/dashboard')) return dashboard(uid);
-  if (is('GET', '/api/activity')) return all('SELECT at,action,detail FROM audit WHERE user_id=? ORDER BY id DESC LIMIT 100', uid);
-  if (is('GET', '/api/export.csv')) {
-    headers['Content-Disposition'] = `attachment; filename="loans-${today()}.csv"`;
-    return csvExport(uid);
-  }
-  if (is('POST', '/api/demo')) {
-    if (get('SELECT 1 FROM loans WHERE user_id=?', uid)) throw bad('Sample data can only be added to an empty account.');
-    for (const [data, pays] of demo.build(today())) {
-      const { id } = insertLoan(uid, cleanLoan(data));
-      for (const [date, rupees] of pays) {
-        run('INSERT INTO payments(loan_id,date,amount,kind,mode,note) VALUES(?,?,?,?,?,?)', id, date, rupees * 100, 'auto', 'UPI', 'Sample');
-      }
-    }
-    log(uid, 'Sample data added', '');
-    return { ok: true };
-  }
-  if (is('DELETE', '/api/demo')) {
-    run('DELETE FROM loans WHERE user_id=? AND notes=?', uid, demo.MARK);
-    log(uid, 'Sample data removed', '');
-    return { ok: true };
-  }
-  if (is('POST', '/api/loans')) {
-    const data = cleanLoan(body);
-    const { id, code } = insertLoan(uid, data);
-    log(uid, 'Loan created', `${code} ${data.name} Rs ${(data.principal / 100).toFixed(2)}`);
-    return { id };
-  }
-
-  const m = /^\/api\/loans\/(\d{1,12})(\/payments(?:\/(\d{1,12}))?)?$/.exec(url);
-  if (m) {
-    const loan = getLoan(uid, Number(m[1]));
-    const lid = loan.id;
-    const describe = p => `${loan.code} Rs ${(p.amount / 100).toFixed(2)} on ${p.date}`;
-    if (!m[2]) {
-      if (method === 'GET') return view(loan, compute(loan, getPayments(lid)), true);
-      if (method === 'PUT') {
-        const data = cleanLoan(body), pays = getPayments(lid);
-        if (pays.some(p => p.date < data.start)) throw bad('A payment is dated before this start date.');
-        compute({ ...loan, ...data }, pays);
-        run(`UPDATE loans SET ${Object.keys(data).map(k => k + '=?').join(',')} WHERE id=? AND user_id=?`, ...Object.values(data), lid, uid);
-        log(uid, 'Loan edited', loan.code);
-        return { ok: true };
-      }
-      if (method === 'DELETE') {
-        run('DELETE FROM loans WHERE id=? AND user_id=?', lid, uid);
-        log(uid, 'Loan deleted', `${loan.code} ${loan.name}`);
-        return { ok: true };
-      }
-    } else if (!m[3] && method === 'POST') {
-      const d = day(body.date, 'Payment date');
-      if (d > today() || d < loan.start) throw bad('Payment date must be between the start date and today.');
-      const p = { date: d, amount: money(body, 'amount', 'Amount'), kind: choice(body, 'kind', ['auto', 'principal', 'interest']),
-        mode: text(body, 'mode', 30) || 'Cash', note: text(body, 'note', 200) };
-      const r = run('INSERT INTO payments(loan_id,date,amount,kind,mode,note) VALUES(?,?,?,?,?,?)', lid, p.date, p.amount, p.kind, p.mode, p.note);
-      compute(loan, getPayments(lid)); // throws and rolls back if invalid
-      log(uid, 'Payment added', describe(p));
-      return { id: Number(r.lastInsertRowid) };
-    } else if (m[3] && method === 'DELETE') {
-      const p = get('SELECT * FROM payments WHERE id=? AND loan_id=?', Number(m[3]), lid);
-      if (!p) throw new HttpError(404, 'Payment not found.');
-      run('DELETE FROM payments WHERE id=?', p.id);
-      compute(loan, getPayments(lid));
-      log(uid, 'Payment deleted', describe(p));
-      return { ok: true };
-    }
-  }
-  throw new HttpError(404, 'Not found.');
+async function start() {
+  try { me = await call('me'); } catch { return; }
+  await route();
 }
+const route = safely(async () => {
+  if (!me) return;
+  const [page, id] = location.hash.slice(1).split('/');
+  const current = ['borrowers', 'loan', 'activity', 'account'].includes(page) ? page : 'overview';
+  root.innerHTML = `<header><div class="logo">Lend<span>Ledger</span></div><nav>${[['overview', 'Overview'], ['borrowers', 'Borrowers'], ['activity', 'Activity'], ['account', 'Account']]
+    .map(([k, n]) => `<a href="#${k}" class="${k === current || (k === 'borrowers' && current === 'loan') ? 'on' : ''}">${n}</a>`).join('')}</nav>
+    <div class="who"><b>${esc(me.business || me.name)}</b><br>${esc(me.email)}</div><button class="btn small" id="out">Sign out</button></header><main></main>`;
+  $('#out').onclick = safely(async () => { await call('logout', 'POST'); me = data = null; filter.q = filter.status = ''; await showAuth(); });
+  const main = $('main');
+  if (current === 'loan') return loanPage(main, id);
+  if (current === 'activity') return activity(main);
+  if (current === 'account') return account(main);
+  data = await call('dashboard');
+  current === 'borrowers' ? borrowers(main) : overview(main);
+});
+window.onhashchange = () => { dlg.close(); route(); };
 
-// ---------- HTTP ----------
-const TYPES = { 'index.html': 'text/html', 'app.js': 'text/javascript', 'app.css': 'text/css' };
-
-function readBody(req) {
-  return new Promise((resolve, reject) => {
-    const chunks = [];
-    let size = 0;
-    req.on('data', c => { size += c.length; if (size <= 20000) chunks.push(c); });
-    req.on('end', () => size > 20000 ? reject(new HttpError(413, 'Request too large.')) : resolve(Buffer.concat(chunks).toString()));
-    req.on('error', reject);
+const kpi = (label, value, note) => `<div class="card kpi"><small>${label}</small><b>${value}</b><em>${note}</em></div>`;
+function emptyState(main) {
+  main.innerHTML = `<div class="card empty"><h2>Add your first loan</h2><p>Your records are visible only to your account.</p>
+  <button class="btn" id="add">+ New loan</button> <button class="btn alt" id="demo">Load sample data</button></div>`;
+  $('#add').onclick = () => loanForm();
+  $('#demo').onclick = safely(async () => { await call('demo', 'POST'); await route(); });
+}
+function chart(months) {
+  const max = Math.max(1, ...months.map(m => Math.max(m.given, m.principal + m.interest)));
+  let s = '';
+  months.forEach((m, i) => {
+    const x = 20 + i * 48, h = v => v / max * 160, label = new Date(m.month + '-01T00:00:00').toLocaleDateString('en-IN', {month: 'short'});
+    const bar = (bx, y, v, color, n) => `<rect x="${bx}" y="${y}" width="15" height="${h(v)}" fill="${color}"><title>${label} ${n}: ${rs(v)}</title></rect>`;
+    s += bar(x, 180 - h(m.given), m.given, '#12306b', 'given') + bar(x + 18, 180 - h(m.principal), m.principal, '#8fa6d6', 'principal received')
+      + bar(x + 18, 180 - h(m.principal) - h(m.interest), m.interest, '#e87722', 'interest received') + `<text x="${x + 16}" y="198" text-anchor="middle">${label}</text>`;
   });
+  return `<svg viewBox="0 0 600 205" role="img" aria-label="Money given and received per month"><text x="4" y="12">Peak ${rs(max)}</text><line x1="10" x2="595" y1="180" y2="180" stroke="#ccd4e3"/>${s}</svg>
+  <div class="legend"><span><i style="background:#12306b"></i>Given</span><span><i style="background:#8fa6d6"></i>Principal received</span><span><i style="background:#e87722"></i>Interest received</span></div>`;
 }
-
-async function handle(req, res) {
-  const method = req.method, url = req.url.split('?')[0];
-  const headers = {
-    'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'no-referrer', 'Cache-Control': 'no-store',
-    'Content-Security-Policy': "default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+function overview(main) {
+  if (!data.loans.length) return emptyState(main);
+  const t = data.totals, max = Math.max(1, ...data.buckets.map(b => b.outstanding));
+  const late = data.loans.filter(l => l.dpd > 0).sort((a, b) => b.dpd - a.dpd);
+  const soon = data.loans.filter(l => l.status !== 'Closed' && l.followup && (new Date(l.followup) - new Date(data.today)) <= 7 * 864e5).sort((a, b) => a.followup.localeCompare(b.followup));
+  main.innerHTML = `<div class="bar"><h1>Portfolio overview <small>as of ${dt(data.today)}</small></h1><button class="btn" id="add">+ New loan</button></div>
+  <div class="kpis">
+  ${kpi('Principal given', rs(t.disbursed), `${t.loans} loans · ${t.active} open`)}
+  ${kpi('Principal outstanding', rs(t.outstanding), `${rs(t.secured)} backed by collateral`)}
+  ${kpi('Interest collected (profit)', rs(t.interest_paid), `${rs(t.interest_due)} billed and unpaid`)}
+  ${kpi('Overdue amount', rs(t.overdue_amount), `${t.overdue_loans} loans overdue`)}
+  ${kpi('Total received', rs(t.total_received), 'Principal + interest')}</div>
+  <div class="card" style="margin-bottom:16px"><h2>Break-even: interest recovered against principal given</h2>
+  <div class="row"><span>${rs(t.interest_paid)} interest of ${rs(t.disbursed)} principal</span><b>${t.cover_pct}% covered</b></div>${meter(t.cover_pct)}
+  <p style="margin-top:8px">${t.cover_pct >= 100 ? `Break-even reached. ${rs(t.interest_paid - t.disbursed)} beyond it.` : `${rs(t.disbursed - t.interest_paid)} more interest to reach portfolio break-even.`} ${t.broke_even} loan(s) have individually reached 100%.</p></div>
+  <div class="grid2"><div class="card"><h2>Last 12 months</h2>${chart(data.months)}</div>
+  <div class="card"><h2>Principal left, by days late</h2>${data.buckets.map(b => `<div class="age"><span>${LATE[b.name]} (${b.count})</span>${meter(b.outstanding / max * 100)}<span>${rs(b.outstanding)}</span></div>`).join('')}</div></div>
+  <div class="grid2">${[['Overdue interest', late, l => [`${l.dpd} days late`, rs(l.overdue_amount)]], ['Follow-ups (past and next 7 days)', soon, l => [dt(l.followup), rs(l.outstanding)]]]
+    .map(([n, list, f]) => `<div class="card"><h2>${n}</h2>${list.slice(0, 8).map(l => { const [a, b] = f(l); return `<div class="row"><a href="#loan/${l.id}">${esc(l.name)} · ${l.code}</a><span>${a}</span><b>${b}</b></div>`; }).join('') || '<p>Nothing here.</p>'}</div>`).join('')}</div>`;
+  $('#add').onclick = () => loanForm();
+}
+function borrowers(main) {
+  if (!data.loans.length) return emptyState(main);
+  main.innerHTML = `<div class="bar"><h1>Borrower tracker</h1><input id="q" type="search" placeholder="Search name, phone, loan ID" value="${esc(filter.q)}">
+  <select id="st" aria-label="Status filter">${[['', 'All loans'], ['Overdue', 'Overdue'], ['Active', 'On time'], ['Closed', 'Closed']].map(([v, n]) => `<option value="${v}" ${v === filter.status ? 'selected' : ''}>${n}</option>`).join('')}</select>
+  <a class="btn alt" href="/api/export.csv">Export CSV</a><button class="btn" id="add">+ New loan</button></div><div class="table" id="list"></div>`;
+  const cols = [['code', 'Loan ID'], ['name', 'Name / Phone'], ['principal', 'Principal', 1], ['roi', 'ROI', 1], ['start', 'Start date'], ['followup', 'Next follow-up'], ['status', 'Overdue status'], ['dpd', 'Days overdue', 1], ['outstanding', 'Principal left', 1], ['cover_pct', 'Interest cover'], ['collateral_type', 'Collateral'], ['guarantor_name', 'Guarantor']];
+  const draw = () => {
+    const q = filter.q.toLowerCase();
+    const list = data.loans.filter(l => (!q || [l.name, l.phone, l.code, l.guarantor_name].join(' ').toLowerCase().includes(q)) && (!filter.status || l.status === filter.status || l.bucket === filter.status))
+      .sort((a, b) => { const x = a[filter.sort], y = b[filter.sort]; return filter.dir * (typeof x === 'number' ? x - y : String(x).localeCompare(String(y))); });
+    $('#list').innerHTML = `<table><thead><tr>${cols.map(c => `<th data-sort="${c[0]}" class="${c[2] ? 'num' : ''}">${c[1]}${filter.sort === c[0] ? (filter.dir > 0 ? ' ▲' : ' ▼') : ''}</th>`).join('')}</tr></thead><tbody>${list.map(l => `<tr data-id="${l.id}">
+    <td><a href="#loan/${l.id}">${l.code}</a></td><td><b>${esc(l.name)}</b><small>${esc(l.phone)}</small></td><td class="num">${rs(l.principal)}</td><td class="num">${basis(l)}</td><td>${dt(l.start)}</td><td>${l.followup && l.followup <= data.today && l.status !== 'Closed' ? `<span class="tag SMA-0">${dt(l.followup)}</span>` : dt(l.followup)}</td>
+    <td>${tag(l)}</td><td class="num">${l.dpd}<small>${l.overdue_amount ? rs(l.overdue_amount) : ''}</small></td><td class="num">${rs(l.outstanding)}</td><td>${meter(l.cover_pct)}<small>${l.cover_pct}%${l.cover_pct >= 100 ? ' · break-even ✓' : ''}</small></td>
+    <td>${esc(l.collateral_type)}</td><td>${esc(l.guarantor_name) || '—'}<small>${esc(l.guarantor_phone)}</small></td></tr>`).join('') || `<tr><td colspan="12">No matching loans.</td></tr>`}</tbody></table>`;
+    document.querySelectorAll('tr[data-id]').forEach(r => r.onclick = () => location.hash = '#loan/' + r.dataset.id);
+    document.querySelectorAll('th[data-sort]').forEach(h => h.onclick = () => { filter.dir = filter.sort === h.dataset.sort ? -filter.dir : 1; filter.sort = h.dataset.sort; draw(); });
   };
-  if (flag('COOKIE_SECURE')) headers['Strict-Transport-Security'] = 'max-age=31536000';
-  let status = 200, type = 'application/json', payload;
-  try {
-    if (!url.startsWith('/api/')) {
-      const name = url === '/' ? 'index.html' : url.slice(1);
-      if (method !== 'GET' || !Object.hasOwn(TYPES, name)) throw new HttpError(404, 'Not found.');
-      type = TYPES[name];
-      payload = fs.readFileSync(path.join(__dirname, 'static', name));
-    } else {
-      let body = {};
-      if (method !== 'GET') {
-        // CSRF protection: custom header (needs same origin) plus an Origin check.
-        const origin = req.headers.origin;
-        let sameOrigin = true;
-        if (origin) { try { sameOrigin = new URL(origin).host === req.headers.host; } catch { sameOrigin = false; } }
-        if (req.headers['x-app'] !== 'lendledger' || !sameOrigin) throw new HttpError(403, 'Request blocked.');
-        const raw = await readBody(req);
-        try { body = JSON.parse(raw || '{}'); } catch { body = null; }
-        if (!body || typeof body !== 'object' || Array.isArray(body)) throw bad('Invalid request.');
-      }
-      // Everything from here to COMMIT is synchronous, so requests cannot interleave.
-      db.exec(method === 'GET' ? 'BEGIN' : 'BEGIN IMMEDIATE');
-      let result;
-      try {
-        result = api(req, method, url, body, headers);
-        db.exec('COMMIT');
-      } catch (e) {
-        db.exec('ROLLBACK');
-        delete headers['Set-Cookie'];
-        throw e;
-      }
-      if (typeof result === 'string') { type = 'text/csv'; payload = '﻿' + result; }
-      else payload = JSON.stringify(result);
-    }
-  } catch (e) {
-    if (!(e instanceof HttpError)) console.error(e);
-    status = e instanceof HttpError ? e.status : 500;
-    type = 'application/json';
-    payload = JSON.stringify({ error: status === 500 ? 'Something went wrong.' : e.message });
-  }
-  headers['Content-Type'] = type + '; charset=utf-8';
-  headers['Content-Length'] = Buffer.byteLength(payload);
-  res.writeHead(status, headers);
-  res.end(payload);
+  $('#q').oninput = e => { filter.q = e.target.value; draw(); };
+  $('#st').onchange = e => { filter.status = e.target.value; draw(); };
+  $('#add').onclick = () => loanForm();
+  draw();
 }
-
-const server = http.createServer((req, res) => handle(req, res).catch(e => { console.error(e); res.destroy(); }));
-
-if (require.main === module) {
-  const host = process.env.HOST || '127.0.0.1', port = Number(process.env.PORT || 8000);
-  server.on('error', e => {
-    console.error(e.code === 'EADDRINUSE' ? `Port ${port} is already in use. Close the other window running the app.` : e.message);
-    process.exit(1);
-  });
-  server.listen(port, host, () => console.log(`LendLedger is running at http://${host}:${port}   (Ctrl+C to stop)`));
+const today = () => new Date(Date.now() + 5.5 * 36e5).toISOString().slice(0, 10);
+function loanForm(l) {
+  const v = l || {period: 'month', method: 'reducing', tenure: 12, start: today(), collateral_type: 'None'};
+  const amt = x => x ? x / 100 : '';
+  const input = (name, label, attrs = '', val = v[name]) => `<label>${label}<input name="${name}" value="${esc(val)}" ${attrs}></label>`;
+  const select = (name, label, opts) => `<label>${label}<select name="${name}">${opts.map(([k, n]) => `<option value="${k}" ${v[name] === k ? 'selected' : ''}>${n}</option>`).join('')}</select></label>`;
+  const form = modal(l ? 'Edit ' + l.code : 'New loan', `<div class="fields">
+  ${input('name', 'Borrower name *', 'required maxlength="100"')}${input('phone', 'Phone *', 'required type="tel"')}
+  ${input('principal', 'Principal given (₹) *', 'required type="number" min="1" step="0.01"', amt(v.principal))}${input('roi', v.period === 'month' ? 'ROI (% per month) *' : v.period === 'year' ? 'ROI (% per year) *' : 'ROI (% one-time) *', 'required type="number" min="0" max="200" step="0.01"')}
+  ${input('start', 'Start date *', `required type="date" max="${today()}"`)}${input('followup', 'Next follow-up date', 'type="date"')}
+  ${select('collateral_type', 'Collateral', ['None', 'Gold', 'Property', 'Vehicle', 'Document', 'Cheque', 'Other'].map(x => [x, x]))}
+  ${input('guarantor_name', 'Guarantor name', 'maxlength="100"')}${input('guarantor_phone', 'Guarantor phone', 'type="tel"')}
+  <div class="wide">${input('address', 'Borrower address', 'maxlength="300"')}</div><div class="wide">${input('notes', 'Notes', 'maxlength="1000"')}</div></div><div class="preview" id="pv"></div>
+  <input type="hidden" name="period" value="${esc(v.period)}"><input type="hidden" name="method" value="${esc(v.method)}"><input type="hidden" name="tenure" value="${esc(v.tenure)}">`,
+    'Save loan', async f => { const r = await call(l ? 'loans/' + l.id : 'loans', l ? 'PUT' : 'POST', f); dlg.close(); l ? route() : location.hash = '#loan/' + r.id; });
+  const preview = () => {
+    const p = +form.principal.value, r = +form.roi.value, per = form.period.value;
+    const i = p * r / 100 / (per === 'year' ? 12 : 1);
+    $('#pv', form).textContent = p && r ? `Interest on the full principal: ${rs(Math.round(i * 100))} ${per === 'once' ? 'once' : 'per month'}.` : 'Enter principal and ROI to preview interest.';
+  };
+  form.oninput = preview; preview();
 }
-module.exports = { server, db };
+async function loanPage(main, id) {
+  let l;
+  try { l = await call('loans/' + encodeURIComponent(id)); } catch (e) { main.innerHTML = `<div class="card empty">${esc(e.message)}</div>`; return; }
+  const row = (a, b) => `<div class="row"><span>${a}</span><b>${b}</b></div>`;
+  let digits = l.phone.replace(/\D/g, ''); if (digits.length === 10) digits = '91' + digits;
+  const msg = `Dear ${l.name}, a payment of ${rs(l.overdue_amount || l.next_amount)} on loan ${l.code} ${l.overdue_amount ? `is overdue by ${l.dpd} days` : `is due on ${dt(l.next_date)}`}. Kindly arrange payment. - ${me.business || me.name}`;
+  main.innerHTML = `<div class="bar"><h1>${l.code} · ${esc(l.name)} ${tag(l)}</h1>
+  ${l.status !== 'Closed' ? '<button class="btn" id="pay">+ Record payment</button>' : ''}
+  ${l.overdue_amount || l.next_amount ? `<a class="btn alt" target="_blank" rel="noopener noreferrer" href="https://wa.me/${digits}?text=${encodeURIComponent(msg)}">WhatsApp reminder</a>` : ''}
+  <button class="btn alt" id="print">Print statement</button><button class="btn alt" id="edit">Edit</button><button class="btn danger" id="del">Delete</button></div>
+  <div class="kpis">${kpi('Principal given', rs(l.principal), basis(l))}${kpi('Principal left', rs(l.outstanding), rs(l.principal_paid) + ' repaid')}
+  ${kpi('Interest collected', rs(l.interest_paid), rs(l.interest_due) + ' billed and unpaid')}${kpi('Days overdue', l.dpd, l.overdue_amount ? rs(l.overdue_amount) + ' overdue' : 'Nothing overdue')}</div>
+  <div class="card" style="margin-bottom:16px"><h2>Interest recovery against principal</h2>${row(`${rs(l.interest_paid)} of ${rs(l.principal)}`, l.cover_pct + '% covered')}${meter(l.cover_pct)}
+  ${l.cover_pct >= 100 ? row('Break-even reached. Interest beyond it', rs(l.beyond_breakeven)) : row('Interest still needed to break even', rs(l.to_breakeven))}
+  ${row('Net cash position (all received − principal given)', (l.net_cash < 0 ? '−' : '+') + rs(Math.abs(l.net_cash)))}</div>
+  <div class="grid2"><div class="card"><h2>Borrower and loan</h2>${row('Phone', esc(l.phone))}${row('Address', esc(l.address) || '—')}${row('Start date', dt(l.start))}${row('Next follow-up', dt(l.followup))}${l.maturity ? row('Principal due', dt(l.maturity)) : ''}${row('Next interest / due', l.next_date ? `${dt(l.next_date)} · ${rs(l.next_amount)}` : '—')}${l.advance_interest ? row('Interest paid in advance', rs(l.advance_interest)) : ''}${row('Notes', esc(l.notes) || '—')}</div>
+  <div class="card"><h2>Collateral and guarantor</h2>${row('Collateral', esc(l.collateral_type))}${row('Guarantor', esc(l.guarantor_name) || '—')}${row('Guarantor phone', esc(l.guarantor_phone) || '—')}</div></div>
+  <div class="card" style="margin-bottom:16px"><h2>Payments</h2><div class="table"><table><thead><tr><th>Date</th><th>Mode</th><th class="num">Amount</th><th class="num">To interest</th><th class="num">To principal</th><th class="num">Principal left</th><th>Note</th><th class="no-print"></th></tr></thead><tbody>
+  ${l.ledger.map(p => `<tr><td>${dt(p.date)}</td><td>${esc(p.mode)}</td><td class="num">${rs(p.amount)}</td><td class="num">${rs(p.to_interest)}</td><td class="num">${rs(p.to_principal)}</td><td class="num">${rs(p.balance)}</td><td>${esc(p.note)}</td><td class="no-print"><button class="btn danger small" data-pay="${p.id}">Delete</button></td></tr>`).join('') || '<tr><td colspan="8">No payments yet.</td></tr>'}</tbody></table></div></div>
+  <div class="card"><h2>Interest billed</h2><div class="table"><table><thead><tr><th>Due date</th><th class="num">Interest</th><th class="num">Unpaid</th></tr></thead><tbody>${l.charges.map(c => `<tr><td>${dt(c.due)}</td><td class="num">${rs(c.amount)}</td><td class="num">${rs(c.unpaid)}</td></tr>`).join('') || '<tr><td colspan="3">First interest date not reached yet.</td></tr>'}</tbody></table></div></div>`;
+  $('#print').onclick = () => window.print();
+  $('#edit').onclick = () => loanForm(l);
+  $('#del').onclick = safely(async () => { if (confirm(`Delete ${l.code} and all its payments? This cannot be undone.`)) { await call('loans/' + l.id, 'DELETE'); location.hash = '#borrowers'; } });
+  if ($('#pay')) $('#pay').onclick = () => modal('Record payment · ' + l.code, `<p>Principal left ${rs(l.outstanding)} · interest unpaid ${rs(l.interest_due)}</p><div class="fields">
+    <label>Amount (₹)<input name="amount" type="number" min="0.01" step="0.01" required></label><label>Date<input name="date" type="date" value="${today()}" min="${l.start}" max="${today()}" required></label>
+    <label>Apply to<select name="kind"><option value="auto">Interest first, then principal</option><option value="principal">Principal only</option><option value="interest">Interest only</option></select></label>
+    <label>Mode<select name="mode"><option>Cash</option><option>UPI</option><option>Bank transfer</option><option>Cheque</option></select></label><label class="wide">Note<input name="note" maxlength="200"></label></div>`,
+    'Save payment', async f => { await call(`loans/${l.id}/payments`, 'POST', f); dlg.close(); await route(); toast('Payment saved'); });
+  document.querySelectorAll('[data-pay]').forEach(b => b.onclick = safely(async () => { if (confirm('Delete this payment?')) { await call(`loans/${l.id}/payments/${b.dataset.pay}`, 'DELETE'); await route(); } }));
+}
+async function activity(main) {
+  const a = await call('activity');
+  main.innerHTML = `<div class="bar"><h1>Activity log</h1></div><div class="table"><table><thead><tr><th>Time (IST)</th><th>Action</th><th>Detail</th></tr></thead><tbody>${a.map(x => `<tr><td>${new Date(x.at.replace(' ', 'T') + 'Z').toLocaleString('en-IN', {timeZone: 'Asia/Kolkata'})}</td><td>${esc(x.action)}</td><td>${esc(x.detail)}</td></tr>`).join('') || '<tr><td colspan="3">No activity yet.</td></tr>'}</tbody></table></div>`;
+}
+function account(main) {
+  main.innerHTML = `<div class="grid2"><div class="card"><h2>Change password</h2><form id="pw" class="fields" style="grid-template-columns:1fr"><div class="err" hidden></div><label>Current password<input type="password" name="old" required></label><label>New password<input type="password" name="new" minlength="8" required></label><button class="btn">Update password</button></form></div>
+  <div class="card"><h2>Your data</h2><p>Download all your loans, or remove the sample records.</p><p style="margin-top:12px"><a class="btn alt" href="/api/export.csv">Export CSV</a> <button class="btn danger" id="rm">Remove sample data</button></p></div></div>`;
+  submit($('#pw'), async v => { await call('password', 'POST', v); $('#pw').reset(); toast('Password updated'); });
+  $('#rm').onclick = safely(async () => { if (confirm('Remove records marked as sample data?')) { await call('demo', 'DELETE'); toast('Sample data removed'); } });
+}
+fetch('/api/me').then(r => r.ok ? start() : showAuth());

@@ -1,34 +1,24 @@
 # Hosting
 
-`node app.js` runs the app. For the internet, always put it behind HTTPS.
+LendLedger supports Neon PostgreSQL for hosted deployment and SQLite for local development.
 
-## Option A: Linux server (VPS) with Docker and Caddy
-1. Point your domain at the server. Copy this folder to it.
-2. Run:
+## Render + Neon
+1. Create a Neon PostgreSQL project and copy its connection string privately.
+2. In Render, open the LendLedger web service → Environment.
+3. Add `DATABASE_URL` with the Neon connection string. Never commit it to GitHub or paste it into chat.
+4. Deploy the updated repository. The app creates/updates its tables automatically at startup.
+5. Keep `COOKIE_SECURE=1` for HTTPS. Set `ALLOW_SIGNUP=0` after account creation if you want to close public registration.
 
-       docker build -t lendledger .
-       docker run -d --name lendledger --restart unless-stopped \
-         -p 127.0.0.1:8000:8000 -v lendledger-data:/data lendledger
+No Render persistent disk is needed when `DATABASE_URL` points to Neon. The app uses Neon PostgreSQL for users, sessions, loans, payments and audit records.
 
-3. Install Caddy; put this in /etc/caddy/Caddyfile, then `sudo systemctl reload caddy`:
+## Local development
+Run `npm install` then `node app.js`. Without `DATABASE_URL`, the app uses SQLite at `data/lendledger.db`. To use Neon locally, set `DATABASE_URL` before starting.
 
-       yourdomain.com {
-           reverse_proxy 127.0.0.1:8000
-       }
-
-4. After accounts are created, re-run the container with `-e ALLOW_SIGNUP=0`.
-
-## Option B: managed hosting
-Any host that runs a Dockerfile works. It MUST have a persistent disk mounted at /data,
-otherwise all records are lost on redeploy. Run a single instance (SQLite).
-
-## Backups (daily)
-    docker exec lendledger node manage.js backup /data/backup-$(date +%F).db
-    docker cp lendledger:/data/backup-$(date +%F).db .
-Keep copies off the server and test restoring one.
+## Backups
+For Neon, use Neon Console's backup/restore features or `pg_dump` with your private connection string. The `node manage.js backup` SQLite command is only for local SQLite mode.
 
 ## Before taking paying customers
-- HTTPS on, COOKIE_SECURE=1, sign-up closed or controlled
+- HTTPS on, `COOKIE_SECURE=1`, sign-up closed or controlled
 - Independent security review
 - Privacy policy and terms (India: Digital Personal Data Protection Act)
 - Customers hold whatever money-lending registration their state or RBI rules require

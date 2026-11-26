@@ -1,50 +1,143 @@
 'use strict';
 const fs = require('node:fs');
 const path = require('node:path');
-let DatabaseSync;
-try { ({ DatabaseSync } = require('node:sqlite')); } catch {
-  console.error(`LendLedger needs Node.js 22.13 or newer. You have ${process.version}. Install the LTS version from nodejs.org.`);
-  process.exit(1);
-}
+const { AsyncLocalStorage } = require('node:async_hooks');
+const storage = new AsyncLocalStorage();
+const usePg = !!process.env.DATABASE_URL;
+let pool, sqlite;
+let sqliteQueue = Promise.resolve();
 
-const SCHEMA = `
+const SQLITE_SCHEMA = `
 CREATE TABLE IF NOT EXISTS users(
-  id INTEGER PRIMARY KEY, name TEXT NOT NULL, business TEXT NOT NULL DEFAULT '',
-  email TEXT NOT NULL UNIQUE, password TEXT NOT NULL, loan_seq INTEGER NOT NULL DEFAULT 0,
-  created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
+ id INTEGER PRIMARY KEY, name TEXT NOT NULL, business TEXT NOT NULL DEFAULT '',
+ email TEXT NOT NULL UNIQUE, password TEXT NOT NULL, loan_seq INTEGER NOT NULL DEFAULT 0,
+ created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
 CREATE TABLE IF NOT EXISTS sessions(
-  token TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  expires INTEGER NOT NULL);
+ token TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, expires INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS loans(
-  id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  code TEXT NOT NULL, name TEXT NOT NULL, phone TEXT NOT NULL, address TEXT NOT NULL DEFAULT '',
-  principal INTEGER NOT NULL CHECK(principal > 0), roi REAL NOT NULL, period TEXT NOT NULL,
-  method TEXT NOT NULL, start TEXT NOT NULL, tenure INTEGER NOT NULL,
-  collateral_type TEXT NOT NULL DEFAULT 'None', collateral_desc TEXT NOT NULL DEFAULT '',
-  collateral_value INTEGER NOT NULL DEFAULT 0,
-  guarantor_name TEXT NOT NULL DEFAULT '', guarantor_phone TEXT NOT NULL DEFAULT '',
-  notes TEXT NOT NULL DEFAULT '', UNIQUE(user_id, code));
+ id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+ code TEXT NOT NULL, name TEXT NOT NULL, phone TEXT NOT NULL, address TEXT NOT NULL DEFAULT '',
+ principal INTEGER NOT NULL CHECK(principal > 0), roi REAL NOT NULL, period TEXT NOT NULL,
+ method TEXT NOT NULL, start TEXT NOT NULL, tenure INTEGER NOT NULL,
+ collateral_type TEXT NOT NULL DEFAULT 'None', collateral_desc TEXT NOT NULL DEFAULT '',
+ collateral_value INTEGER NOT NULL DEFAULT 0, guarantor_name TEXT NOT NULL DEFAULT '',
+ guarantor_phone TEXT NOT NULL DEFAULT '', notes TEXT NOT NULL DEFAULT '',
+ followup TEXT NOT NULL DEFAULT '', UNIQUE(user_id, code));
 CREATE TABLE IF NOT EXISTS payments(
-  id INTEGER PRIMARY KEY AUTOINCREMENT, loan_id INTEGER NOT NULL REFERENCES loans(id) ON DELETE CASCADE,
-  date TEXT NOT NULL, amount INTEGER NOT NULL CHECK(amount > 0), kind TEXT NOT NULL,
-  mode TEXT NOT NULL DEFAULT 'Cash', note TEXT NOT NULL DEFAULT '');
+ id INTEGER PRIMARY KEY AUTOINCREMENT, loan_id INTEGER NOT NULL REFERENCES loans(id) ON DELETE CASCADE,
+ date TEXT NOT NULL, amount INTEGER NOT NULL CHECK(amount > 0), kind TEXT NOT NULL,
+ mode TEXT NOT NULL DEFAULT 'Cash', note TEXT NOT NULL DEFAULT '');
 CREATE TABLE IF NOT EXISTS audit(
-  id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, action TEXT NOT NULL, detail TEXT NOT NULL);
+ id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+ at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, action TEXT NOT NULL, detail TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS ix_loans_user ON loans(user_id);
-CREATE INDEX IF NOT EXISTS ix_pay_loan ON payments(loan_id);
-`;
+CREATE INDEX IF NOT EXISTS ix_pay_loan ON payments(loan_id);`;
+
+const PG_SCHEMA = `
+CREATE TABLE IF NOT EXISTS users(
+ id BIGSERIAL PRIMARY KEY, name TEXT NOT NULL, business TEXT NOT NULL DEFAULT '',
+ email TEXT NOT NULL UNIQUE, password TEXT NOT NULL, loan_seq BIGINT NOT NULL DEFAULT 0,
+ created TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP::text));
+CREATE TABLE IF NOT EXISTS sessions(
+ token TEXT PRIMARY KEY, user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE, expires BIGINT NOT NULL);
+CREATE TABLE IF NOT EXISTS loans(
+ id BIGSERIAL PRIMARY KEY, user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+ code TEXT NOT NULL, name TEXT NOT NULL, phone TEXT NOT NULL, address TEXT NOT NULL DEFAULT '',
+ principal BIGINT NOT NULL CHECK(principal > 0), roi DOUBLE PRECISION NOT NULL, period TEXT NOT NULL,
+ method TEXT NOT NULL, start TEXT NOT NULL, tenure INTEGER NOT NULL,
+ collateral_type TEXT NOT NULL DEFAULT 'None', collateral_desc TEXT NOT NULL DEFAULT '',
+ collateral_value BIGINT NOT NULL DEFAULT 0, guarantor_name TEXT NOT NULL DEFAULT '',
+ guarantor_phone TEXT NOT NULL DEFAULT '', notes TEXT NOT NULL DEFAULT '',
+ followup TEXT NOT NULL DEFAULT '', UNIQUE(user_id, code));
+CREATE TABLE IF NOT EXISTS payments(
+ id BIGSERIAL PRIMARY KEY, loan_id BIGINT NOT NULL REFERENCES loans(id) ON DELETE CASCADE,
+ date TEXT NOT NULL, amount BIGINT NOT NULL CHECK(amount > 0), kind TEXT NOT NULL,
+ mode TEXT NOT NULL DEFAULT 'Cash', note TEXT NOT NULL DEFAULT '');
+CREATE TABLE IF NOT EXISTS audit(
+ id BIGSERIAL PRIMARY KEY, user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+ at TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP::text), action TEXT NOT NULL, detail TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS ix_loans_user ON loans(user_id);
+CREATE INDEX IF NOT EXISTS ix_pay_loan ON payments(loan_id);`;
 
 function open() {
-  const file = process.env.DB_PATH || path.join(__dirname, 'data', 'lendledger.db');
-  fs.mkdirSync(path.dirname(path.resolve(file)), { recursive: true });
-  const db = new DatabaseSync(file);
-  db.exec('PRAGMA busy_timeout=15000; PRAGMA foreign_keys=ON; PRAGMA journal_mode=WAL;');
-  db.exec(SCHEMA);
-  // Upgrade older databases without losing records.
-  if (!db.prepare('PRAGMA table_info(loans)').all().some(c => c.name === 'followup')) {
-    db.exec("ALTER TABLE loans ADD COLUMN followup TEXT NOT NULL DEFAULT ''");
+  if (usePg) {
+    const pg = require('pg');
+    pg.types.setTypeParser(20, value => Number(value)); // BIGINT / BIGSERIAL fit the app's safe integer range
+    const { Pool } = pg;
+    pool = new Pool({ connectionString: process.env.DATABASE_URL, ssl: { rejectUnauthorized: false }, max: 5,
+      idleTimeoutMillis: 30000, connectionTimeoutMillis: 15000 });
+  } else {
+    let DatabaseSync;
+    try { ({ DatabaseSync } = require('node:sqlite')); } catch {
+      throw new Error('Set DATABASE_URL to your Neon PostgreSQL connection string, or use Node.js 22.13+ for local SQLite.');
+    }
+    const file = process.env.DB_PATH || path.join(__dirname, 'data', 'lendledger.db');
+    fs.mkdirSync(path.dirname(path.resolve(file)), { recursive: true });
+    sqlite = new DatabaseSync(file);
+    sqlite.exec('PRAGMA busy_timeout=15000; PRAGMA foreign_keys=ON; PRAGMA journal_mode=WAL;');
   }
-  return db;
+
+  async function init() {
+    if (usePg) {
+      await pool.query(PG_SCHEMA);
+      await pool.query("ALTER TABLE loans ADD COLUMN IF NOT EXISTS followup TEXT NOT NULL DEFAULT ''");
+    } else {
+      sqlite.exec(SQLITE_SCHEMA);
+      if (!sqlite.prepare('PRAGMA table_info(loans)').all().some(c => c.name === 'followup')) {
+        sqlite.exec("ALTER TABLE loans ADD COLUMN followup TEXT NOT NULL DEFAULT ''");
+      }
+    }
+  }
+  function convert(sql) {
+    let i = 0;
+    return sql.replace(/\?/g, () => '$' + (++i));
+  }
+  async function query(sql, params = []) {
+    const client = storage.getStore();
+    if (usePg) {
+      const result = await (client || pool).query(convert(sql), params);
+      return { rows: result.rows, rowCount: result.rowCount, lastInsertRowid: result.rows[0]?.id };
+    }
+    const target = client || sqlite;
+    const stmt = target.prepare(sql);
+    if (/^\s*SELECT\b/i.test(sql) || /^\s*PRAGMA\b/i.test(sql) || /\bRETURNING\b/i.test(sql)) {
+      const rows = stmt.all(...params);
+      return { rows, rowCount: rows.length, lastInsertRowid: rows[0]?.id };
+    }
+    const result = stmt.run(...params);
+    return { rows: [], rowCount: Number(result.changes), lastInsertRowid: Number(result.lastInsertRowid) };
+  }
+  async function transaction(fn) {
+    if (usePg) {
+      const client = await pool.connect();
+      try {
+        await client.query('BEGIN');
+        const value = await storage.run(client, fn);
+        await client.query('COMMIT');
+        return value;
+      } catch (e) {
+        try { await client.query('ROLLBACK'); } catch {}
+        throw e;
+      } finally { client.release(); }
+    }
+    let release;
+    const previous = sqliteQueue;
+    sqliteQueue = new Promise(resolve => { release = resolve; });
+    await previous;
+    sqlite.exec('BEGIN IMMEDIATE');
+    try {
+      const value = await storage.run(sqlite, fn);
+      sqlite.exec('COMMIT');
+      return value;
+    } catch (e) {
+      sqlite.exec('ROLLBACK');
+      throw e;
+    } finally { release(); }
+  }
+  function close() {
+    if (usePg) return pool.end();
+    sqlite.close();
+  }
+  return { init, query, transaction, close, get isPostgres() { return usePg; } };
 }
 module.exports = { open };
