@@ -12,15 +12,37 @@ const LATE = {Current: 'On time', 'SMA-0': '1–30 days late', 'SMA-1': '31–60
 const tag = l => `<span class="tag ${l.bucket}">${LATE[l.bucket]}</span>`;
 const meter = p => `<div class="meter ${p >= 100 ? 'done' : ''}"><i style="width:${Math.min(p, 100)}%"></i></div>`;
 
-function toast(m) { const t = $('#toast'); t.textContent = m; t.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => t.style.display = 'none', 3500); }
+function toast(m) {
+  const t = $('#toast');
+  t.textContent = m;
+  t.style.display = 'block';
+  clearTimeout(toast.t);
+  toast.t = setTimeout(() => t.style.display = 'none', 3500);
+}
+
 async function call(path, method = 'GET', body) {
-  const r = await fetch('/api/' + path, {method, headers: {'X-App': 'lendledger', 'Content-Type': 'application/json'}, body: body && JSON.stringify(body)});
+  const r = await fetch('/api/' + path, {
+    method,
+    headers: {'X-App': 'lendledger', 'Content-Type': 'application/json'},
+    body: body && JSON.stringify(body)
+  });
   const j = await r.json().catch(() => ({}));
-  if (r.status === 401 && path !== 'login') { me = data = null; dlg.close(); showAuth(); }
+  if (r.status === 401 && path !== 'login') {
+    me = data = null;
+    dlg.close();
+    showAuth();
+  }
   if (!r.ok) throw new Error(j.error || 'Request failed');
   return j;
 }
-const safely = fn => async (...a) => { try { await fn(...a); } catch (e) { toast(e.message); } };
+
+const safely = fn => async (...a) => {
+  try {
+    await fn(...a);
+  } catch (e) {
+    toast(e.message);
+  }
+};
 
 async function showAuth(signup = false) {
   const cfg = await (await fetch('/api/config')).json();
@@ -31,18 +53,34 @@ async function showAuth(signup = false) {
   <label>Password<input name="password" type="password" required ${signup ? 'minlength="8"' : ''} autocomplete="${signup ? 'new-password' : 'current-password'}"></label>
   <button class="btn">${signup ? 'Create account' : 'Sign in'}</button>
   ${cfg.signup ? `<a href="#" id="swap">${signup ? 'I already have an account' : 'Create a new account'}</a>` : ''}</form></div>`;
-  if ($('#swap')) $('#swap').onclick = e => { e.preventDefault(); showAuth(!signup); };
-  submit($('#auth'), async v => { await call(signup ? 'signup' : 'login', 'POST', v); location.hash = '#overview'; await start(); });
+  if ($('#swap')) $('#swap').onclick = e => {
+    e.preventDefault();
+    showAuth(!signup);
+  };
+  submit($('#auth'), async v => {
+    await call(signup ? 'signup' : 'login', 'POST', v);
+    location.hash = '#overview';
+    await start();
+  });
 }
+
 function submit(form, fn) {
   form.onsubmit = async e => {
     e.preventDefault();
-    const btn = e.submitter; if (btn) btn.disabled = true;
-    try { await fn(Object.fromEntries(new FormData(form))); }
-    catch (x) { const el = $('.err', form); el.textContent = x.message; el.hidden = false; }
-    finally { if (btn) btn.disabled = false; }
+    const btn = e.submitter;
+    if (btn) btn.disabled = true;
+    try {
+      await fn(Object.fromEntries(new FormData(form)));
+    } catch (x) {
+      const el = $('.err', form);
+      el.textContent = x.message;
+      el.hidden = false;
+    } finally {
+      if (btn) btn.disabled = false;
+    }
   };
 }
+
 function modal(title, inner, action, fn) {
   dlg.innerHTML = `<form><h2>${esc(title)}</h2>${inner}<div class="err" hidden></div><div class="actions"><button type="button" class="btn alt" id="cancel">Cancel</button><button class="btn">${esc(action)}</button></div></form>`;
   $('#cancel', dlg).onclick = () => dlg.close();
@@ -52,33 +90,56 @@ function modal(title, inner, action, fn) {
 }
 
 async function start() {
-  try { me = await call('me'); } catch { return; }
+  try {
+    me = await call('me');
+  } catch {
+    return;
+  }
   await route();
 }
+
 const route = safely(async () => {
   if (!me) return;
   const [page, id] = location.hash.slice(1).split('/');
-  const current = ['borrowers', 'loan', 'activity', 'account'].includes(page) ? page : 'overview';
-  root.innerHTML = `<header><div class="logo">Lend<span>Ledger</span></div><nav>${[['overview', 'Overview'], ['borrowers', 'Borrowers'], ['activity', 'Activity'], ['account', 'Account']]
+  const current = ['borrowers', 'loan', 'activity', 'account', 'guarantors'].includes(page) ? page : 'overview';
+
+  root.innerHTML = `<header><div class="logo">Lend<span>Ledger</span></div><nav>${[['overview', 'Overview'], ['borrowers', 'Borrowers'], ['guarantors', 'Guarantors'], ['activity', 'Activity'], ['account', 'Account']]
     .map(([k, n]) => `<a href="#${k}" class="${k === current || (k === 'borrowers' && current === 'loan') ? 'on' : ''}">${n}</a>`).join('')}</nav>
     <div class="who"><b>${esc(me.business || me.name)}</b><br>${esc(me.email)}</div><button class="btn small" id="out">Sign out</button></header><main></main>`;
-  $('#out').onclick = safely(async () => { await call('logout', 'POST'); me = data = null; filter.q = filter.status = ''; await showAuth(); });
+
+  $('#out').onclick = safely(async () => {
+    await call('logout', 'POST');
+    me = data = null;
+    filter.q = filter.status = '';
+    await showAuth();
+  });
+
   const main = $('main');
   if (current === 'loan') return loanPage(main, id);
   if (current === 'activity') return activity(main);
   if (current === 'account') return account(main);
+
   data = await call('dashboard');
-  current === 'borrowers' ? borrowers(main) : overview(main);
+  current === 'guarantors' ? guarantors(main) : current === 'borrowers' ? borrowers(main) : overview(main);
 });
-window.onhashchange = () => { dlg.close(); route(); };
+
+window.onhashchange = () => {
+  dlg.close();
+  route();
+};
 
 const kpi = (label, value, note) => `<div class="card kpi"><small>${label}</small><b>${value}</b><em>${note}</em></div>`;
+
 function emptyState(main) {
   main.innerHTML = `<div class="card empty"><h2>Add your first loan</h2><p>Your records are visible only to your account.</p>
   <button class="btn" id="add">+ New loan</button> <button class="btn alt" id="demo">Load sample data</button></div>`;
   $('#add').onclick = () => loanForm();
-  $('#demo').onclick = safely(async () => { await call('demo', 'POST'); await route(); });
+  $('#demo').onclick = safely(async () => {
+    await call('demo', 'POST');
+    await route();
+  });
 }
+
 function chart(months) {
   const max = Math.max(1, ...months.map(m => Math.max(m.given, m.principal + m.interest)));
   let s = '';
@@ -91,11 +152,13 @@ function chart(months) {
   return `<svg viewBox="0 0 600 205" role="img" aria-label="Money given and received per month"><text x="4" y="12">Peak ${rs(max)}</text><line x1="10" x2="595" y1="180" y2="180" stroke="#ccd4e3"/>${s}</svg>
   <div class="legend"><span><i style="background:#12306b"></i>Given</span><span><i style="background:#8fa6d6"></i>Principal received</span><span><i style="background:#e87722"></i>Interest received</span></div>`;
 }
+
 function overview(main) {
   if (!data.loans.length) return emptyState(main);
   const t = data.totals, max = Math.max(1, ...data.buckets.map(b => b.outstanding));
   const late = data.loans.filter(l => l.dpd > 0).sort((a, b) => b.dpd - a.dpd);
   const soon = data.loans.filter(l => l.status !== 'Closed' && l.followup && (new Date(l.followup) - new Date(data.today)) <= 7 * 864e5).sort((a, b) => a.followup.localeCompare(b.followup));
+
   main.innerHTML = `<div class="bar"><h1>Portfolio overview <small>as of ${dt(data.today)}</small></h1><button class="btn" id="add">+ New loan</button></div>
   <div class="kpis">
   ${kpi('Principal given', rs(t.disbursed), `${t.loans} loans · ${t.active} open`)}
@@ -112,34 +175,98 @@ function overview(main) {
     .map(([n, list, f]) => `<div class="card"><h2>${n}</h2>${list.slice(0, 8).map(l => { const [a, b] = f(l); return `<div class="row"><a href="#loan/${l.id}">${esc(l.name)} · ${l.code}</a><span>${a}</span><b>${b}</b></div>`; }).join('') || '<p>Nothing here.</p>'}</div>`).join('')}</div>`;
   $('#add').onclick = () => loanForm();
 }
+
+function guarantors(main) {
+  // Uses the already user-scoped dashboard response; no cross-user database query.
+  const source = data.loans.filter(l => String(l.guarantor_name || '').trim());
+  const groups = new Map();
+
+  for (const loan of source) {
+    const name = String(loan.guarantor_name || '').trim();
+    const phone = String(loan.guarantor_phone || '').trim();
+    const key = (name.toLocaleLowerCase() + '|' + phone.replace(/\D/g, ''));
+
+    if (!groups.has(key)) {
+      groups.set(key, {name, phone, loans: [], principal: 0, outstanding: 0});
+    }
+
+    const g = groups.get(key);
+    g.loans.push(loan);
+    g.principal += Number(loan.principal || 0);
+    g.outstanding += Number(loan.outstanding || 0);
+  }
+
+  const list = [...groups.values()].sort((a, b) => b.principal - a.principal);
+  const totalPrincipal = list.reduce((sum, g) => sum + g.principal, 0);
+  const totalOutstanding = list.reduce((sum, g) => sum + g.outstanding, 0);
+  const loanCount = list.reduce((sum, g) => sum + g.loans.length, 0);
+
+  main.innerHTML = `<div class="bar"><div><h1>Guarantor summary</h1><small>Loans backed by each guarantor</small></div></div>
+  <div class="kpis">
+    ${kpi('Total principal guaranteed', rs(totalPrincipal), `${loanCount} loans · ${list.length} guarantors`)}
+    ${kpi('Principal outstanding', rs(totalOutstanding), 'Still unpaid on guaranteed loans')}
+    ${kpi('Guarantors', list.length, 'Unique name and phone combinations')}
+  </div>
+  ${list.length ? `<div class="card"><h2>Guarantor details</h2><div class="table"><table>
+    <thead><tr><th>Guarantor</th><th>Phone</th><th class="num">Loans</th><th class="num">Total principal given</th><th class="num">Principal outstanding</th><th>Loan records</th></tr></thead>
+    <tbody>${list.map(g => `<tr>
+      <td><b>${esc(g.name)}</b></td><td>${esc(g.phone) || '—'}</td>
+      <td class="num">${g.loans.length}</td><td class="num">${rs(g.principal)}</td><td class="num">${rs(g.outstanding)}</td>
+      <td>${g.loans.map(l => `<a href="#loan/${encodeURIComponent(l.id)}">${esc(l.code)} · ${esc(l.name)}</a>`).join('<br>')}</td>
+    </tr>`).join('')}</tbody>
+    <tfoot><tr><th colspan="3">Total</th><th class="num">${rs(totalPrincipal)}</th><th class="num">${rs(totalOutstanding)}</th><th></th></tr></tfoot>
+  </table></div></div>` : `<div class="card empty"><h2>No guarantors recorded yet</h2><p>Add a guarantor name to a loan to see its principal and outstanding balance summarized here.</p><a class="btn" href="#borrowers">Open borrower tracker</a></div>`}`;
+}
+
 function borrowers(main) {
   if (!data.loans.length) return emptyState(main);
   main.innerHTML = `<div class="bar"><h1>Borrower tracker</h1><input id="q" type="search" placeholder="Search name, phone, loan ID" value="${esc(filter.q)}">
   <select id="st" aria-label="Status filter">${[['', 'All loans'], ['Overdue', 'Overdue'], ['Active', 'On time'], ['Closed', 'Closed']].map(([v, n]) => `<option value="${v}" ${v === filter.status ? 'selected' : ''}>${n}</option>`).join('')}</select>
   <a class="btn alt" href="/api/export.csv">Export CSV</a><button class="btn" id="add">+ New loan</button></div><div class="table" id="list"></div>`;
+
   const cols = [['code', 'Loan ID'], ['name', 'Name / Phone'], ['principal', 'Principal', 1], ['roi', 'ROI', 1], ['start', 'Start date'], ['followup', 'Next follow-up'], ['status', 'Overdue status'], ['dpd', 'Days overdue', 1], ['outstanding', 'Principal left', 1], ['cover_pct', 'Interest cover'], ['collateral_type', 'Collateral'], ['guarantor_name', 'Guarantor']];
+
   const draw = () => {
     const q = filter.q.toLowerCase();
     const list = data.loans.filter(l => (!q || [l.name, l.phone, l.code, l.guarantor_name].join(' ').toLowerCase().includes(q)) && (!filter.status || l.status === filter.status || l.bucket === filter.status))
-      .sort((a, b) => { const x = a[filter.sort], y = b[filter.sort]; return filter.dir * (typeof x === 'number' ? x - y : String(x).localeCompare(String(y))); });
+      .sort((a, b) => {
+        const x = a[filter.sort], y = b[filter.sort];
+        return filter.dir * (typeof x === 'number' ? x - y : String(x).localeCompare(String(y)));
+      });
+
     $('#list').innerHTML = `<table><thead><tr>${cols.map(c => `<th data-sort="${c[0]}" class="${c[2] ? 'num' : ''}">${c[1]}${filter.sort === c[0] ? (filter.dir > 0 ? ' ▲' : ' ▼') : ''}</th>`).join('')}</tr></thead><tbody>${list.map(l => `<tr data-id="${l.id}">
     <td><a href="#loan/${l.id}">${l.code}</a></td><td><b>${esc(l.name)}</b><small>${esc(l.phone)}</small></td><td class="num">${rs(l.principal)}</td><td class="num">${basis(l)}</td><td>${dt(l.start)}</td><td>${l.followup && l.followup <= data.today && l.status !== 'Closed' ? `<span class="tag SMA-0">${dt(l.followup)}</span>` : dt(l.followup)}</td>
     <td>${tag(l)}</td><td class="num">${l.dpd}<small>${l.overdue_amount ? rs(l.overdue_amount) : ''}</small></td><td class="num">${rs(l.outstanding)}</td><td>${meter(l.cover_pct)}<small>${l.cover_pct}%${l.cover_pct >= 100 ? ' · break-even ✓' : ''}</small></td>
     <td>${esc(l.collateral_type)}</td><td>${esc(l.guarantor_name) || '—'}<small>${esc(l.guarantor_phone)}</small></td></tr>`).join('') || `<tr><td colspan="12">No matching loans.</td></tr>`}</tbody></table>`;
+
     document.querySelectorAll('tr[data-id]').forEach(r => r.onclick = () => location.hash = '#loan/' + r.dataset.id);
-    document.querySelectorAll('th[data-sort]').forEach(h => h.onclick = () => { filter.dir = filter.sort === h.dataset.sort ? -filter.dir : 1; filter.sort = h.dataset.sort; draw(); });
+    document.querySelectorAll('th[data-sort]').forEach(h => h.onclick = () => {
+      filter.dir = filter.sort === h.dataset.sort ? -filter.dir : 1;
+      filter.sort = h.dataset.sort;
+      draw();
+    });
   };
-  $('#q').oninput = e => { filter.q = e.target.value; draw(); };
-  $('#st').onchange = e => { filter.status = e.target.value; draw(); };
+
+  $('#q').oninput = e => {
+    filter.q = e.target.value;
+    draw();
+  };
+  $('#st').onchange = e => {
+    filter.status = e.target.value;
+    draw();
+  };
   $('#add').onclick = () => loanForm();
   draw();
 }
+
 const today = () => new Date(Date.now() + 5.5 * 36e5).toISOString().slice(0, 10);
+
 function loanForm(l) {
   const v = l || {period: 'month', method: 'reducing', tenure: 12, start: today(), collateral_type: 'None'};
   const amt = x => x ? x / 100 : '';
   const input = (name, label, attrs = '', val = v[name]) => `<label>${label}<input name="${name}" value="${esc(val)}" ${attrs}></label>`;
   const select = (name, label, opts) => `<label>${label}<select name="${name}">${opts.map(([k, n]) => `<option value="${k}" ${v[name] === k ? 'selected' : ''}>${n}</option>`).join('')}</select></label>`;
+
   const form = modal(l ? 'Edit ' + l.code : 'New loan', `<div class="fields">
   ${input('name', 'Borrower name *', 'required maxlength="100"')}${input('phone', 'Phone *', 'required type="tel"')}
   ${input('principal', 'Principal given (₹) *', 'required type="number" min="1" step="0.01"', amt(v.principal))}${input('roi', v.period === 'month' ? 'ROI (% per month) *' : v.period === 'year' ? 'ROI (% per year) *' : 'ROI (% one-time) *', 'required type="number" min="0" max="200" step="0.01"')}
@@ -148,20 +275,36 @@ function loanForm(l) {
   ${input('guarantor_name', 'Guarantor name', 'maxlength="100"')}${input('guarantor_phone', 'Guarantor phone', 'type="tel"')}
   <div class="wide">${input('address', 'Borrower address', 'maxlength="300"')}</div><div class="wide">${input('notes', 'Notes', 'maxlength="1000"')}</div></div><div class="preview" id="pv"></div>
   <input type="hidden" name="period" value="${esc(v.period)}"><input type="hidden" name="method" value="${esc(v.method)}"><input type="hidden" name="tenure" value="${esc(v.tenure)}">`,
-    'Save loan', async f => { const r = await call(l ? 'loans/' + l.id : 'loans', l ? 'PUT' : 'POST', f); dlg.close(); l ? route() : location.hash = '#loan/' + r.id; });
+    'Save loan', async f => {
+      const r = await call(l ? 'loans/' + l.id : 'loans', l ? 'PUT' : 'POST', f);
+      dlg.close();
+      l ? route() : location.hash = '#loan/' + r.id;
+    });
+
   const preview = () => {
     const p = +form.principal.value, r = +form.roi.value, per = form.period.value;
     const i = p * r / 100 / (per === 'year' ? 12 : 1);
     $('#pv', form).textContent = p && r ? `Interest on the full principal: ${rs(Math.round(i * 100))} ${per === 'once' ? 'once' : 'per month'}.` : 'Enter principal and ROI to preview interest.';
   };
-  form.oninput = preview; preview();
+  form.oninput = preview;
+  preview();
 }
+
 async function loanPage(main, id) {
   let l;
-  try { l = await call('loans/' + encodeURIComponent(id)); } catch (e) { main.innerHTML = `<div class="card empty">${esc(e.message)}</div>`; return; }
+  try {
+    l = await call('loans/' + encodeURIComponent(id));
+  } catch (e) {
+    main.innerHTML = `<div class="card empty">${esc(e.message)}</div>`;
+    return;
+  }
+
   const row = (a, b) => `<div class="row"><span>${a}</span><b>${b}</b></div>`;
-  let digits = l.phone.replace(/\D/g, ''); if (digits.length === 10) digits = '91' + digits;
+  let digits = l.phone.replace(/\D/g, '');
+  if (digits.length === 10) digits = '91' + digits;
+
   const msg = `Dear ${l.name}, a payment of ${rs(l.overdue_amount || l.next_amount)} on loan ${l.code} ${l.overdue_amount ? `is overdue by ${l.dpd} days` : `is due on ${dt(l.next_date)}`}. Kindly arrange payment. - ${me.business || me.name}`;
+
   main.innerHTML = `<div class="bar"><h1>${l.code} · ${esc(l.name)} ${tag(l)}</h1>
   ${l.status !== 'Closed' ? '<button class="btn" id="pay">+ Record payment</button>' : ''}
   ${l.overdue_amount || l.next_amount ? `<a class="btn alt" target="_blank" rel="noopener noreferrer" href="https://wa.me/${digits}?text=${encodeURIComponent(msg)}">WhatsApp reminder</a>` : ''}
@@ -176,24 +319,56 @@ async function loanPage(main, id) {
   <div class="card" style="margin-bottom:16px"><h2>Payments</h2><div class="table"><table><thead><tr><th>Date</th><th>Mode</th><th class="num">Amount</th><th class="num">To interest</th><th class="num">To principal</th><th class="num">Principal left</th><th>Note</th><th class="no-print"></th></tr></thead><tbody>
   ${l.ledger.map(p => `<tr><td>${dt(p.date)}</td><td>${esc(p.mode)}</td><td class="num">${rs(p.amount)}</td><td class="num">${rs(p.to_interest)}</td><td class="num">${rs(p.to_principal)}</td><td class="num">${rs(p.balance)}</td><td>${esc(p.note)}</td><td class="no-print"><button class="btn danger small" data-pay="${p.id}">Delete</button></td></tr>`).join('') || '<tr><td colspan="8">No payments yet.</td></tr>'}</tbody></table></div></div>
   <div class="card"><h2>Interest billed</h2><div class="table"><table><thead><tr><th>Due date</th><th class="num">Interest</th><th class="num">Unpaid</th></tr></thead><tbody>${l.charges.map(c => `<tr><td>${dt(c.due)}</td><td class="num">${rs(c.amount)}</td><td class="num">${rs(c.unpaid)}</td></tr>`).join('') || '<tr><td colspan="3">First interest date not reached yet.</td></tr>'}</tbody></table></div></div>`;
+
   $('#print').onclick = () => window.print();
   $('#edit').onclick = () => loanForm(l);
-  $('#del').onclick = safely(async () => { if (confirm(`Delete ${l.code} and all its payments? This cannot be undone.`)) { await call('loans/' + l.id, 'DELETE'); location.hash = '#borrowers'; } });
+  $('#del').onclick = safely(async () => {
+    if (confirm(`Delete ${l.code} and all its payments? This cannot be undone.`)) {
+      await call('loans/' + l.id, 'DELETE');
+      location.hash = '#borrowers';
+    }
+  });
+
   if ($('#pay')) $('#pay').onclick = () => modal('Record payment · ' + l.code, `<p>Principal left ${rs(l.outstanding)} · interest unpaid ${rs(l.interest_due)}</p><div class="fields">
     <label>Amount (₹)<input name="amount" type="number" min="0.01" step="0.01" required></label><label>Date<input name="date" type="date" value="${today()}" min="${l.start}" max="${today()}" required></label>
     <label>Apply to<select name="kind"><option value="auto">Interest first, then principal</option><option value="principal">Principal only</option><option value="interest">Interest only</option></select></label>
     <label>Mode<select name="mode"><option>Cash</option><option>UPI</option><option>Bank transfer</option><option>Cheque</option></select></label><label class="wide">Note<input name="note" maxlength="200"></label></div>`,
-    'Save payment', async f => { await call(`loans/${l.id}/payments`, 'POST', f); dlg.close(); await route(); toast('Payment saved'); });
-  document.querySelectorAll('[data-pay]').forEach(b => b.onclick = safely(async () => { if (confirm('Delete this payment?')) { await call(`loans/${l.id}/payments/${b.dataset.pay}`, 'DELETE'); await route(); } }));
+    'Save payment', async f => {
+      await call(`loans/${l.id}/payments`, 'POST', f);
+      dlg.close();
+      await route();
+      toast('Payment saved');
+    });
+
+  document.querySelectorAll('[data-pay]').forEach(b => b.onclick = safely(async () => {
+    if (confirm('Delete this payment?')) {
+      await call(`loans/${l.id}/payments/${b.dataset.pay}`, 'DELETE');
+      await route();
+    }
+  }));
 }
+
 async function activity(main) {
   const a = await call('activity');
   main.innerHTML = `<div class="bar"><h1>Activity log</h1></div><div class="table"><table><thead><tr><th>Time (IST)</th><th>Action</th><th>Detail</th></tr></thead><tbody>${a.map(x => `<tr><td>${new Date(x.at.replace(' ', 'T') + 'Z').toLocaleString('en-IN', {timeZone: 'Asia/Kolkata'})}</td><td>${esc(x.action)}</td><td>${esc(x.detail)}</td></tr>`).join('') || '<tr><td colspan="3">No activity yet.</td></tr>'}</tbody></table></div>`;
 }
+
 function account(main) {
   main.innerHTML = `<div class="grid2"><div class="card"><h2>Change password</h2><form id="pw" class="fields" style="grid-template-columns:1fr"><div class="err" hidden></div><label>Current password<input type="password" name="old" required></label><label>New password<input type="password" name="new" minlength="8" required></label><button class="btn">Update password</button></form></div>
   <div class="card"><h2>Your data</h2><p>Download all your loans, or remove the sample records.</p><p style="margin-top:12px"><a class="btn alt" href="/api/export.csv">Export CSV</a> <button class="btn danger" id="rm">Remove sample data</button></p></div></div>`;
-  submit($('#pw'), async v => { await call('password', 'POST', v); $('#pw').reset(); toast('Password updated'); });
-  $('#rm').onclick = safely(async () => { if (confirm('Remove records marked as sample data?')) { await call('demo', 'DELETE'); toast('Sample data removed'); } });
+
+  submit($('#pw'), async v => {
+    await call('password', 'POST', v);
+    $('#pw').reset();
+    toast('Password updated');
+  });
+
+  $('#rm').onclick = safely(async () => {
+    if (confirm('Remove records marked as sample data?')) {
+      await call('demo', 'DELETE');
+      toast('Sample data removed');
+    }
+  });
 }
+
 fetch('/api/me').then(r => r.ok ? start() : showAuth());
