@@ -1,0 +1,116 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+process.env.DB_PATH = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'll-')), 'test.db');
+const { server, db } = require('../app');
+const { evaluate, LoanError } = require('../engine');
+
+const loan = (k = {}) => ({ principal: 1000000, roi: 10, period: 'month', method: 'reducing', start: '2026-01-01', tenure: 12, ...k });
+const pay = (date, rupees, id = 1) => ({ id, date, amount: rupees * 100, kind: 'auto' });
+const monthly = n => Array.from({ length: n }, (_, i) => pay(`2026-${String(i + 2).padStart(2, '0')}-01`, 1000, i + 1));
+
+test('10k with 5k repaid bills 500', () => {
+  const r = evaluate(loan(), [pay('2026-01-15', 5000)], '2026-02-01');
+  assert.deepEqual([r.outstanding, r.interest_charged], [500000, 50000]);
+});
+test('flat, yearly and one-time', () => {
+  assert.equal(evaluate(loan({ method: 'flat' }), [pay('2026-01-15', 5000)], '2026-02-01').interest_charged, 100000);
+  assert.equal(evaluate(loan({ period: 'year', roi: 12 }), [], '2026-02-01').interest_charged, 10000);
+  assert.equal(evaluate(loan({ period: 'once', tenure: 3 }), [], '2026-06-01').interest_charged, 100000);
+  const r = evaluate(loan({ period: 'once', method: 'flat', tenure: 6 }), [pay('2026-01-15', 11000)], '2026-02-01');
+  assert.deepEqual([r.interest_paid, r.status], [100000, 'Closed']);
+});
+test('50% cover then break-even', () => {
+  let r = evaluate(loan(), monthly(5), '2026-06-01');
+  assert.deepEqual([r.cover_pct, r.to_breakeven], [50, 500000]);
+  r = evaluate(loan(), monthly(10), '2026-11-01');
+  assert.deepEqual([r.cover_pct, r.to_breakeven, r.outstanding], [100, 0, 1000000]);
+});
+test('interest cleared before principal', () => {
+  const r = evaluate(loan(), [pay('2026-02-01', 5000)], '2026-02-01');
+  assert.deepEqual([r.interest_paid, r.principal_paid], [100000, 400000]);
+});
+test('overdue days and buckets', () => {
+  for (const [date, days, name] of [['2026-02-01', 0, 'Current'], ['2026-02-02', 1, 'SMA-0'], ['2026-03-03', 30, 'SMA-0'],
+    ['2026-03-04', 31, 'SMA-1'], ['2026-04-03', 61, 'SMA-2'], ['2026-05-03', 91, 'NPA']]) {
+    const r = evaluate(loan(), [], date);
+    assert.deepEqual([r.dpd, r.bucket], [days, name]);
+  }
+});
+test('closing, overpayment and month end', () => {
+  assert.equal(evaluate(loan(), [pay('2026-01-15', 10000)], '2026-03-01').status, 'Closed');
+  assert.throws(() => evaluate(loan(), [pay('2026-01-15', 10001)], '2026-03-01'), LoanError);
+  const r = evaluate(loan({ start: '2026-01-31' }), [], '2026-03-31');
+  assert.deepEqual(r.charges.map(c => c.due), ['2026-02-28', '2026-03-31']);
+});
+
+test('interest only can be paid repeatedly', () => {
+  for (const k of [{ tenure: 1 }, { period: 'once', method: 'flat' }, { period: 'once' }, {}]) {
+    const pays = [1, 2, 3].map(id => ({ id, date: '2026-01-1' + id, amount: 100000, kind: 'interest' }));
+    const r = evaluate(loan(k), pays, '2026-01-20');
+    assert.deepEqual([r.interest_paid, r.cover_pct, r.outstanding], [300000, 30, 1000000]);
+  }
+});
+
+test('no end date: principal is never auto-overdue', () => {
+  const r = evaluate(loan({ tenure: 1 }), [pay('2026-02-01', 1000), pay('2026-03-01', 1000, 2)], '2026-03-15');
+  assert.deepEqual([r.maturity, r.overdue_amount, r.next_date, r.next_amount], [null, 0, '2026-04-01', 100000]);
+});
+
+test('privacy and security', async t => {
+  await new Promise(r => server.listen(0, '127.0.0.1', r));
+  t.after(() => { server.closeAllConnections(); server.close(); db.close(); });
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const client = () => {
+    const c = { cookie: '' };
+    c.call = async (method, url, body, extra = { 'X-App': 'lendledger' }) => {
+      const res = await fetch(base + url, { method, headers: { Cookie: c.cookie, ...extra },
+        body: method === 'GET' ? undefined : JSON.stringify(body || {}) });
+      const set = res.headers.get('set-cookie');
+      if (set) c.cookie = set.split(';')[0];
+      const raw = await res.text();
+      let data = raw;
+      try { data = JSON.parse(raw); } catch { /* CSV */ }
+      return [res.status, data];
+    };
+    return c;
+  };
+  const a = client(), b = client(), anon = client();
+  for (const [c, email] of [[a, 'a@x.in'], [b, 'b@x.in']]) {
+    assert.equal((await c.call('POST', '/api/signup', { name: 'n', email, password: 'password1' }))[0], 200);
+  }
+  const L = { name: '=Asha', phone: '9000000000', principal: 10000, roi: 10, period: 'month', method: 'reducing', start: '2026-01-01', tenure: 12 };
+  const one = `/api/loans/${(await a.call('POST', '/api/loans', L))[1].id}`;
+  const [s, p] = await a.call('POST', one + '/payments', { amount: 500, date: '2026-01-10', kind: 'auto' });
+  assert.equal(s, 200);
+  for (const [m, url, body] of [['GET', one], ['PUT', one, L], ['DELETE', one],
+    ['POST', one + '/payments', { amount: 1, date: '2026-01-10', kind: 'auto' }], ['DELETE', `${one}/payments/${p.id}`]]) {
+    assert.equal((await b.call(m, url, body))[0], 404, m + url);
+    assert.equal((await anon.call(m, url, body))[0], 401);
+  }
+  assert.deepEqual((await b.call('GET', '/api/dashboard'))[1].loans, []);
+  assert.ok(!(await b.call('GET', '/api/export.csv'))[1].includes('Asha'));
+  assert.deepEqual((await b.call('GET', '/api/activity'))[1], []);
+  const own = (await b.call('POST', '/api/loans', L))[1].id;
+  assert.equal((await b.call('DELETE', `/api/loans/${own}/payments/${p.id}`))[0], 404);
+  assert.ok((await a.call('GET', '/api/export.csv'))[1].includes("'=Asha"));
+  assert.equal((await a.call('DELETE', one, null, {}))[0], 403);
+  assert.equal((await a.call('DELETE', one, null, { 'X-App': 'lendledger', Origin: 'https://evil.example' }))[0], 403);
+  assert.equal((await a.call('POST', one + '/payments', { amount: 999999, date: '2026-01-11', kind: 'auto' }))[0], 400);
+  assert.equal((await a.call('GET', one))[1].ledger.length, 1);
+  assert.equal((await a.call('POST', '/api/loans', { ...L, start: '2026-02-30' }))[0], 400);
+  assert.equal((await anon.call('GET', '/app.js/../db.js'))[0], 404);
+  const old = a.cookie;
+  await a.call('POST', '/api/logout');
+  a.cookie = old;
+  assert.equal((await a.call('GET', '/api/dashboard'))[0], 401);
+  for (let i = 0; i < 5; i++) await anon.call('POST', '/api/login', { email: 'a@x.in', password: 'wrong' });
+  assert.equal((await anon.call('POST', '/api/login', { email: 'a@x.in', password: 'password1' }))[0], 429);
+  const d = client();
+  await d.call('POST', '/api/signup', { name: 'n', email: 'd@x.in', password: 'password1' });
+  assert.equal((await d.call('POST', '/api/demo'))[0], 200);
+  assert.equal((await d.call('GET', '/api/dashboard'))[1].loans.length, 8);
+});

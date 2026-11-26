@@ -1,0 +1,8 @@
+{
+  "name": "lendledger",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Private loan tracker for lenders",
+  "engines": { "node": ">=22.13" },
+  "scripts": { "start": "node app.js", "test": "node --test" }
+}
