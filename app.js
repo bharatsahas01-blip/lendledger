@@ -309,6 +309,19 @@ async function api(req, method, url, body, headers) {
   const user = token ? await get('SELECT u.* FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token=? AND s.expires>?', tokenHash(token), now()) : null;
   if (!user) throw new HttpError(401, 'Please sign in.');
   const uid = user.id;
+  const normalizedName = String(user.name || '').trim().toLowerCase().replace(/\s+/g, ' ');
+  const isNamedUser = (first) => normalizedName === first || normalizedName.startsWith(first + ' ');
+  // Named access profiles. All other accounts retain full access (Admin).
+  const access = {
+    dailyTransactions: !isNamedUser('bhaskar') && !isNamedUser('neha'),
+    finance: !isNamedUser('srinivas reddy'),
+  };
+  if (!access.dailyTransactions && (url === '/api/daily-transactions' || url.startsWith('/api/daily-transactions/'))) {
+    throw new HttpError(403, 'Transactions History is not available for this account.');
+  }
+  if (!access.finance && (url === '/api/finance-overview' || url.startsWith('/api/finance/'))) {
+    throw new HttpError(403, 'Cash & Banks is not available for this account.');
+  }
 
   if (is('GET', '/api/2fa/status')) return { enabled: !!user.totp_enabled, pending: !!user.totp_pending_secret && user.totp_pending_expires > now() };
   if (is('POST', '/api/2fa/setup')) {
@@ -342,7 +355,7 @@ async function api(req, method, url, body, headers) {
     return { ok: true };
   }
 
-  if (is('GET', '/api/me')) return { name: user.name, business: user.business, email: user.email };
+  if (is('GET', '/api/me')) return { name: user.name, business: user.business, email: user.email, access: { dailyTransactions: access.dailyTransactions, finance: access.finance } };
   if (is('POST', '/api/logout')) {
     await run('DELETE FROM sessions WHERE token=?', tokenHash(token));
     setCookie('', 0);
