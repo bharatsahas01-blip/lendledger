@@ -81,19 +81,20 @@ async function start() {
 const route = safely(async () => {
   if (!me) return;
   const [page, id] = location.hash.slice(1).split('/');
-  const current = ['borrowers', 'loan', 'activity', 'daily-transactions', 'account'].includes(page) ? page : 'overview';
+  const current = ['borrowers', 'loan', 'activity', 'daily-transactions', 'finance', 'account'].includes(page) ? page : 'overview';
   root.innerHTML = `<header class="bank-sidebar sfdc-global-header">
     <div class="sfdc-brand"><span class="sfdc-cloud-mark" aria-hidden="true">LL</span><span class="sfdc-brand-text"><b>LendLedger</b><small>LENDING CRM</small></span></div>
     <label class="sfdc-global-search" for="crm-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg><input id="crm-search" type="search" placeholder="Search borrowers, phone, loan ID…" value="${esc(filter.q)}" autocomplete="off"></label>
     <div class="sfdc-header-right"><span class="sfdc-context">LENDLEDGER WORKSPACE</span><span class="sfdc-user-circle">${esc((me.business || me.name || 'L').slice(0,1).toUpperCase())}</span><span class="sfdc-user-name">${esc(me.business || me.name)}</span><button class="sfdc-signout" id="out" title="Sign out" aria-label="Sign out">⇥</button></div>
   </header>
-  <div class="sfdc-nav-bar"><nav class="sfdc-nav bank-nav">${[['overview', 'Home'], ['borrowers', 'Borrowers'], ['daily-transactions', 'Daily Transactions'], ['activity', 'Activity'], ['account', 'Settings']].map(([k, n]) => `<a href="#${k}" class="${k === current || (k === 'borrowers' && current === 'loan') ? 'on' : ''}" aria-current="${k === current ? 'page' : 'false'}"><span class="nav-icon">${navIcon(k)}</span><span>${n}</span></a>`).join('')}</nav><div class="sfdc-nav-meta">Private lending workspace <span>⌄</span></div></div><main></main>`;
+  <div class="sfdc-nav-bar"><nav class="sfdc-nav bank-nav">${[['overview', 'Home'], ['borrowers', 'Borrowers'], ['daily-transactions', 'Daily Transactions'], ['finance', 'Cash & Banks'], ['activity', 'Activity'], ['account', 'Settings']].map(([k, n]) => `<a href="#${k}" class="${k === current || (k === 'borrowers' && current === 'loan') ? 'on' : ''}" aria-current="${k === current ? 'page' : 'false'}"><span class="nav-icon">${navIcon(k)}</span><span>${n}</span></a>`).join('')}</nav><div class="sfdc-nav-meta">Private lending workspace <span>⌄</span></div></div><main></main>`;
   $('#crm-search').onkeydown = e => { if (e.key === 'Enter' && filter.q !== e.target.value.trim()) { filter.q = e.target.value.trim(); location.hash = 'borrowers'; } else if (e.key === 'Enter') location.hash = 'borrowers'; };
   $('#crm-search').onchange = e => { filter.q = e.target.value.trim(); };
   $('#out').onclick = safely(async () => { await call('logout', 'POST'); me = data = null; filter.q = filter.status = ''; await showAuth(); });
   const main = $('main');
   if (current === 'loan') return loanPage(main, id);
   if (current === 'daily-transactions') return dailyTransactions(main);
+  if (current === 'finance') return financeOverview(main);
   if (current === 'activity') return activity(main);
   if (current === 'account') return account(main);
   data = await call('dashboard');
@@ -372,6 +373,52 @@ async function dailyTransactions(main) {
   };
   submit($('#dailyForm'), async v => { await call('daily-transactions', 'POST', v); toast('Transaction saved'); await dailyTransactions(main); });
   document.querySelectorAll('[data-tx]').forEach(b => b.onclick = safely(async () => { if (confirm('Delete this transaction?')) { await call('daily-transactions/' + b.dataset.tx, 'DELETE'); await dailyTransactions(main); toast('Transaction deleted'); } }));
+}
+async function financeOverview(main) {
+  const records = await call('finance-overview');
+  const banks = records.banks || [], inflows = records.inflows || [];
+  const totalBaseline = banks.reduce((s,b)=>s+b.baseline_balance,0);
+  const totalDisbursed = banks.reduce((s,b)=>s+b.total_disbursed,0);
+  const totalRecovered = banks.reduce((s,b)=>s+b.total_recovered,0);
+  const available = totalBaseline - totalDisbursed + totalRecovered;
+  const totalInflow = inflows.reduce((s,x)=>s+x.amount,0);
+  const keys = ['lend','interest','expenses','investment','savings','personal'];
+  const labels = {lend:'Lend',interest:'Interest',expenses:'Expenses',investment:'Investment',savings:'Savings',personal:'Personal'};
+  const allocationTotal = key => inflows.reduce((s,x)=>s+(x[key]||0),0);
+  const allocationCells = x => keys.map(k=>'<td class="num">'+rs(x[k]||0)+'</td>').join('');
+  main.innerHTML = '<div class="bar"><h1>Cash & bank overview <small>Bank balances · inflows · allocation</small></h1></div>' +
+    '<div class="kpis">'+kpi('Baseline balance',rs(totalBaseline),banks.length+' bank / cash accounts')+
+    kpi('Total disbursed',rs(totalDisbursed),'Recorded principal out')+
+    kpi('Total recovered',rs(totalRecovered),'Principal / cash recovered','rev')+
+    kpi('Live available balance',rs(available),'Baseline − disbursed + recovered','rev')+'</div>' +
+    '<div class="card finance-card"><div class="finance-section-head"><h2>Bank balances</h2><span>Live balance is calculated automatically</span></div>' +
+    '<form id="bankForm" class="fields finance-form"><div class="err" hidden></div>' +
+    '<label>Bank / cash name<input name="bank_name" maxlength="80" placeholder="e.g. SBI" required></label>' +
+    '<label>Baseline balance (₹)<input name="baseline_balance" type="number" min="0" step=".01" value="0" required></label>' +
+    '<label>Total disbursed (₹)<input name="total_disbursed" type="number" min="0" step=".01" value="0" required></label>' +
+    '<label>Total recovered (₹)<input name="total_recovered" type="number" min="0" step=".01" value="0" required></label>' +
+    '<div class="wide"><button class="btn">Add bank / cash account</button></div></form>' +
+    '<div class="table"><table><thead><tr><th>Bank name</th><th class="num">Baseline balance</th><th class="num">Total disbursed (DR)</th><th class="num">Total recovered (CR)</th><th class="num">Live available balance</th><th></th></tr></thead><tbody>' +
+    (banks.map(b=>'<tr><td><b>'+esc(b.bank_name)+'</b></td><td class="num">'+rs(b.baseline_balance)+'</td><td class="num">'+rs(b.total_disbursed)+'</td><td class="num">'+rs(b.total_recovered)+'</td><td class="num"><b>'+rs(b.baseline_balance-b.total_disbursed+b.total_recovered)+'</b></td><td><button class="btn danger small" data-bank="'+b.id+'">Delete</button></td></tr>').join('') ||
+    '<tr><td colspan="6">No bank accounts added yet.</td></tr>')+
+    '<tr class="finance-total"><td>Total</td><td class="num">'+rs(totalBaseline)+'</td><td class="num">'+rs(totalDisbursed)+'</td><td class="num">'+rs(totalRecovered)+'</td><td class="num">'+rs(available)+'</td><td></td></tr></tbody></table></div></div>' +
+    '<div class="card finance-card"><div class="finance-section-head"><h2>Inflow details & allocation categories</h2><span>Allocation amounts are entered manually</span></div>' +
+    '<form id="inflowForm" class="fields finance-form"><div class="err" hidden></div>' +
+    '<label>Date<input name="date" type="date" value="'+today()+'" required></label>' +
+    '<label>Inflow source<input name="source" maxlength="100" placeholder="Bonus, cash, bank transfer…" required></label>' +
+    '<label>Inflow amount (₹)<input name="amount" type="number" min=".01" step=".01" required></label>' +
+    keys.map(k=>'<label>'+labels[k]+' allocation (₹)<input name="'+k+'" type="number" min="0" step=".01" value="0"></label>').join('')+
+    '<label class="wide">Note<input name="note" maxlength="200"></label><div class="wide"><button class="btn">Add inflow</button></div></form>' +
+    '<div class="kpis finance-inflow-kpis">'+kpi('Total inflows',rs(totalInflow),inflows.length+' entries')+
+    keys.map(k=>kpi(labels[k]+' allocation',rs(allocationTotal(k)),'Total assigned')).join('')+'</div>' +
+    '<div class="table"><table><thead><tr><th>Date</th><th>Inflow source</th><th class="num">Inflow amount</th>'+keys.map(k=>'<th class="num">'+labels[k]+'</th>').join('')+'<th>Note</th><th></th></tr></thead><tbody>' +
+    (inflows.map(x=>'<tr><td>'+dt(x.date)+'</td><td><b>'+esc(x.source)+'</b></td><td class="num">'+rs(x.amount)+'</td>'+allocationCells(x)+'<td>'+esc(x.note||'—')+'</td><td><button class="btn danger small" data-inflow="'+x.id+'">Delete</button></td></tr>').join('') ||
+    '<tr><td colspan="10">No inflows recorded yet.</td></tr>')+
+    '<tr class="finance-total"><td colspan="2">Total</td><td class="num">'+rs(totalInflow)+'</td>'+keys.map(k=>'<td class="num">'+rs(allocationTotal(k))+'</td>').join('')+'<td></td><td></td></tr></tbody></table></div></div>';
+  submit($('#bankForm'),async v=>{await call('finance/banks','POST',v);toast('Bank account added');await financeOverview(main);});
+  submit($('#inflowForm'),async v=>{await call('finance/inflows','POST',v);toast('Inflow added');await financeOverview(main);});
+  document.querySelectorAll('[data-bank]').forEach(b=>b.onclick=safely(async()=>{if(confirm('Delete this bank / cash account?')){await call('finance/banks/'+b.dataset.bank,'DELETE');await financeOverview(main);}}));
+  document.querySelectorAll('[data-inflow]').forEach(b=>b.onclick=safely(async()=>{if(confirm('Delete this inflow entry?')){await call('finance/inflows/'+b.dataset.inflow,'DELETE');await financeOverview(main);}}));
 }
 async function activity(main) {
   const a = await call('activity');
