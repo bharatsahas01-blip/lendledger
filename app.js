@@ -359,6 +359,14 @@ async function api(req, method, url, body, headers) {
   }
   if (is('GET', '/api/dashboard')) return await dashboard(uid);
   if (is('GET', '/api/finance-overview')) {
+    const bankCount = Number((await get('SELECT COUNT(*) AS n FROM finance_banks WHERE user_id=?', uid))?.n || 0);
+    const existingSbi = await get('SELECT id FROM finance_banks WHERE user_id=? AND LOWER(bank_name)=LOWER(?)', uid, 'SBI');
+    if (bankCount === 1 && existingSbi) {
+      for (const bankName of ['HDFC','ICICI','Kotak','Axis','Other - Cash']) {
+        if (!await get('SELECT id FROM finance_banks WHERE user_id=? AND LOWER(bank_name)=LOWER(?)', uid, bankName))
+          await run('INSERT INTO finance_banks(user_id,bank_name,baseline_balance,total_disbursed,total_recovered) VALUES(?,?,0,0,0)', uid, bankName);
+      }
+    }
     const banks = await all(`SELECT b.id,b.bank_name,b.baseline_balance,
       COALESCE((SELECT SUM(t.amount) FROM daily_transactions t WHERE t.user_id=b.user_id AND t.bank_id=b.id AND t.type='debit' AND t.category='Commercial Loan'),0) AS total_disbursed,
       COALESCE((SELECT SUM(t.amount) FROM daily_transactions t WHERE t.user_id=b.user_id AND t.bank_id=b.id AND t.type='credit' AND t.category IN ('Principal Repayment','Interest Payment')),0) AS total_recovered,
