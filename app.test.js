@@ -7,8 +7,8 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 process.env.TOTP_ENCRYPTION_KEY ||= crypto.randomBytes(32).toString('hex');
 process.env.DB_PATH = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'll-')), 'test.db');
-const { server, db } = require('../app');
-const { evaluate, LoanError } = require('../engine');
+const { server, db } = require('./app');
+const { evaluate, LoanError } = require('./engine');
 
 const loan = (k = {}) => ({ principal: 1000000, roi: 10, period: 'month', method: 'reducing', start: '2026-01-01', tenure: 12, ...k });
 const pay = (date, rupees, id = 1) => ({ id, date, amount: rupees * 100, kind: 'auto' });
@@ -72,7 +72,7 @@ test('no end date: principal is never auto-overdue', () => {
 
 test('Render without DATABASE_URL stops with a clear message', () => {
   const run = require('node:child_process').spawnSync(process.execPath, ['-e', "require('./db').open()"],
-    { cwd: path.join(__dirname, '..'), env: { ...process.env, RENDER: 'true', DATABASE_URL: '' }, encoding: 'utf8' });
+    { cwd: __dirname, env: { ...process.env, RENDER: 'true', DATABASE_URL: '' }, encoding: 'utf8' });
   assert.notEqual(run.status, 0);
   assert.match(run.stderr, /DATABASE_URL is missing/);
 });
