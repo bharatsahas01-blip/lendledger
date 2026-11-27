@@ -388,6 +388,7 @@ async function api(req, method, url, body, headers) {
   }
   const financeBank = /^\/api\/finance\/banks\/(\d{1,12})$/.exec(url);
   if (financeBank && method === 'DELETE') {
+    await run('UPDATE daily_transactions SET bank_id=NULL WHERE bank_id=? AND user_id=?', Number(financeBank[1]), uid);
     const result = await run('DELETE FROM finance_banks WHERE id=? AND user_id=?', Number(financeBank[1]), uid);
     if (!result.rowCount) throw new HttpError(404, 'Bank record not found.');
     await log(uid, 'Bank balance deleted', financeBank[1]);
@@ -402,6 +403,15 @@ async function api(req, method, url, body, headers) {
   }
   if (is('GET', '/api/activity')) return await all('SELECT at,action,detail FROM audit WHERE user_id=? ORDER BY id DESC LIMIT 100', uid);
   if (is('GET', '/api/daily-transactions')) return await all('SELECT t.id,t.date,t.name,t.phone,t.amount,t.type,t.bank_id,t.category,t.note,b.bank_name FROM daily_transactions t LEFT JOIN finance_banks b ON b.id=t.bank_id AND b.user_id=t.user_id WHERE t.user_id=? ORDER BY t.date DESC,t.id DESC', uid);
+  if (is('POST', '/api/daily-transactions/bank')) {
+    const txId = Number(body.transaction_id), bankId = Number(body.bank_id);
+    if (!Number.isSafeInteger(txId) || txId < 1 || !Number.isSafeInteger(bankId) || bankId < 1) throw bad('Select a transaction and bank account.');
+    if (!await get('SELECT id FROM daily_transactions WHERE id=? AND user_id=?', txId, uid)) throw new HttpError(404, 'Transaction not found.');
+    if (!await get('SELECT id FROM finance_banks WHERE id=? AND user_id=?', bankId, uid)) throw bad('Selected bank account is not available.');
+    await run('UPDATE daily_transactions SET bank_id=? WHERE id=? AND user_id=?', bankId, txId, uid);
+    await log(uid, 'Transaction bank mapped', 'Transaction ' + txId + ' → bank ' + bankId);
+    return { ok: true };
+  }
   if (is('POST', '/api/daily-transactions')) {
     const date = day(body.date, 'Transaction date');
     const name = text(body, 'name', 100, true, 'Name');
