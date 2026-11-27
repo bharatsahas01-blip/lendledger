@@ -359,7 +359,11 @@ async function api(req, method, url, body, headers) {
   }
   if (is('GET', '/api/dashboard')) return await dashboard(uid);
   if (is('GET', '/api/finance-overview')) {
-    const banks = await all('SELECT id,bank_name,baseline_balance,total_disbursed,total_recovered FROM finance_banks WHERE user_id=? ORDER BY id', uid);
+    const banks = await all(`SELECT b.id,b.bank_name,b.baseline_balance,
+      COALESCE((SELECT SUM(t.amount) FROM daily_transactions t WHERE t.user_id=b.user_id AND t.bank_id=b.id AND t.type='debit' AND t.category='Commercial Loan'),0) AS total_disbursed,
+      COALESCE((SELECT SUM(t.amount) FROM daily_transactions t WHERE t.user_id=b.user_id AND t.bank_id=b.id AND t.type='credit' AND t.category IN ('Principal Repayment','Interest Payment')),0) AS total_recovered,
+      b.baseline_balance + COALESCE((SELECT SUM(CASE WHEN t.type='credit' THEN t.amount ELSE -t.amount END) FROM daily_transactions t WHERE t.user_id=b.user_id AND t.bank_id=b.id),0) AS live_balance
+      FROM finance_banks b WHERE b.user_id=? ORDER BY b.id`, uid);
     const inflows = await all('SELECT id,date,source,amount,lend,interest,expenses,investment,savings,personal,note FROM finance_inflows WHERE user_id=? ORDER BY date DESC,id DESC', uid);
     return { banks, inflows };
   }
@@ -397,15 +401,18 @@ async function api(req, method, url, body, headers) {
     return { ok: true };
   }
   if (is('GET', '/api/activity')) return await all('SELECT at,action,detail FROM audit WHERE user_id=? ORDER BY id DESC LIMIT 100', uid);
-  if (is('GET', '/api/daily-transactions')) return await all('SELECT id,date,name,phone,amount,type,note FROM daily_transactions WHERE user_id=? ORDER BY date DESC,id DESC', uid);
+  if (is('GET', '/api/daily-transactions')) return await all('SELECT t.id,t.date,t.name,t.phone,t.amount,t.type,t.bank_id,t.category,t.note,b.bank_name FROM daily_transactions t LEFT JOIN finance_banks b ON b.id=t.bank_id AND b.user_id=t.user_id WHERE t.user_id=? ORDER BY t.date DESC,t.id DESC', uid);
   if (is('POST', '/api/daily-transactions')) {
     const date = day(body.date, 'Transaction date');
     const name = text(body, 'name', 100, true, 'Name');
     const phoneValue = phone(body, 'phone', 'Phone', false);
     const amount = money(body, 'amount', 'Amount');
     const type = choice(body, 'type', ['credit', 'debit']);
+    const bankId = Number(body.bank_id);
+    if (!Number.isSafeInteger(bankId) || bankId < 1 || !await get('SELECT id FROM finance_banks WHERE id=? AND user_id=?', bankId, uid)) throw bad('Select a bank or cash account.');
+    const category = choice(body, 'category', ['Interest Payment','Principal Repayment','Commercial Loan','Bills','Saving','Others']);
     const note = text(body, 'note', 200);
-    const result = await run('INSERT INTO daily_transactions(user_id,date,name,phone,amount,type,note) VALUES(?,?,?,?,?,?,?) RETURNING id', uid, date, name, phoneValue, amount, type, note);
+    const result = await run('INSERT INTO daily_transactions(user_id,date,name,phone,amount,type,bank_id,category,note) VALUES(?,?,?,?,?,?,?,?,?) RETURNING id', uid, date, name, phoneValue, amount, type, bankId, category, note);
     await log(uid, 'Daily transaction added', type.toUpperCase() + ' Rs ' + (amount / 100).toFixed(2) + ' · ' + name + ' · ' + date);
     return { id: Number(result.lastInsertRowid) };
   }
