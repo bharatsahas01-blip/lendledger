@@ -359,6 +359,25 @@ async function api(req, method, url, body, headers) {
   }
   if (is('GET', '/api/dashboard')) return await dashboard(uid);
   if (is('GET', '/api/activity')) return await all('SELECT at,action,detail FROM audit WHERE user_id=? ORDER BY id DESC LIMIT 100', uid);
+  if (is('GET', '/api/daily-transactions')) return await all('SELECT id,date,name,phone,amount,type,note FROM daily_transactions WHERE user_id=? ORDER BY date DESC,id DESC', uid);
+  if (is('POST', '/api/daily-transactions')) {
+    const date = day(body.date, 'Transaction date');
+    const name = text(body, 'name', 100, true, 'Name');
+    const phoneValue = phone(body, 'phone', 'Phone', false);
+    const amount = money(body, 'amount', 'Amount');
+    const type = choice(body, 'type', ['credit', 'debit']);
+    const note = text(body, 'note', 200);
+    const result = await run('INSERT INTO daily_transactions(user_id,date,name,phone,amount,type,note) VALUES(?,?,?,?,?,?,?) RETURNING id', uid, date, name, phoneValue, amount, type, note);
+    await log(uid, 'Daily transaction added', type.toUpperCase() + ' Rs ' + (amount / 100).toFixed(2) + ' · ' + name + ' · ' + date);
+    return { id: Number(result.lastInsertRowid) };
+  }
+  const tx = /^\\/api\\/daily-transactions\\/(\\d{1,12})$/.exec(url);
+  if (tx && method === 'DELETE') {
+    const result = await run('DELETE FROM daily_transactions WHERE id=? AND user_id=?', Number(tx[1]), uid);
+    if (!result.rowCount) throw new HttpError(404, 'Transaction not found.');
+    await log(uid, 'Daily transaction deleted', tx[1]);
+    return { ok: true };
+  }
   if (is('GET', '/api/export.csv')) {
     headers['Content-Disposition'] = `attachment; filename="loans-${today()}.csv"`;
     return await csvExport(uid);
