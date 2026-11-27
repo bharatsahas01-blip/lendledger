@@ -161,13 +161,14 @@ test('privacy and security', async t => {
   assert.equal((await a.call('GET', '/api/daily-transactions'))[1][0].amount, 12550);
   const finance = (await a.call('GET', '/api/finance-overview'))[1];
   assert.equal(finance.banks[0].total_recovered, 12550);
-  assert.equal(finance.banks[0].live_balance, 10007550);
+  assert.equal(finance.banks[0].live_balance, 10012550);
   assert.deepEqual((await b.call('GET', '/api/daily-transactions'))[1], []);
   assert.equal((await b.call('DELETE', '/api/daily-transactions/' + tx.id))[0], 404);
   const [debitStatus] = await a.call('POST', '/api/daily-transactions', {
     date: txDate, name: 'Daily debit', amount: 50, type: 'debit', bank_id: bank.id, category: 'Bills'
   });
   assert.equal(debitStatus, 200);
+  assert.equal((await a.call('GET', '/api/finance-overview'))[1].banks[0].live_balance, 10007550);
   assert.equal((await a.call('DELETE', '/api/daily-transactions/' + tx.id))[0], 200);
   assert.equal((await a.call('GET', '/api/daily-transactions'))[1].length, 1);
   const own = (await b.call('POST', '/api/loans', L))[1].id;
