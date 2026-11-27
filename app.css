@@ -48,3 +48,55 @@ dialog form{padding:22px}.fields{display:grid;grid-template-columns:repeat(auto-
 
 /* Authenticator setup and security status */
 .notice{background:var(--soft, #f3f6fb);border:1px solid var(--line, #dfe5ef);border-radius:12px;padding:14px;overflow-wrap:anywhere}.notice label{margin-top:10px}.good{color:#16803c;font-weight:700}
+
+/* ===== Layout: side menu on laptop, bottom menu on phone. Styling only. ===== */
+:root{--shadow:0 1px 2px #101a330d,0 6px 18px #101a330a}
+body{background:#f4f6fb}
+.card,.table{box-shadow:var(--shadow);border-radius:14px}
+.card .table{box-shadow:none;border-radius:10px}
+.card{padding:18px}
+.bar h1{letter-spacing:-.01em}.bar h1 small{display:block;font-size:12px;font-weight:500;color:var(--muted)}
+.btn{min-height:38px}.btn.small{min-height:28px}.btn:hover{filter:brightness(1.08)}
+.kpis{grid-template-columns:repeat(auto-fit,minmax(190px,1fr))}
+.kpi{border-top:3px solid var(--brand)}.kpi b{letter-spacing:-.02em;overflow-wrap:anywhere}
+.kpi.rev{border-top-color:var(--good)}.kpi.rev b{color:var(--good)}
+.kpi.due{border-top-color:var(--bad)}.kpi.due b{color:var(--bad)}
+/* Overview: people to follow up come before the charts */
+main:has(.age){display:flex;flex-direction:column}
+main:has(.age)>.card{order:2}main:has(.age)>.grid2{order:3}main:has(.age)>.grid2:last-child{order:1}
+main:has(.age)>.grid2.report{order:2}
+.scroll{max-height:340px;overflow:auto}.scroll th{position:sticky;top:0}
+@media print{.scroll{max-height:none}}
+main:has(.age)>*{flex-shrink:0}
+.row a{color:var(--brand);font-weight:600;text-decoration:none}
+tbody tr:nth-child(even) td{background:#fafbfe}tr[data-id]:hover td{background:#eef4ff}
+th,td{padding:12px}td a{color:var(--brand);font-weight:700;text-decoration:none}
+/* Loan ID stays visible while scrolling the borrower table sideways */
+#list th:first-child,#list td:first-child{position:sticky;left:0;z-index:1;box-shadow:1px 0 0 var(--line)}
+#list td:first-child{background:#fff}#list th:first-child{background:#f8f9fc}
+
+@media screen and (min-width:900px){
+  header{position:fixed;inset:0 auto 0 0;width:220px;flex-direction:column;flex-wrap:nowrap;align-items:stretch;gap:6px;padding:14px;border:0;overflow-y:auto;z-index:5}
+  .logo{padding:6px 10px 18px;font-size:21px}header .logo{margin:0}
+  nav{flex-direction:column;flex:1 0 auto;flex-wrap:nowrap}
+  nav a{padding:11px 12px;border-radius:9px}nav a:hover{background:#ffffff14;color:#fff}
+  nav a.on{background:#ffffff1f;box-shadow:inset 3px 0 var(--accent)}
+  .who{text-align:left;padding:10px;border-top:1px solid #ffffff26;overflow-wrap:anywhere}
+  main{margin:0 0 0 220px;max-width:1360px;padding:26px 30px}
+}
+@media screen and (max-width:899px){
+  header{padding:0 14px;gap:10px}header .logo{margin-right:auto}.who{display:none}
+  nav{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--brand);border-top:3px solid var(--accent);justify-content:space-around;flex-wrap:nowrap;padding-bottom:env(safe-area-inset-bottom)}
+  nav a{flex:1;text-align:center;padding:15px 4px}nav a.on{box-shadow:inset 0 3px var(--accent);background:#ffffff1a}
+  header{border-bottom-width:3px}header>.btn{margin:9px 0}
+  main{padding-bottom:90px}#toast{bottom:80px}
+}
+@media screen and (max-width:600px){
+  .card{padding:14px}.kpis{gap:10px}.kpis .kpi:last-child:nth-child(odd){grid-column:1/-1}
+  .bar>.btn,.bar>a.btn{flex:1;text-align:center}.bar h1{flex-basis:100%}
+  .row{flex-wrap:wrap;gap:2px 12px}.row a{flex-basis:100%}
+}
+@media print{main{display:block!important;margin:0!important}.card{box-shadow:none}#list th:first-child,#list td:first-child{position:static}}
+
+@media (min-width:900px){.kpis:has(>:nth-child(6)){grid-template-columns:repeat(3,1fr)}}
+@media (max-width:600px){.kpis{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.kpi b{overflow-wrap:anywhere}}

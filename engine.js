@@ -48,7 +48,7 @@ function evaluate(loan, payments, today) {
       if (amount) {
         const used = Math.min(credit, amount);
         credit -= used;
-        charges.push({ due: cd, amount, unpaid: amount - used });
+        charges.push({ due: cd, base, amount, unpaid: amount - used });
       }
       cycle++;
       continue;
@@ -115,6 +115,12 @@ function evaluate(loan, payments, today) {
     }
   }
 
+  // Interest on the principal left now, and what must be collected to close the loan today.
+  const monthInterest = outstanding > 0 ? charge(method === 'flat' ? principal : outstanding, roi, period) : 0;
+  const billedToday = charges.some(c => c.due === today);
+  const currentUnbilled = period === 'once' ? pendingOnce
+    : billedToday ? 0 : Math.max(monthInterest - credit, 0);
+
   // Dues that have fallen due so far (today included), for collection efficiency.
   const due = charges.filter(c => c.due <= today);
   let fallen = sum(due, 'amount'), fallenUnpaid = sum(due, 'unpaid');
@@ -129,7 +135,8 @@ function evaluate(loan, payments, today) {
     // Break-even: interest collected compared with the principal given.
     cover_pct: pct(interestPaid, principal), to_breakeven: Math.max(principal - interestPaid, 0),
     beyond_breakeven: Math.max(interestPaid - principal, 0), net_cash: principalPaid + interestPaid - principal,
-    next_date: nextDate, next_amount: nextAmount, fallen, fallen_paid: fallen - fallenUnpaid, charges, ledger,
+    next_date: nextDate, next_amount: nextAmount,
+    month_interest: monthInterest, current_unbilled: currentUnbilled, fallen, fallen_paid: fallen - fallenUnpaid, charges, ledger,
   };
 }
 

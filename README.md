@@ -35,6 +35,12 @@ Monthly and yearly loans have no end date. Set a next follow-up date on each loa
 EMI schedules, penalty interest, waivers/write-offs, staff roles, KYC document upload, SMS/payment
 gateway integration, email password reset.
 
+## Payments and revenue
+- Every payment has a compulsory Interest field. Billed unpaid interest must be collected with any principal.
+- Closing a loan also needs the current month's interest (full month, no day-wise calculation).
+- Revenue is interest actually received. Principal returned and unpaid interest are not revenue.
+- Quarters follow the April-March financial year.
+
 ## Admin
     node manage.js users
     node manage.js reset-password someone@example.com NewPassword123

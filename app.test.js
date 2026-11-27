@@ -77,6 +77,46 @@ test('Render without DATABASE_URL stops with a clear message', () => {
   assert.match(run.stderr, /DATABASE_URL is missing/);
 });
 
+test('interest is compulsory before principal, and revenue is only interest received', async t => {
+  const srv = require('node:http').createServer(server.listeners('request')[0]);
+  await new Promise(r => srv.listen(0, '127.0.0.1', r));
+  t.after(() => { srv.closeAllConnections(); srv.close(); });
+  let cookie = '';
+  const call = async (url, body, method = body ? 'POST' : 'GET') => {
+    const res = await fetch(`http://127.0.0.1:${srv.address().port}${url}`, { method, headers: { Cookie: cookie, 'X-App': 'lendledger' }, body: body && JSON.stringify(body) });
+    cookie = res.headers.get('set-cookie')?.split(';')[0] || cookie;
+    return [res.status, await res.json()];
+  };
+  await call('/api/signup', { name: 'n', email: 'pay@x.in', password: 'password1' });
+  const day = n => new Date(Date.now() + 5.5 * 36e5 - n * 864e5).toISOString().slice(0, 10);
+  const base = { name: 'Ten', phone: '9000000000', principal: 10000, roi: 10, period: 'month', method: 'reducing', start: day(10), tenure: 12 };
+  const id = (await call('/api/loans', base))[1].id, url = `/api/loans/${id}`;
+  const ask = async principal => (await call(url + '/quote', { date: day(0), principal }))[1];
+  assert.equal((await ask(10000)).required, 100000);
+  const half = await ask(5000);
+  assert.deepEqual([half.required, half.month_interest, half.after_month_interest], [0, 100000, 50000]);
+  const pay = body => call(url + '/payments', { date: day(0), ...body });
+  assert.equal((await pay({ principal: 10000 }))[0], 400);            // interest field missing
+  assert.equal((await pay({ interest: 0, principal: 10000 }))[0], 400); // cannot close without interest
+  assert.equal((await pay({ interest: 999, principal: 10000 }))[0], 400);
+  assert.equal((await pay({ interest: 0, principal: 5000 }))[0], 200);
+  assert.equal((await call(url))[1].month_interest, 50000);
+  assert.equal((await pay({ interest: 499, principal: 5000 }))[0], 400);
+  const closed = await pay({ interest: 500, principal: 5000 });
+  assert.equal(closed[0], 200);
+  const view = (await call(url))[1];
+  assert.deepEqual([view.status, view.interest_paid, view.principal_paid], ['Closed', 50000, 1000000]);
+  assert.equal((await call(`${url}/payments/${closed[1].ids[0]}`, {}, 'DELETE'))[0], 400);
+  const dash = (await call('/api/dashboard'))[1];
+  assert.equal(dash.received[day(0).slice(0, 7)], 50000);
+  assert.equal(dash.totals.interest_paid, 50000);
+  // billed unpaid interest must be paid with any principal, and is not revenue until received
+  const old = (await call('/api/loans', { ...base, start: day(45) }))[1].id;
+  assert.equal((await call(`/api/loans/${old}/payments`, { date: day(0), interest: 0, principal: 1000 }))[0], 400);
+  const after = (await call('/api/dashboard'))[1].totals;
+  assert.deepEqual([after.interest_paid, after.interest_due], [50000, 100000]);
+});
+
 test('privacy and security', async t => {
   await new Promise(r => server.listen(0, '127.0.0.1', r));
   t.after(() => { server.closeAllConnections(); server.close(); db.close(); });
@@ -101,10 +141,10 @@ test('privacy and security', async t => {
   }
   const L = { name: '=Asha', phone: '9000000000', principal: 10000, roi: 10, period: 'month', method: 'reducing', start: '2026-01-01', tenure: 12 };
   const one = `/api/loans/${(await a.call('POST', '/api/loans', L))[1].id}`;
-  const [s, p] = await a.call('POST', one + '/payments', { amount: 500, date: '2026-01-10', kind: 'auto' });
+  const [s, p] = await a.call('POST', one + '/payments', { interest: 0, principal: 500, date: '2026-01-10' });
   assert.equal(s, 200);
   for (const [m, url, body] of [['GET', one], ['PUT', one, L], ['DELETE', one],
-    ['POST', one + '/payments', { amount: 1, date: '2026-01-10', kind: 'auto' }], ['DELETE', `${one}/payments/${p.id}`]]) {
+    ['POST', one + '/payments', { interest: 1, date: '2026-01-10' }], ['DELETE', `${one}/payments/${p.id}`]]) {
     assert.equal((await b.call(m, url, body))[0], 404, m + url);
     assert.equal((await anon.call(m, url, body))[0], 401);
   }
@@ -116,7 +156,7 @@ test('privacy and security', async t => {
   assert.ok((await a.call('GET', '/api/export.csv'))[1].includes("'=Asha"));
   assert.equal((await a.call('DELETE', one, null, {}))[0], 403);
   assert.equal((await a.call('DELETE', one, null, { 'X-App': 'lendledger', Origin: 'https://evil.example' }))[0], 403);
-  assert.equal((await a.call('POST', one + '/payments', { amount: 999999, date: '2026-01-11', kind: 'auto' }))[0], 400);
+  assert.equal((await a.call('POST', one + '/payments', { interest: 999999, principal: 999999, date: '2026-01-11' }))[0], 400);
   assert.equal((await a.call('GET', one))[1].ledger.length, 1);
   assert.equal((await a.call('POST', '/api/loans', { ...L, start: '2026-02-30' }))[0], 400);
   assert.equal((await anon.call('GET', '/app.js/../db.js'))[0], 404);
