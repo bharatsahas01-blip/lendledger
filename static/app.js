@@ -83,23 +83,40 @@ const route = safely(async () => {
   if (!me) return;
   const [page, id] = location.hash.slice(1).split('/');
   const current = ['borrowers', 'loan', 'activity', 'daily-transactions', 'finance', 'account'].includes(page) ? page : 'overview';
-  root.innerHTML = `<header class="bank-sidebar sfdc-global-header">
-    <div class="sfdc-brand"><span class="sfdc-cloud-mark" aria-hidden="true">LL</span><span class="sfdc-brand-text"><b>LendLedger</b><small>LENDING CRM</small></span></div>
-    <label class="sfdc-global-search" for="crm-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg><input id="crm-search" type="search" placeholder="Search borrowers, phone, loan ID…" value="${esc(filter.q)}" autocomplete="off"></label>
-    <div class="sfdc-header-right"><span class="sfdc-context">LENDLEDGER WORKSPACE</span><span class="sfdc-user-circle">${esc((me.business || me.name || 'L').slice(0,1).toUpperCase())}</span><span class="sfdc-user-name">${esc(me.business || me.name)}</span><button class="sfdc-signout" id="out" title="Sign out" aria-label="Sign out">⇥</button></div>
-  </header>
-  <div class="sfdc-nav-bar"><nav class="sfdc-nav bank-nav">${[['overview', 'Home'], ['borrowers', 'Borrowers'], ['daily-transactions', 'Daily Transactions'], ['finance', 'Cash & Banks'], ['activity', 'Activity'], ['account', 'Settings']].map(([k, n]) => `<a href="#${k}" class="${k === current || (k === 'borrowers' && current === 'loan') ? 'on' : ''}" aria-current="${k === current ? 'page' : 'false'}"><span class="nav-icon">${navIcon(k)}</span><span>${n}</span></a>`).join('')}</nav><div class="sfdc-nav-meta">Private lending workspace <span>⌄</span></div></div><main></main>`;
+  root.innerHTML = `<div class="app-shell">
+    <aside class="app-sidebar">
+      <a class="app-brand" href="#overview"><span class="app-brand-mark">LL</span><span><b>LendLedger</b><small>PRIVATE FINANCE</small></span></a>
+      <div class="sidebar-profile"><div class="profile-avatar">${esc((me.name||me.business||'L').slice(0,1).toUpperCase())}</div><div><small>YOUR WORKSPACE</small><b>${esc(me.business||me.name||'Lender')}</b><span>Personal lending</span></div></div>
+      <div class="sidebar-date"><span class="status-dot"></span> ${new Date().toLocaleDateString('en-IN',{weekday:'long',day:'2-digit',month:'long'})}</div>
+      <nav class="app-nav">
+        <small class="nav-group-label">WORKSPACE</small>
+        ${[['overview','Home'],['borrowers','Borrowers'],['daily-transactions','Transactions'],['finance','Cash & Banks']].map(([k,n])=>`<a href="#${k}" class="${k===current||(k==='borrowers'&&current==='loan')?'active':''}"><span class="nav-icon">${navIcon(k)}</span><span>${n}</span>${k==='borrowers'?'<span class="nav-arrow">›</span>':''}</a>`).join('')}
+        <small class="nav-group-label nav-group-gap">MANAGE</small>
+        ${[['activity','Activity'],['account','Settings']].map(([k,n])=>`<a href="#${k}" class="${k===current?'active':''}"><span class="nav-icon">${navIcon(k)}</span><span>${n}</span></a>`).join('')}
+      </nav>
+      <div class="sidebar-bottom"><div class="sidebar-secure"><span>✦</span><div><b>Private by design</b><small>Your records stay in your account</small></div></div><button class="sidebar-signout" id="out"><span>⇥</span> Sign out</button></div>
+    </aside>
+    <section class="app-main-column">
+      <div class="app-topbar">
+        <div class="topbar-title"><small>FINANCIAL WORKSPACE</small><b>${current==='overview'?'Dashboard':current==='finance'?'Cash & Banks':current==='daily-transactions'?'Transactions':current==='borrowers'||current==='loan'?'Borrower tracker':current==='activity'?'Activity log':'Settings'}</b></div>
+        <label class="app-search" for="crm-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg><input id="crm-search" type="search" placeholder="Search borrower, phone, loan ID…" value="${esc(filter.q)}" autocomplete="off"></label>
+        <div class="topbar-actions"><span class="topbar-avatar">${esc((me.business||me.name||'L').slice(0,1).toUpperCase())}</span><span class="topbar-user">${esc(me.business||me.name)}</span><button class="topbar-quick-add" id="top-add" title="Add a new loan">＋ <span>New loan</span></button></div>
+      </div>
+      <main class="app-workspace"></main>
+    </section>
+  </div>`;
   $('#crm-search').onkeydown = e => { if (e.key === 'Enter' && filter.q !== e.target.value.trim()) { filter.q = e.target.value.trim(); location.hash = 'borrowers'; } else if (e.key === 'Enter') location.hash = 'borrowers'; };
   $('#crm-search').onchange = e => { filter.q = e.target.value.trim(); };
   $('#out').onclick = safely(async () => { await call('logout', 'POST'); me = data = null; filter.q = filter.status = ''; await showAuth(); });
-  const main = $('main');
+  const main = $('.app-workspace');
+  $('#top-add').onclick = () => loanForm();
   if (current === 'loan') return loanPage(main, id);
   if (current === 'daily-transactions') return dailyTransactions(main);
   if (current === 'finance') return financeOverview(main);
   if (current === 'activity') return activity(main);
   if (current === 'account') return account(main);
   data = await call('dashboard');
-  current === 'borrowers' ? borrowers(main) : overview(main);
+  return current === 'borrowers' ? borrowers(main) : overview(main);
 });
 window.onhashchange = () => { dlg.close(); route(); };
 
@@ -152,58 +169,46 @@ function report(d) {
   <div class="card"><h2>Interest collected by quarter</h2>${table('<th>Quarter</th><th class="num">Interest received</th>',
     [...quarters.values()].sort((a, b) => b.sort - a.sort).map(q => `<tr><td><b>${q.label}</b><small>${q.span}</small></td><td class="num"><b>${rs(q.total)}</b></td></tr>`).join(''))}</div></div>`;
 }
-function overview(main) {
+async function overview(main) {
   if (!data.loans.length) return emptyState(main);
-  const t = data.totals, max = Math.max(1, ...data.buckets.map(b => b.outstanding));
-  const late = data.loans.filter(l => l.dpd > 0).sort((a, b) => b.dpd - a.dpd);
-  const soon = data.loans.filter(l => l.status !== 'Closed' && l.followup && (new Date(l.followup) - new Date(data.today)) <= 7 * 864e5).sort((a, b) => a.followup.localeCompare(b.followup));
-  const principal = data.loans.reduce((sum, l) => sum + l.principal, 0);
-  const rate = principal ? data.loans.reduce((sum, l) => sum + l.principal * monthlyRateEquivalent(l), 0) / principal : 0;
-  const monthlyEstimate = data.loans.reduce((sum, l) => sum + monthlyInterestEstimate(l), 0);
-  const netCollected = t.interest_paid - t.interest_due;
+  const t = data.totals;
+  const late = data.loans.filter(l => l.dpd > 0).sort((a,b)=>b.dpd-a.dpd);
+  const principal = data.loans.reduce((sum,l)=>sum+l.principal,0);
+  const rate = principal ? data.loans.reduce((sum,l)=>sum+l.principal*monthlyRateEquivalent(l),0)/principal : 0;
+  const monthlyEstimate = data.loans.reduce((sum,l)=>sum+monthlyInterestEstimate(l),0);
+  const [transactions, finance] = await Promise.all([call('daily-transactions'),call('finance-overview')]);
+  const banks = finance.banks || [];
+  const monthKey = (data.today || new Date().toISOString().slice(0,10)).slice(0,7);
+  const monthTx = transactions.filter(x => String(x.date||'').slice(0,7)===monthKey);
+  const credits = monthTx.filter(x=>x.type==='credit');
+  const debits = monthTx.filter(x=>x.type==='debit');
+  const creditSum = credits.reduce((s,x)=>s+Number(x.amount||0),0);
+  const debitSum = debits.reduce((s,x)=>s+Number(x.amount||0),0);
+  const cashAvailable = banks.reduce((s,b)=>s+Number(b.live_balance||0),0);
+  const interestMonth = data.months[data.months.length-1]?.interest || 0;
+  const cover = Math.max(0,Math.min(100,Number(t.cover_pct||0)));
+  const cats = {};
+  debits.forEach(x=>{const k=x.category||'Others';cats[k]=(cats[k]||0)+Number(x.amount||0);});
+  const catRows = Object.entries(cats).sort((a,b)=>b[1]-a[1]).slice(0,4);
+  const monthName = new Date(monthKey+'-01T00:00:00').toLocaleDateString('en-IN',{month:'long',year:'numeric'});
+  const initials = x => esc((x||'?').slice(0,1).toUpperCase());
+  const txRows = transactions.slice(0,6).map(x=>'<tr><td><span class="tx-date">'+dt(x.date)+'</span></td><td><span class="tx-avatar '+(x.type==='credit'?'credit':'debit')+'">'+(x.type==='credit'?'↓':'↑')+'</span><span class="tx-name"><b>'+esc(x.name)+'</b><small>'+esc(x.category||'Uncategorized')+'</small></span></td><td>'+esc(x.bank_name||'Unmapped')+'</td><td class="num"><b class="'+(x.type==='credit'?'amount-credit':'amount-debit')+'">'+(x.type==='credit'?'+':'−')+rs(Number(x.amount||0))+'</b></td></tr>').join('');
+  const bankRows = banks.slice(0,5).map(b=>'<div class="account-balance-row"><span class="bank-mini-icon">'+navIcon('finance')+'</span><span class="account-details"><b>'+esc(b.bank_name)+'</b><small>Available balance</small></span><strong>'+rs(Number(b.live_balance||0))+'</strong></div>').join('');
+  const lateRows = late.slice(0,5).map(l=>'<a class="overdue-row" href="#loan/'+l.id+'"><span class="overdue-avatar">'+initials(l.name)+'</span><span class="account-details"><b>'+esc(l.name)+'</b><small>'+esc(l.code)+' · '+l.dpd+' days overdue</small></span><strong>'+rs(l.overdue_amount)+'</strong></a>').join('');
   main.innerHTML = `
-    <div class="bank-page-head">
-      <div><div class="eyebrow">YOUR LENDING BUSINESS</div><h1>Portfolio dashboard</h1><p class="page-subtitle">A clear view of your lending book · ${dt(data.today)}</p></div>
-      <div class="bank-head-actions"><button class="btn alt" id="quick-tx">＋ Record transaction</button><button class="btn" id="add">＋ New loan</button></div>
+    <div class="dashboard-heading"><div><div class="dashboard-eyebrow">MONITOR YOUR MONEY</div><h1>Welcome back, ${esc(me.name||me.business||'Lender')}</h1><p>Here’s your lending and cash position at a glance.</p></div><div class="dashboard-heading-actions"><span class="date-pill"><span>▦</span> ${esc(monthName)}</span><button class="btn" id="add">＋ New loan</button></div></div>
+    <div class="neuro-dashboard-grid">
+      <section class="neuro-card insight-card"><div class="insight-badge"><span class="insight-spark">✦</span> CASH FLOW INSIGHT</div><div class="insight-orb" aria-hidden="true"></div><div class="insight-copy"><h2>${creditSum>=debitSum?'Cash flow is positive':'Cash flow is negative'} this month</h2><p>${credits.length} incoming and ${debits.length} outgoing transactions recorded in ${esc(monthName)}.</p><div class="insight-net">${creditSum-debitSum>=0?'+':'−'}${rs(Math.abs(creditSum-debitSum))} <small>net cash flow</small></div></div><a href="#daily-transactions" class="insight-link" aria-label="View transactions">↗</a></section>
+      <section class="neuro-card balance-overview-card"><div class="neuro-card-head"><div><h2>Balance overview</h2><p>Across ${banks.length} bank / cash accounts</p></div><a href="#finance" class="card-arrow" aria-label="View bank balances">↗</a></div><div class="balance-main-amount">${rs(cashAvailable)}</div><div class="balance-change-line"><span class="balance-live-dot"></span> Live available balance</div><div class="balance-sparkline">${chart(data.months)}</div><div class="balance-card-foot"><span>Portfolio outstanding</span><b>${rs(t.outstanding)}</b></div></section>
+      <section class="neuro-card earnings-card"><div class="neuro-card-head"><div><h2>Earnings</h2><p>Interest income</p></div><a href="#borrowers" class="card-arrow" aria-label="View loan accounts">↗</a></div><div class="earnings-amount">${rs(interestMonth)}</div><small class="earnings-caption">Interest received this month</small><div class="interest-gauge" style="--gauge:${cover}%"><div class="gauge-inner"><small>Portfolio interest<br>coverage</small><b>${cover.toFixed(0)}%</b></div></div><div class="gauge-legend"><span><i></i> Interest received</span><span><i></i> Principal deployed</span></div></section>
+      <section class="neuro-card transactions-card"><div class="neuro-card-head"><div><h2>Recent transactions</h2><p>Latest cash movement across your accounts</p></div><a href="#daily-transactions" class="card-arrow" aria-label="All transactions">↗</a></div><div class="neuro-table-wrap"><table class="neuro-table"><thead><tr><th>Date</th><th>Transaction</th><th>Bank</th><th class="num">Amount</th></tr></thead><tbody>${txRows||'<tr><td colspan="4" class="neuro-empty">No transactions recorded yet.</td></tr>'}</tbody></table></div><a class="panel-bottom-link" href="#daily-transactions">View all transactions <span>→</span></a></section>
+      <section class="neuro-card spending-card"><div class="neuro-card-head"><div><h2>Spending</h2><p>Debits recorded this month</p></div><a href="#daily-transactions" class="card-arrow" aria-label="View spending">↗</a></div><div class="spending-amount">${rs(debitSum)}</div><div class="spending-subtitle">${debits.length} outgoing transactions</div><div class="spending-category-list">${catRows.map(([name,value])=>'<div class="spending-category"><span>'+esc(name)+'</span><b>'+rs(value)+'</b><div class="spending-track"><i style="width:'+Math.max(4,debitSum?value/debitSum*100:0)+'%"></i></div></div>').join('')||'<div class="neuro-empty">No spending recorded this month.</div>'}</div><a class="panel-bottom-link" href="#daily-transactions">Review spending <span>→</span></a></section>
+      <section class="neuro-card bank-accounts-card"><div class="neuro-card-head"><div><h2>Bank accounts</h2><p>Your connected cash balances</p></div><a href="#finance" class="card-arrow" aria-label="Manage bank accounts">↗</a></div><div class="account-balance-list">${bankRows||'<div class="neuro-empty">Add your first bank or cash account.</div>'}</div><a class="panel-bottom-link" href="#finance">Manage accounts <span>→</span></a></section>
+      <section class="neuro-card overdue-card"><div class="neuro-card-head"><div><h2>Needs attention</h2><p>Borrowers with overdue payments</p></div><a href="#borrowers" class="card-arrow" aria-label="View overdue borrowers">↗</a></div><div class="overdue-summary"><b>${late.length}</b><span>overdue loan accounts</span><strong>${rs(t.overdue_amount)}</strong></div><div class="overdue-list">${lateRows||'<div class="neuro-empty">No overdue accounts. You’re all caught up.</div>'}</div><a class="panel-bottom-link" href="#borrowers">Open borrower tracker <span>→</span></a></section>
     </div>
-    <section class="balance-hero">
-      <div class="balance-hero-main">
-        <div class="balance-label"><span class="balance-dot"></span> PRINCIPAL OUTSTANDING <span class="balance-info" title="Principal still to be returned. This is not bank cash balance.">i</span></div>
-        <div class="balance-amount">${rs(t.outstanding)}</div>
-        <div class="balance-caption">Across ${t.active} active loans · ${t.loans} total accounts</div>
-        <div class="balance-hero-actions"><button class="hero-button primary" id="hero-add">＋ Disburse a loan</button><a class="hero-button" href="#borrowers">View loan accounts <span>→</span></a></div>
-      </div>
-      <div class="balance-hero-side">
-        <div class="hero-mini"><span>Total principal deployed</span><b>${rs(t.disbursed)}</b><small>${rs(t.principal_paid)} returned</small></div>
-        <div class="hero-mini"><span>Interest received</span><b>${rs(t.interest_paid)}</b><small>Collected revenue, all time</small></div>
-        <div class="hero-mini"><span>Unpaid interest</span><b>${rs(t.interest_due)}</b><small>${t.overdue_loans} loan(s) overdue</small></div>
-      </div>
-      <div class="hero-decoration" aria-hidden="true"><span></span><span></span><span></span></div>
-    </section>
-    <div class="section-heading"><div><h2>At a glance</h2><p>Key portfolio indicators</p></div><span class="section-chip">LIVE SUMMARY</span></div>
-    <div class="bank-metrics">
-      <div class="metric-card"><div class="metric-top"><span class="metric-icon teal">↗</span><span class="metric-label">Interest received this month</span></div><b>${rs(data.months[data.months.length-1].interest)}</b><small>${change(data.months[data.months.length-1].interest, data.months[data.months.length-2].interest)} vs last month</small></div>
-      <div class="metric-card"><div class="metric-top"><span class="metric-icon blue">◈</span><span class="metric-label">Principal deployed</span></div><b>${rs(t.disbursed)}</b><small>${t.loans} loan accounts created</small></div>
-      <div class="metric-card"><div class="metric-top"><span class="metric-icon amber">⌁</span><span class="metric-label">Interest receivable</span></div><b>${rs(t.interest_due)}</b><small>${rs(t.overdue_amount)} currently overdue</small></div>
-      <div class="metric-card"><div class="metric-top"><span class="metric-icon violet">％</span><span class="metric-label">Weighted monthly ROI</span></div><b>${rate.toFixed(2)}%</b><small>${rs(monthlyEstimate)} estimated interest / month</small></div>
-    </div>
-    <div class="section-heading"><div><h2>Portfolio insights</h2><p>Collections, repayments and risk distribution</p></div></div>
-    <div class="bank-insights-grid">
-      <div class="bank-panel bank-chart-panel"><div class="panel-heading"><div><h3>Money movement</h3><p>Monthly disbursement and repayments</p></div><span class="panel-period">12 MONTHS</span></div>${chart(data.months)}</div>
-      <div class="bank-panel"><div class="panel-heading"><div><h3>Repayment health</h3><p>Outstanding principal by overdue stage</p></div></div>${data.buckets.map(b => `<div class="risk-row"><div class="risk-label"><span>${LATE[b.name]} <small>(${b.count})</small></span><b>${rs(b.outstanding)}</b></div>${meter(b.outstanding / max * 100)}</div>`).join('')}<div class="risk-footer"><span>Interest recovered vs principal given</span><b>${t.cover_pct}%</b></div>${meter(t.cover_pct)}<p class="risk-note">${t.cover_pct >= 100 ? 'Portfolio interest has covered principal deployed.' : rs(t.disbursed - t.interest_paid) + ' interest still needed to reach portfolio break-even.'}</p></div>
-    </div>
-    <div class="bank-lower-grid">
-      <div class="bank-panel"><div class="panel-heading"><div><h3>Needs attention</h3><p>Accounts with overdue payments</p></div><a href="#borrowers">All borrowers →</a></div>${late.slice(0,6).map(l => `<a class="account-row" href="#loan/${l.id}"><span class="account-avatar">${esc((l.name||'?').slice(0,1).toUpperCase())}</span><span class="account-details"><b>${esc(l.name)}</b><small>${esc(l.code)} · ${l.dpd} days late</small></span><span class="account-balance"><b>${rs(l.overdue_amount)}</b><small>interest overdue</small></span><span class="account-chevron">›</span></a>`).join('') || '<div class="panel-empty">No overdue accounts. Your portfolio is on track.</div>'}</div>
-      <div class="bank-panel"><div class="panel-heading"><div><h3>Upcoming follow-ups</h3><p>Past due and next 7 days</p></div><span class="panel-period">${soon.length} ITEMS</span></div>${soon.slice(0,6).map(l => `<a class="account-row" href="#loan/${l.id}"><span class="calendar-tile"><small>${new Date(l.followup+'T00:00:00').toLocaleDateString('en-IN',{month:'short'})}</small><b>${new Date(l.followup+'T00:00:00').getDate()}</b></span><span class="account-details"><b>${esc(l.name)}</b><small>${esc(l.code)} · ${dt(l.followup)}</small></span><span class="account-balance"><b>${rs(l.outstanding)}</b><small>principal left</small></span><span class="account-chevron">›</span></a>`).join('') || '<div class="panel-empty">No follow-ups due in the next 7 days.</div>'}</div>
-    </div>
-    <div class="section-heading"><div><h2>Collection reports</h2><p>Interest performance over time</p></div><span class="section-chip">MONTHLY & QUARTERLY</span></div>
-    ${report(data)}
-  `;
-  $('#add').onclick = () => loanForm();
-  $('#hero-add').onclick = () => loanForm();
-  $('#quick-tx').onclick = () => { location.hash = 'daily-transactions'; };
+    <div class="portfolio-footer"><span>PORTFOLIO SNAPSHOT</span><span>${t.loans} loan accounts · ${t.active} active · Weighted monthly ROI ${rate.toFixed(2)}% · Estimated monthly interest ${rs(monthlyEstimate)}</span></div>`;
+  $('#add').onclick=()=>loanForm();
 }
-
 function openPrintableReport(title, subtitle, tableHtml, summaryHtml = '') {
   const win = window.open('', '_blank');
   if (!win) { toast('Allow pop-ups to export the PDF report'); return; }
@@ -407,7 +412,7 @@ async function financeOverview(main) {
     '<p class="wide hint">Disbursed and recovered totals update from mapped daily transactions.</p>' +
     '<div class="wide"><button class="btn">Add bank / cash account</button></div></form>' +
     '<div class="table"><table><thead><tr><th>Bank name</th><th class="num">Baseline balance</th><th class="num">Total disbursed (DR)</th><th class="num">Total recovered (CR)</th><th class="num">Live available balance</th><th></th></tr></thead><tbody>' +
-    (banks.map(b=>'<tr><td><b>'+esc(b.bank_name)+'</b></td><td class="num">'+rs(b.baseline_balance)+'</td><td class="num">'+rs(b.total_disbursed)+'</td><td class="num">'+rs(b.total_recovered)+'</td><td class="num"><b>'+rs(b.live_balance)+'</b></td><td><button class="btn danger small" data-bank="'+b.id+'">Delete</button></td></tr>').join('') ||
+    (banks.map(b=>'<tr><td><b>'+esc(b.bank_name)+'</b></td><td class="num">'+rs(b.baseline_balance)+'</td><td class="num">'+rs(b.total_disbursed)+'</td><td class="num">'+rs(b.total_recovered)+'</td><td class="num"><b>'+rs(b.live_balance)+'</b></td><td><div class="bank-row-actions"><button class="btn alt small" data-bank-edit="'+b.id+'">Edit</button><button class="btn danger small" data-bank="'+b.id+'">Delete</button></div></td></tr>').join('') ||
     '<tr><td colspan="6">No bank accounts added yet.</td></tr>')+
     '<tr class="finance-total"><td>Total</td><td class="num">'+rs(totalBaseline)+'</td><td class="num">'+rs(totalDisbursed)+'</td><td class="num">'+rs(totalRecovered)+'</td><td class="num">'+rs(available)+'</td><td></td></tr></tbody></table></div></div>' +
     '<div class="card finance-card"><div class="finance-section-head"><h2>Inflow details & allocation categories</h2><span>Allocation amounts are entered manually</span></div>' +
@@ -425,6 +430,7 @@ async function financeOverview(main) {
     '<tr class="finance-total"><td colspan="2">Total</td><td class="num">'+rs(totalInflow)+'</td>'+keys.map(k=>'<td class="num">'+rs(allocationTotal(k))+'</td>').join('')+'<td></td><td></td></tr></tbody></table></div></div>';
   submit($('#bankForm'),async v=>{await call('finance/banks','POST',v);toast('Bank account added');await financeOverview(main);});
   submit($('#inflowForm'),async v=>{await call('finance/inflows','POST',v);toast('Inflow added');await financeOverview(main);});
+  document.querySelectorAll('[data-bank-edit]').forEach(b=>b.onclick=()=>{const item=banks.find(x=>String(x.id)===b.dataset.bankEdit);if(!item)return;modal('Edit bank / cash account','<div class="fields"><label>Bank / cash name<input name="bank_name" maxlength="80" value="'+esc(item.bank_name)+'" required></label><label>Baseline balance (₹)<input name="baseline_balance" type="number" min="0" step=".01" value="'+(Number(item.baseline_balance||0)/100).toFixed(2)+'" required></label></div>','Save changes',async v=>{await call('finance/banks/'+item.id,'PATCH',v);dlg.close();toast('Bank account updated');await financeOverview(main);});});
   document.querySelectorAll('[data-bank]').forEach(b=>b.onclick=safely(async()=>{if(confirm('Delete this bank / cash account?')){await call('finance/banks/'+b.dataset.bank,'DELETE');await financeOverview(main);}}));
   document.querySelectorAll('[data-inflow]').forEach(b=>b.onclick=safely(async()=>{if(confirm('Delete this inflow entry?')){await call('finance/inflows/'+b.dataset.inflow,'DELETE');await financeOverview(main);}}));
 }
