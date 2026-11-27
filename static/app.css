@@ -602,3 +602,72 @@ button,input,select,textarea{font-family:inherit!important;font-size:13.333px;fo
   #root{min-height:100dvh}
   .sfdc-nav-bar,.sfdc-nav.bank-nav{min-height:0;height:auto}
 }
+
+
+/* Final responsive app shell: clean mobile header, accessible menu drawer, collapsible desktop rail */
+.mobile-menu-toggle{display:none;flex:0 0 38px;width:38px;height:38px;border:1px solid #dce7f5;border-radius:10px;background:#f7faff;color:#174477;font-size:20px;line-height:1;align-items:center;justify-content:center;cursor:pointer}
+.sfdc-nav-meta{display:flex;align-items:center;justify-content:flex-start;gap:10px;width:100%;min-height:42px;margin-top:auto;padding:10px 15px;border:1px solid #ffffff24;border-radius:10px;background:#ffffff0d;color:#c9d9ee;font:600 12px Calibri,"Calibri Medium",Arial,sans-serif;cursor:pointer}
+.sidebar-toggle-arrow{font-size:22px;line-height:1;font-weight:700}
+.sidebar-toggle-text{white-space:nowrap}
+.sfdc-nav.bank-nav{flex:1 1 auto;min-height:0}
+.sfdc-nav.bank-nav a{min-width:0}
+.sfdc-nav.bank-nav a .nav-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(min-width:900px){
+  #root{grid-template-columns:228px minmax(0,1fr);transition:grid-template-columns .18s ease}
+  #root.sidebar-collapsed{grid-template-columns:76px minmax(0,1fr)}
+  #root.sidebar-collapsed .sfdc-nav.bank-nav{padding-left:10px;padding-right:10px}
+  #root.sidebar-collapsed .sfdc-nav.bank-nav a{justify-content:center;padding:10px 6px}
+  #root.sidebar-collapsed .sfdc-nav.bank-nav a .nav-label,
+  #root.sidebar-collapsed .sfdc-brand-text,
+  #root.sidebar-collapsed .sfdc-nav-meta .sidebar-toggle-text{display:none}
+  #root.sidebar-collapsed .sfdc-brand{justify-content:center}
+  #root.sidebar-collapsed .sfdc-nav-meta{justify-content:center;padding:10px 5px}
+  #root.sidebar-collapsed .sidebar-toggle-arrow{transform:rotate(180deg)}
+}
+@media(max-width:899px){
+  #root{display:flex!important;flex-direction:column;width:100%;max-width:none;min-height:100dvh;height:auto;margin:0;border:0;border-radius:0;overflow:visible;box-shadow:none}
+  header.bank-sidebar.sfdc-global-header{position:relative;inset:auto;display:grid;grid-template-columns:38px minmax(0,1fr) auto;grid-template-rows:auto auto;align-items:center;gap:9px 10px;width:100%;height:auto;min-height:0;padding:12px 14px calc(12px + env(safe-area-inset-top));background:#fff;border-bottom:1px solid #dfe8f3;overflow:visible}
+  .mobile-menu-toggle{display:flex;grid-column:1;grid-row:1}
+  .sfdc-brand{grid-column:2;grid-row:1;display:flex;align-items:center;gap:9px;min-width:0;overflow:visible}
+  .sfdc-cloud-mark{flex:0 0 36px;width:36px;height:36px}
+  .sfdc-brand-text{display:block;min-width:0;white-space:nowrap}
+  .sfdc-brand-text b{font-size:18px!important;line-height:1.15;white-space:nowrap}
+  .sfdc-brand-text small{display:none!important}
+  .sfdc-header-right{grid-column:3;grid-row:1;display:flex;align-items:center;gap:7px}
+  .sfdc-user-circle{width:32px;height:32px;flex-basis:32px}
+  .sfdc-user-name,.sfdc-context{display:none!important}
+  .sfdc-signout{width:32px;height:32px;flex:0 0 32px}
+  .sfdc-global-search{grid-column:1/-1;grid-row:2;display:flex;align-items:center;width:100%;max-width:none;min-width:0;margin:0;order:initial}
+  .sfdc-global-search input{min-width:0;width:100%;font-size:14px}
+  .sfdc-nav-bar{display:none;position:fixed;left:0;top:0;bottom:0;z-index:1000;width:min(82vw,290px);height:100dvh;padding:16px 12px calc(16px + env(safe-area-inset-bottom));background:#08285f;box-shadow:12px 0 40px #071d4366;overflow-y:auto}
+  #root.mobile-nav-open .sfdc-nav-bar{display:flex;flex-direction:column}
+  .sfdc-nav.bank-nav{position:relative;inset:auto;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;width:100%;height:auto;min-height:0;overflow-y:auto;overflow-x:hidden;padding:52px 4px 14px;gap:6px;background:#08285f}
+  .sfdc-nav.bank-nav a{display:flex;flex-direction:row;justify-content:flex-start;flex:0 0 auto;min-height:48px;padding:11px 13px;font-size:14px;gap:13px}
+  .sfdc-nav.bank-nav a .nav-icon{display:grid;flex:0 0 20px;width:20px;height:20px}
+  .sfdc-nav.bank-nav a .nav-label{display:block}
+  .sfdc-nav.bank-nav a.on{background:#1d67d5;box-shadow:none}
+  .sfdc-nav-meta{display:flex;position:absolute;top:10px;right:10px;width:auto;min-height:34px;margin:0;padding:6px 10px;border:1px solid #ffffff30;background:#ffffff12}
+  .sidebar-toggle-text{display:none}
+  main{flex:1 0 auto;width:100%;min-width:0;margin:0;padding:18px 14px calc(28px + env(safe-area-inset-bottom));min-height:0}
+  .bank-page-head{align-items:flex-start;flex-direction:column}
+  .bank-head-actions{width:100%}
+  .bank-head-actions .btn{flex:1;min-width:0}
+  .balance-hero{grid-template-columns:minmax(0,1fr);gap:18px}
+  .balance-hero-side{border-left:0;border-top:1px solid #ffffff20;padding:10px 0 0}
+  .bank-insights-grid,.bank-lower-grid{grid-template-columns:minmax(0,1fr)}
+  .bank-chart-panel{min-width:0;overflow:hidden}
+  .bank-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #root.mobile-nav-open::after{content:"";position:fixed;inset:0;z-index:999;background:#061a36a6}
+}
+@media(max-width:430px){
+  header.bank-sidebar.sfdc-global-header{grid-template-columns:34px minmax(0,1fr) auto;padding-left:11px;padding-right:11px;gap:8px}
+  .mobile-menu-toggle{width:34px;height:34px;flex-basis:34px}
+  .sfdc-cloud-mark{width:32px;height:32px;flex-basis:32px}
+  .sfdc-brand-text b{font-size:16px!important}
+  .sfdc-header-right{gap:5px}
+  .sfdc-user-circle{width:29px;height:29px;flex-basis:29px}
+  .sfdc-signout{width:29px;height:29px;flex-basis:29px}
+  main{padding-left:11px;padding-right:11px}
+  .bank-metrics{gap:8px}
+  .metric-card{min-width:0;overflow-wrap:anywhere}
+}
