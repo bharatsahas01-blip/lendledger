@@ -116,7 +116,7 @@ const route = safely(async () => {
   if (current === 'activity') return activity(main);
   if (current === 'account') return account(main);
   data = await call('dashboard');
-  current === 'borrowers' ? borrowers(main) : overview(main);
+  return current === 'borrowers' ? borrowers(main) : overview(main);
 });
 window.onhashchange = () => { dlg.close(); route(); };
 
