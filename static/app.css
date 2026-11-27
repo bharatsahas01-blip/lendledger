@@ -455,3 +455,29 @@ dialog form{padding:24px}
   body { min-height:100dvh; }
   header.bank-sidebar.sfdc-global-header { padding-top:calc(9px + env(safe-area-inset-top)); }
 }
+
+
+/* Cash and bank allocation workspace */
+.finance-card{margin-bottom:16px;overflow:hidden}
+.finance-section-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:12px}
+.finance-section-head h2{margin:0}
+.finance-section-head span{font-size:11px;color:var(--muted)}
+.finance-form{padding:14px;background:#f8fbff;border:1px solid var(--line);border-radius:10px;margin:0 0 16px}
+.finance-total td{font-weight:800;background:#edf4fb;border-top:2px solid #c7d9eb}
+.finance-inflow-kpis{grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin:0 0 16px}
+.finance-inflow-kpis .kpi b{font-size:19px}
+.finance-card .table{border-radius:8px}
+.finance-card .table table{min-width:900px}
+@media(max-width:700px){
+ .finance-section-head{display:block}
+ .finance-section-head span{display:block;margin-top:4px}
+ .finance-form{padding:12px}
+ .finance-inflow-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .finance-card .table table{min-width:950px}
+ .finance-card .table th,.finance-card .table td{padding:10px}
+}
+@media(max-width:560px){
+ .sfdc-nav.bank-nav{grid-template-columns:repeat(6,minmax(0,1fr))}
+ .sfdc-nav.bank-nav a{font-size:9px;padding-left:1px;padding-right:1px}
+ .sfdc-nav.bank-nav a .nav-icon{width:19px;height:19px;flex-basis:19px}
+}
