@@ -581,3 +581,24 @@ dialog{border-radius:18px;border-color:#dce6f2;box-shadow:0 24px 80px #08204b40}
  .auth form{grid-column:1;grid-row:2;width:100%;max-width:520px;justify-self:center;padding:24px 20px}
 }
 @media(max-width:420px){.auth{padding:20px 12px;gap:18px}.auth::before{font-size:25px}.auth form{padding:21px 17px}}
+
+
+/* User-requested typography and full-height blue navigation rail */
+body,body *{font-family:Calibri,"Calibri Medium",Arial,sans-serif!important}
+body{font-size:13.333px;font-weight:500}
+button,input,select,textarea{font-family:inherit!important;font-size:13.333px;font-weight:500}
+#root{width:100%;max-width:none;min-height:100vh;height:auto;margin:0;border-radius:0}
+.sfdc-nav-bar{align-self:stretch;height:100%;min-height:100vh;background:#08285f!important}
+.sfdc-nav.bank-nav{height:100%;min-height:100vh;background:#08285f!important;background-image:none!important}
+@media(min-width:761px){
+  #root{min-height:100vh;grid-template-rows:76px minmax(0,1fr)}
+  .sfdc-nav-bar{grid-row:1 / span 2}
+  .sfdc-nav.bank-nav{height:100%;min-height:100vh}
+}
+.kpi,.kpi *{font-size:15px!important}
+.kpi b{font-size:15px!important;line-height:1.35}
+.kpi small,.kpi em{font-size:15px!important}
+@media(max-width:760px){
+  #root{min-height:100dvh}
+  .sfdc-nav-bar,.sfdc-nav.bank-nav{min-height:0;height:auto}
+}
