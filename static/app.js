@@ -68,10 +68,9 @@ const route = safely(async () => {
   if (!me) return;
   const [page, id] = location.hash.slice(1).split('/');
   const current = ['borrowers', 'loan', 'activity', 'account'].includes(page) ? page : 'overview';
-  root.innerHTML = `<header class="ledger-top"><a class="brandmark" href="#overview" aria-label="LendLedger home"><span class="brand-icon">LL</span><span class="brand-word">LendLedger<small>PRIVATE LENDING LEDGER</small></span></a>
-    <nav class="primary-nav">${[['overview', 'Portfolio'], ['borrowers', 'Borrowers'], ['activity', 'Ledger activity'], ['account', 'Settings']]
+  root.innerHTML = `<header><div class="logo">Lend<span>Ledger</span></div><nav>${[['overview', 'Overview'], ['borrowers', 'Borrowers'], ['activity', 'Activity'], ['account', 'Account']]
     .map(([k, n]) => `<a href="#${k}" class="${k === current || (k === 'borrowers' && current === 'loan') ? 'on' : ''}">${n}</a>`).join('')}</nav>
-    <div class="top-user"><span class="user-avatar">${esc((me.name || 'L').slice(0,1).toUpperCase())}</span><span><b>${esc(me.business || me.name)}</b><small>${esc(me.email)}</small></span></div><button class="btn small signout" id="out">Sign out</button></header><main class="workspace"></main>`;
+    <div class="who"><b>${esc(me.business || me.name)}</b><br>${esc(me.email)}</div><button class="btn small" id="out">Sign out</button></header><main></main>`;
   $('#out').onclick = safely(async () => { await call('logout', 'POST'); me = data = null; filter.q = filter.status = ''; await showAuth(); });
   const main = $('main');
   if (current === 'loan') return loanPage(main, id);
@@ -82,7 +81,7 @@ const route = safely(async () => {
 });
 window.onhashchange = () => { dlg.close(); route(); };
 
-const kpi = (label, value, note) => `<div class="card kpi"><small>${label}</small><b>${value}</b><em>${note}</em></div>`;
+const kpi = (label, value, note, cls = '') => `<div class="card kpi ${cls}"><small>${label}</small><b>${value}</b><em>${note}</em></div>`;
 function emptyState(main) {
   main.innerHTML = `<div class="card empty"><h2>Add your first loan</h2><p>Your records are visible only to your account.</p>
   <button class="btn" id="add">+ New loan</button> <button class="btn alt" id="demo">Load sample data</button></div>`;
@@ -101,32 +100,50 @@ function chart(months) {
   return `<svg viewBox="0 0 600 205" role="img" aria-label="Money given and received per month"><text x="4" y="12">Peak ${rs(max)}</text><line x1="10" x2="595" y1="180" y2="180" stroke="#ccd4e3"/>${s}</svg>
   <div class="legend"><span><i style="background:#12306b"></i>Given</span><span><i style="background:#8fa6d6"></i>Principal received</span><span><i style="background:#e87722"></i>Interest received</span></div>`;
 }
+const monthName = (key, year = true) => new Date(key + '-01T00:00:00').toLocaleDateString('en-IN', year ? {month: 'short', year: 'numeric'} : {month: 'short'});
+function change(now, before) {
+  const diff = now - before;
+  if (!diff) return 'No change';
+  return `${diff > 0 ? '▲' : '▼'} ${rs(Math.abs(diff))}${before ? ` (${Math.abs(diff * 100 / before).toFixed(1)}%)` : ''}`;
+}
+function momCard(months) {
+  const now = months[months.length - 1], last = months[months.length - 2];
+  return kpi(`Interest received in ${monthName(now.month)}`, rs(now.interest),
+    `${change(now.interest, last.interest)} vs ${monthName(last.month, false)} (${rs(last.interest)}) · month to date`, 'rev');
+}
+// Financial year quarters: Q1 Apr-Jun ... Q4 Jan-Mar.
+function quarterOf(key) {
+  const [y, m] = key.split('-').map(Number), fy = m >= 4 ? y : y - 1, q = Math.floor(((m + 8) % 12) / 3) + 1;
+  return {sort: fy * 10 + q, label: `Q${q} FY ${fy}-${String(fy + 1).slice(2)}`, span: ['Apr–Jun', 'Jul–Sep', 'Oct–Dec', 'Jan–Mar'][q - 1]};
+}
+function report(d) {
+  const months = [...d.months].reverse();
+  const quarters = new Map();
+  for (const key of new Set([...Object.keys(d.received), d.today.slice(0, 7)])) {
+    const q = quarterOf(key);
+    if (!quarters.has(q.sort)) quarters.set(q.sort, {...q, total: 0});
+    quarters.get(q.sort).total += d.received[key] || 0;
+  }
+  const table = (head, rows) => `<div class="table scroll"><table><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table></div>`;
+  return `<div class="grid2 report"><div class="card"><h2>Interest collected by month</h2>${table('<th>Month</th><th class="num">Interest received and change</th>',
+    months.map((m, i) => `<tr><td>${monthName(m.month)}</td><td class="num"><b>${rs(m.interest)}</b><small>${months[i + 1] ? change(m.interest, months[i + 1].interest) : '—'}</small></td></tr>`).join(''))}</div>
+  <div class="card"><h2>Interest collected by quarter</h2>${table('<th>Quarter</th><th class="num">Interest received</th>',
+    [...quarters.values()].sort((a, b) => b.sort - a.sort).map(q => `<tr><td><b>${q.label}</b><small>${q.span}</small></td><td class="num"><b>${rs(q.total)}</b></td></tr>`).join(''))}</div></div>`;
+}
 function overview(main) {
   if (!data.loans.length) return emptyState(main);
   const t = data.totals, max = Math.max(1, ...data.buckets.map(b => b.outstanding));
   const late = data.loans.filter(l => l.dpd > 0).sort((a, b) => b.dpd - a.dpd);
   const soon = data.loans.filter(l => l.status !== 'Closed' && l.followup && (new Date(l.followup) - new Date(data.today)) <= 7 * 864e5).sort((a, b) => a.followup.localeCompare(b.followup));
-  const monthKey = data.today.slice(0, 7);
-  const d = new Date(data.today + 'T12:00:00');
-  const previousDate = new Date(d.getFullYear(), d.getMonth() - 1, 1);
-  const previousKey = `${previousDate.getFullYear()}-${String(previousDate.getMonth()+1).padStart(2,'0')}`;
-  const quarter = Math.floor(d.getMonth()/3);
-  const quarterStart = `${d.getFullYear()}-${String(quarter*3+1).padStart(2,'0')}`;
-  const monthlyInterest = key => (data.months || []).find(m => m.month === key)?.interest || 0;
-  const thisMonthInterest = monthlyInterest(monthKey), lastMonthInterest = monthlyInterest(previousKey);
-  const mom = lastMonthInterest ? ((thisMonthInterest-lastMonthInterest)/lastMonthInterest*100) : null;
-  const quarterInterest = (data.months || []).filter(m => m.month >= quarterStart && m.month <= monthKey).reduce((sum,m)=>sum+(m.interest||0),0);
-  const momNote = mom === null ? (thisMonthInterest ? 'Interest received this month · previous month was ₹0' : 'Interest received this month · no prior-month baseline') : `${mom >= 0 ? '↑' : '↓'} ${Math.abs(mom).toFixed(1)}% vs previous month`;
-  main.innerHTML = `<div class="bar page-heading"><div><p class="eyebrow">LENDING WORKSPACE / PORTFOLIO</p><h1>Portfolio overview</h1><p class="subheading">Your active book, collections and next actions · ${dt(data.today)}</p></div><button class="btn" id="add">＋ Create loan</button></div>
+  main.innerHTML = `<div class="bar"><h1>Portfolio overview <small>as of ${dt(data.today)}</small></h1><button class="btn" id="add">+ New loan</button></div>
   <div class="kpis">
-  ${kpi('Principal deployed', rs(t.disbursed), `${t.loans} loans · ${t.active} active`)}
-  ${kpi('Principal outstanding', rs(t.outstanding), `${rs(t.secured)} secured by collateral`)}
-  ${kpi('Interest received · all time', rs(t.interest_paid), `${rs(t.interest_due)} billed, not yet collected`)}
-  ${kpi('Interest received · this month', rs(thisMonthInterest), momNote)}
-  ${kpi('Interest received · this quarter', rs(quarterInterest), `Q${quarter+1} ${d.getFullYear()} · cash received only`)}
-  ${kpi('Overdue exposure', rs(t.overdue_amount), `${t.overdue_loans} loans past due`)}</div>
-  <div class="collection-note"><span class="collection-mark">₹</span><div><b>Collections are split by what actually came in</b><p>Interest revenue counts interest received—not principal collected or interest that is still unpaid.</p></div><span class="collection-total">${rs(t.interest_paid)}<small>interest collected</small></span></div>
-  <div class="card" style="margin-bottom:16px"><h2>Portfolio recovery · interest collected vs principal deployed</h2>
+  ${momCard(data.months)}
+  ${kpi('Revenue: interest received', rs(t.interest_paid), 'All time. Principal is not counted.', 'rev')}
+  ${kpi('Billed, unpaid interest', rs(t.interest_due), `Not revenue yet · ${rs(t.overdue_amount)} overdue on ${t.overdue_loans} loan(s)`, 'due')}
+  ${kpi('Principal outstanding', rs(t.outstanding), `${t.active} open loans`)}
+  ${kpi('Principal given', rs(t.disbursed), `${t.loans} loans · ${rs(t.principal_paid)} returned`)}</div>
+  ${report(data)}
+  <div class="card" style="margin-bottom:16px"><h2>Break-even: interest recovered against principal given</h2>
   <div class="row"><span>${rs(t.interest_paid)} interest of ${rs(t.disbursed)} principal</span><b>${t.cover_pct}% covered</b></div>${meter(t.cover_pct)}
   <p style="margin-top:8px">${t.cover_pct >= 100 ? `Break-even reached. ${rs(t.interest_paid - t.disbursed)} beyond it.` : `${rs(t.disbursed - t.interest_paid)} more interest to reach portfolio break-even.`} ${t.broke_even} loan(s) have individually reached 100%.</p></div>
   <div class="grid2"><div class="card"><h2>Last 12 months</h2>${chart(data.months)}</div>
@@ -179,6 +196,33 @@ function loanForm(l) {
   };
   form.oninput = preview; preview();
 }
+function paymentForm(l) {
+  const form = modal('Record payment · ' + l.code, `<p>Principal left <b>${rs(l.outstanding)}</b> · monthly interest <b>${rs(l.month_interest)}</b> · billed unpaid <b>${rs(l.interest_due)}</b></p><div class="fields">
+    <label>Interest received (₹) *<input name="interest" type="number" min="0" step="0.01" required></label>
+    <label>Principal received (₹)<input name="principal" type="number" min="0" step="0.01" placeholder="0"></label>
+    <label>Date<input name="date" type="date" value="${today()}" min="${l.start}" max="${today()}" required></label>
+    <label>Mode<select name="mode"><option>Cash</option><option>UPI</option><option>Bank transfer</option><option>Cheque</option></select></label><label class="wide">Note<input name="note" maxlength="200"></label></div>
+    <div class="preview" id="quote" aria-live="polite">Checking interest…</div><p style="margin-bottom:12px"><button type="button" class="btn alt small" id="full">Close loan: fill full principal</button></p>`,
+    'Save payment', async f => { await call(`loans/${l.id}/payments`, 'POST', f); dlg.close(); await route(); toast('Payment saved'); });
+  let typed = false, latest = 0, outstanding = l.outstanding;
+  const refresh = async () => {
+    const turn = ++latest;
+    try {
+      const q = await call(`loans/${l.id}/quote`, 'POST', {date: form.date.value, principal: form.principal.value || 0});
+      if (turn !== latest) return;
+      outstanding = q.outstanding;
+      // Suggest the compulsory amount until the user types their own.
+      if (!typed) form.interest.value = (q.required || q.interest_due) / 100;
+      form.interest.min = q.required / 100;
+      $('#quote', form).innerHTML = `${q.required ? `<b>Interest compulsory now: ${rs(q.required)}</b>${q.closing ? `<br>Billed unpaid ${rs(q.interest_due)} + this month ${rs(q.current_unbilled)}` : '<br>Billed unpaid interest comes before principal.'}` : q.closing ? 'No interest is pending to close this loan.' : `Billed unpaid interest: ${rs(q.interest_due)}`}
+        <br>Principal: ${rs(q.outstanding)} → <b>${rs(q.after)}</b><br>Monthly interest: ${rs(q.month_interest)} → <b>${rs(q.after_month_interest)}</b>${q.closing ? ' (loan closes)' : ''}`;
+    } catch (e) { if (turn === latest) $('#quote', form).textContent = e.message; }
+  };
+  form.interest.oninput = () => { typed = true; };
+  form.principal.oninput = form.date.onchange = refresh;
+  $('#full', form).onclick = async () => { await refresh(); form.principal.value = outstanding / 100; typed = false; await refresh(); };
+  refresh();
+}
 async function loanPage(main, id) {
   let l;
   try { l = await call('loans/' + encodeURIComponent(id)); } catch (e) { main.innerHTML = `<div class="card empty">${esc(e.message)}</div>`; return; }
@@ -190,7 +234,9 @@ async function loanPage(main, id) {
   ${l.overdue_amount || l.next_amount ? `<a class="btn alt" target="_blank" rel="noopener noreferrer" href="https://wa.me/${digits}?text=${encodeURIComponent(msg)}">WhatsApp reminder</a>` : ''}
   <button class="btn alt" id="print">Print statement</button><button class="btn alt" id="edit">Edit</button><button class="btn danger" id="del">Delete</button></div>
   <div class="kpis">${kpi('Principal given', rs(l.principal), basis(l))}${kpi('Principal left', rs(l.outstanding), rs(l.principal_paid) + ' repaid')}
-  ${kpi('Interest collected', rs(l.interest_paid), rs(l.interest_due) + ' billed and unpaid')}${kpi('Days overdue', l.dpd, l.overdue_amount ? rs(l.overdue_amount) + ' overdue' : 'Nothing overdue')}</div>
+  ${kpi('Monthly interest now', rs(l.month_interest), l.outstanding ? `${l.roi}% on ${rs(l.method === 'flat' ? l.principal : l.outstanding)}` : 'Loan closed')}
+  ${kpi('Revenue: interest received', rs(l.interest_paid), 'Principal is not counted', 'rev')}
+  ${kpi('Billed, unpaid interest', rs(l.interest_due), 'Not revenue yet', 'due')}${kpi('Days overdue', l.dpd, l.overdue_amount ? rs(l.overdue_amount) + ' overdue' : 'Nothing overdue')}</div>
   <div class="card" style="margin-bottom:16px"><h2>Interest recovery against principal</h2>${row(`${rs(l.interest_paid)} of ${rs(l.principal)}`, l.cover_pct + '% covered')}${meter(l.cover_pct)}
   ${l.cover_pct >= 100 ? row('Break-even reached. Interest beyond it', rs(l.beyond_breakeven)) : row('Interest still needed to break even', rs(l.to_breakeven))}
   ${row('Net cash position (all received − principal given)', (l.net_cash < 0 ? '−' : '+') + rs(Math.abs(l.net_cash)))}</div>
@@ -198,36 +244,21 @@ async function loanPage(main, id) {
   <div class="card"><h2>Collateral and guarantor</h2>${row('Collateral', esc(l.collateral_type))}${row('Guarantor', esc(l.guarantor_name) || '—')}${row('Guarantor phone', esc(l.guarantor_phone) || '—')}</div></div>
   <div class="card" style="margin-bottom:16px"><h2>Payments</h2><div class="table"><table><thead><tr><th>Date</th><th>Mode</th><th class="num">Amount</th><th class="num">To interest</th><th class="num">To principal</th><th class="num">Principal left</th><th>Note</th><th class="no-print"></th></tr></thead><tbody>
   ${l.ledger.map(p => `<tr><td>${dt(p.date)}</td><td>${esc(p.mode)}</td><td class="num">${rs(p.amount)}</td><td class="num">${rs(p.to_interest)}</td><td class="num">${rs(p.to_principal)}</td><td class="num">${rs(p.balance)}</td><td>${esc(p.note)}</td><td class="no-print"><button class="btn danger small" data-pay="${p.id}">Delete</button></td></tr>`).join('') || '<tr><td colspan="8">No payments yet.</td></tr>'}</tbody></table></div></div>
-  <div class="card"><h2>Interest billed</h2><div class="table"><table><thead><tr><th>Due date</th><th class="num">Interest</th><th class="num">Unpaid</th></tr></thead><tbody>${l.charges.map(c => `<tr><td>${dt(c.due)}</td><td class="num">${rs(c.amount)}</td><td class="num">${rs(c.unpaid)}</td></tr>`).join('') || '<tr><td colspan="3">First interest date not reached yet.</td></tr>'}</tbody></table></div></div>`;
+  <div class="card"><h2>Interest billed</h2><div class="table"><table><thead><tr><th>Due date</th><th class="num">On principal</th><th class="num">Interest</th><th class="num">Unpaid</th></tr></thead><tbody>${l.charges.map(c => `<tr><td>${dt(c.due)}</td><td class="num">${rs(c.base)}</td><td class="num">${rs(c.amount)}</td><td class="num">${rs(c.unpaid)}</td></tr>`).join('') || '<tr><td colspan="4">First interest date not reached yet.</td></tr>'}</tbody></table></div></div>`;
   $('#print').onclick = () => window.print();
   $('#edit').onclick = () => loanForm(l);
   $('#del').onclick = safely(async () => { if (confirm(`Delete ${l.code} and all its payments? This cannot be undone.`)) { await call('loans/' + l.id, 'DELETE'); location.hash = '#borrowers'; } });
-  if ($('#pay')) $('#pay').onclick = () => {
-    const form = modal('Record a collection · ' + l.code, `<div class="payment-context"><div><small>Interest billed and unpaid</small><b id="payInterestDue">${rs(l.interest_due)}</b></div><div><small>Principal remaining</small><b>${rs(l.outstanding)}</b></div></div>
-    <p class="payment-rule">Collections are applied to unpaid interest first. Only the remainder reduces principal. A principal-only option is intentionally not offered in this form.</p><div class="fields payment-fields">
-    <label>Amount received (₹)<input name="amount" id="payAmount" type="number" min="0.01" step="0.01" required placeholder="0.00"></label><label>Collection date<input name="date" type="date" value="${today()}" min="${l.start}" max="${today()}" required></label>
-    <label>Apply collection<select name="kind" id="payKind"><option value="auto">Interest first, then principal</option><option value="interest">Interest only</option></select></label>
-    <label>Payment method<select name="mode"><option>UPI</option><option>Cash</option><option>Bank transfer</option><option>Cheque</option></select></label><label class="wide">Reference / note<input name="note" maxlength="200" placeholder="UPI reference, receipt note…"></label></div>
-    <div class="allocation-preview" id="allocationPreview"><div><small>Interest received</small><b id="allocInterest">₹0</b></div><div><small>Principal reduction</small><b id="allocPrincipal">₹0</b></div><div><small>Unpaid interest after</small><b id="allocRemaining">${rs(l.interest_due)}</b></div></div>`,
-    'Save collection', async f => { await call(`loans/${l.id}/payments`, 'POST', f); dlg.close(); await route(); toast('Collection saved'); });
-    const amountEl = $('#payAmount', form), kindEl = $('#payKind', form);
-    const updateAllocation = () => {
-      const cents = Math.max(0, Math.round((Number(amountEl.value)||0)*100));
-      const interest = kindEl.value === 'interest' ? Math.min(cents, l.interest_due) : Math.min(cents, l.interest_due);
-      const principal = kindEl.value === 'interest' ? 0 : Math.min(Math.max(0,cents-interest), l.outstanding);
-      $('#allocInterest', form).textContent = rs(interest);
-      $('#allocPrincipal', form).textContent = rs(principal);
-      $('#allocRemaining', form).textContent = rs(Math.max(0,l.interest_due-interest));
-      const submitBtn = $('button[type="submit"]', form);
-      if (submitBtn) submitBtn.disabled = cents <= 0 || (kindEl.value === 'auto' && cents > l.outstanding + l.interest_due);
-    };
-    amountEl.addEventListener('input', updateAllocation); kindEl.addEventListener('change', updateAllocation); updateAllocation();
-  };
+  if ($('#pay')) $('#pay').onclick = () => paymentForm(l);
   document.querySelectorAll('[data-pay]').forEach(b => b.onclick = safely(async () => { if (confirm('Delete this payment?')) { await call(`loans/${l.id}/payments/${b.dataset.pay}`, 'DELETE'); await route(); } }));
+}
+// SQLite stores UTC without a zone; PostgreSQL adds one such as +00.
+function atTime(v) {
+  const s = v.replace(' ', 'T');
+  return new Date(/[+-]\d\d(:\d\d)?$/.test(s) ? s.replace(/([+-]\d\d)$/, '$1:00') : s + 'Z');
 }
 async function activity(main) {
   const a = await call('activity');
-  main.innerHTML = `<div class="bar"><h1>Activity log</h1></div><div class="table"><table><thead><tr><th>Time (IST)</th><th>Action</th><th>Detail</th></tr></thead><tbody>${a.map(x => `<tr><td>${new Date(x.at.replace(' ', 'T') + 'Z').toLocaleString('en-IN', {timeZone: 'Asia/Kolkata'})}</td><td>${esc(x.action)}</td><td>${esc(x.detail)}</td></tr>`).join('') || '<tr><td colspan="3">No activity yet.</td></tr>'}</tbody></table></div>`;
+  main.innerHTML = `<div class="bar"><h1>Activity log</h1></div><div class="table"><table><thead><tr><th>Time (IST)</th><th>Action</th><th>Detail</th></tr></thead><tbody>${a.map(x => `<tr><td>${atTime(x.at).toLocaleString('en-IN', {timeZone: 'Asia/Kolkata'})}</td><td>${esc(x.action)}</td><td>${esc(x.detail)}</td></tr>`).join('') || '<tr><td colspan="3">No activity yet.</td></tr>'}</tbody></table></div>`;
 }
 async function account(main) {
   const status = await call('2fa/status');
