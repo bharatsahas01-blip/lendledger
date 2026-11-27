@@ -716,3 +716,115 @@ button,input,select,textarea{font-family:inherit!important;font-size:13.333px;fo
   .sfdc-nav.bank-nav a .nav-label{font-size:9px!important}
   .sfdc-nav.bank-nav a{padding-left:1px!important;padding-right:1px!important}
 }
+
+
+/* Desktop sidebar arrow: collapse the actual rail and let the workspace expand */
+@media (min-width:900px){
+  #root:not(:has(>.auth)){
+    display:grid!important;
+    grid-template-columns:228px minmax(0,1fr)!important;
+    grid-template-rows:76px minmax(0,1fr)!important;
+    grid-template-areas:"rail top" "rail work"!important;
+    transition:grid-template-columns .2s ease!important;
+  }
+  #root.sidebar-collapsed:not(:has(>.auth)){
+    grid-template-columns:72px minmax(0,1fr)!important;
+  }
+  #root .sfdc-nav-bar{
+    grid-area:rail!important;
+    position:relative!important;
+    display:flex!important;
+    flex-direction:column!important;
+    align-self:stretch!important;
+    width:100%!important;
+    min-width:0!important;
+    min-height:0!important;
+    height:100%!important;
+    padding:0!important;
+    overflow:hidden!important;
+    background:#08285f!important;
+  }
+  #root .sfdc-nav.bank-nav{
+    position:relative!important;
+    top:auto!important;
+    flex:1 1 auto!important;
+    width:100%!important;
+    height:auto!important;
+    min-height:0!important;
+    margin:0!important;
+    padding:18px 12px 12px!important;
+    overflow-y:auto!important;
+    overflow-x:hidden!important;
+    background:#08285f!important;
+  }
+  #root .sfdc-nav-meta{
+    position:relative!important;
+    inset:auto!important;
+    flex:0 0 42px!important;
+    display:flex!important;
+    align-items:center!important;
+    justify-content:flex-start!important;
+    width:calc(100% - 24px)!important;
+    min-height:42px!important;
+    margin:8px 12px 14px!important;
+    padding:8px 12px!important;
+    border:1px solid #ffffff50!important;
+    border-radius:10px!important;
+    background:#123d7d!important;
+    color:#fff!important;
+    box-shadow:none!important;
+    cursor:pointer!important;
+  }
+  #root .sfdc-nav-meta .sidebar-toggle-arrow{
+    display:inline-flex!important;
+    align-items:center!important;
+    justify-content:center!important;
+    width:22px!important;
+    height:22px!important;
+    flex:0 0 22px!important;
+    font-size:25px!important;
+    line-height:1!important;
+    color:#fff!important;
+    transform:none!important;
+  }
+  #root .sfdc-nav-meta .sidebar-toggle-text{
+    display:inline!important;
+    margin-left:8px!important;
+    color:#fff!important;
+    white-space:nowrap!important;
+    font-size:12px!important;
+  }
+  #root.sidebar-collapsed .sfdc-nav.bank-nav{
+    padding-left:8px!important;
+    padding-right:8px!important;
+  }
+  #root.sidebar-collapsed .sfdc-nav.bank-nav a{
+    justify-content:center!important;
+    gap:0!important;
+    padding:10px 4px!important;
+  }
+  #root.sidebar-collapsed .sfdc-nav.bank-nav a .nav-label{
+    display:none!important;
+  }
+  #root.sidebar-collapsed .sfdc-nav-meta{
+    justify-content:center!important;
+    width:calc(100% - 16px)!important;
+    margin-left:8px!important;
+    margin-right:8px!important;
+    padding:8px 3px!important;
+  }
+  #root.sidebar-collapsed .sfdc-nav-meta .sidebar-toggle-text{
+    display:none!important;
+  }
+  #root.sidebar-collapsed .sfdc-nav-meta .sidebar-toggle-arrow{
+    font-size:27px!important;
+  }
+  #root main{
+    grid-area:work!important;
+    width:100%!important;
+    min-width:0!important;
+    max-width:none!important;
+    margin:0!important;
+    overflow-x:auto!important;
+  }
+}
