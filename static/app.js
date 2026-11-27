@@ -103,6 +103,13 @@ const route = safely(async () => {
     mobileToggle.textContent = open ? '×' : '☰';
   };
   sidebarToggle.onclick = () => {
+    if (window.matchMedia('(max-width: 899px)').matches) {
+      root.classList.remove('mobile-nav-open');
+      mobileToggle.setAttribute('aria-expanded', 'false');
+      mobileToggle.setAttribute('aria-label', 'Open navigation');
+      mobileToggle.textContent = '☰';
+      return;
+    }
     const collapsed = root.classList.toggle('sidebar-collapsed');
     sidebarToggle.setAttribute('aria-label', collapsed ? 'Expand sidebar' : 'Collapse sidebar');
     sidebarToggle.title = collapsed ? 'Expand sidebar' : 'Collapse sidebar';
