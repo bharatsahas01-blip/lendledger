@@ -68,9 +68,10 @@ const route = safely(async () => {
   if (!me) return;
   const [page, id] = location.hash.slice(1).split('/');
   const current = ['borrowers', 'loan', 'activity', 'account'].includes(page) ? page : 'overview';
-  root.innerHTML = `<header><div class="logo">Lend<span>Ledger</span></div><nav>${[['overview', 'Overview'], ['borrowers', 'Borrowers'], ['activity', 'Activity'], ['account', 'Account']]
+  root.innerHTML = `<header class="ledger-top"><a class="brandmark" href="#overview" aria-label="LendLedger home"><span class="brand-icon">LL</span><span class="brand-word">LendLedger<small>PRIVATE LENDING LEDGER</small></span></a>
+    <nav class="primary-nav">${[['overview', 'Portfolio'], ['borrowers', 'Borrowers'], ['activity', 'Ledger activity'], ['account', 'Settings']]
     .map(([k, n]) => `<a href="#${k}" class="${k === current || (k === 'borrowers' && current === 'loan') ? 'on' : ''}">${n}</a>`).join('')}</nav>
-    <div class="who"><b>${esc(me.business || me.name)}</b><br>${esc(me.email)}</div><button class="btn small" id="out">Sign out</button></header><main></main>`;
+    <div class="top-user"><span class="user-avatar">${esc((me.name || 'L').slice(0,1).toUpperCase())}</span><span><b>${esc(me.business || me.name)}</b><small>${esc(me.email)}</small></span></div><button class="btn small signout" id="out">Sign out</button></header><main class="workspace"></main>`;
   $('#out').onclick = safely(async () => { await call('logout', 'POST'); me = data = null; filter.q = filter.status = ''; await showAuth(); });
   const main = $('main');
   if (current === 'loan') return loanPage(main, id);
@@ -105,14 +106,27 @@ function overview(main) {
   const t = data.totals, max = Math.max(1, ...data.buckets.map(b => b.outstanding));
   const late = data.loans.filter(l => l.dpd > 0).sort((a, b) => b.dpd - a.dpd);
   const soon = data.loans.filter(l => l.status !== 'Closed' && l.followup && (new Date(l.followup) - new Date(data.today)) <= 7 * 864e5).sort((a, b) => a.followup.localeCompare(b.followup));
-  main.innerHTML = `<div class="bar"><h1>Portfolio overview <small>as of ${dt(data.today)}</small></h1><button class="btn" id="add">+ New loan</button></div>
+  const monthKey = data.today.slice(0, 7);
+  const d = new Date(data.today + 'T12:00:00');
+  const previousDate = new Date(d.getFullYear(), d.getMonth() - 1, 1);
+  const previousKey = `${previousDate.getFullYear()}-${String(previousDate.getMonth()+1).padStart(2,'0')}`;
+  const quarter = Math.floor(d.getMonth()/3);
+  const quarterStart = `${d.getFullYear()}-${String(quarter*3+1).padStart(2,'0')}`;
+  const monthlyInterest = key => (data.months || []).find(m => m.month === key)?.interest || 0;
+  const thisMonthInterest = monthlyInterest(monthKey), lastMonthInterest = monthlyInterest(previousKey);
+  const mom = lastMonthInterest ? ((thisMonthInterest-lastMonthInterest)/lastMonthInterest*100) : null;
+  const quarterInterest = (data.months || []).filter(m => m.month >= quarterStart && m.month <= monthKey).reduce((sum,m)=>sum+(m.interest||0),0);
+  const momNote = mom === null ? (thisMonthInterest ? 'Interest received this month · previous month was ₹0' : 'Interest received this month · no prior-month baseline') : `${mom >= 0 ? '↑' : '↓'} ${Math.abs(mom).toFixed(1)}% vs previous month`;
+  main.innerHTML = `<div class="bar page-heading"><div><p class="eyebrow">LENDING WORKSPACE / PORTFOLIO</p><h1>Portfolio overview</h1><p class="subheading">Your active book, collections and next actions · ${dt(data.today)}</p></div><button class="btn" id="add">＋ Create loan</button></div>
   <div class="kpis">
-  ${kpi('Principal given', rs(t.disbursed), `${t.loans} loans · ${t.active} open`)}
-  ${kpi('Principal outstanding', rs(t.outstanding), `${rs(t.secured)} backed by collateral`)}
-  ${kpi('Interest collected (profit)', rs(t.interest_paid), `${rs(t.interest_due)} billed and unpaid`)}
-  ${kpi('Overdue amount', rs(t.overdue_amount), `${t.overdue_loans} loans overdue`)}
-  ${kpi('Total received', rs(t.total_received), 'Principal + interest')}</div>
-  <div class="card" style="margin-bottom:16px"><h2>Break-even: interest recovered against principal given</h2>
+  ${kpi('Principal deployed', rs(t.disbursed), `${t.loans} loans · ${t.active} active`)}
+  ${kpi('Principal outstanding', rs(t.outstanding), `${rs(t.secured)} secured by collateral`)}
+  ${kpi('Interest received · all time', rs(t.interest_paid), `${rs(t.interest_due)} billed, not yet collected`)}
+  ${kpi('Interest received · this month', rs(thisMonthInterest), momNote)}
+  ${kpi('Interest received · this quarter', rs(quarterInterest), `Q${quarter+1} ${d.getFullYear()} · cash received only`)}
+  ${kpi('Overdue exposure', rs(t.overdue_amount), `${t.overdue_loans} loans past due`)}</div>
+  <div class="collection-note"><span class="collection-mark">₹</span><div><b>Collections are split by what actually came in</b><p>Interest revenue counts interest received—not principal collected or interest that is still unpaid.</p></div><span class="collection-total">${rs(t.interest_paid)}<small>interest collected</small></span></div>
+  <div class="card" style="margin-bottom:16px"><h2>Portfolio recovery · interest collected vs principal deployed</h2>
   <div class="row"><span>${rs(t.interest_paid)} interest of ${rs(t.disbursed)} principal</span><b>${t.cover_pct}% covered</b></div>${meter(t.cover_pct)}
   <p style="margin-top:8px">${t.cover_pct >= 100 ? `Break-even reached. ${rs(t.interest_paid - t.disbursed)} beyond it.` : `${rs(t.disbursed - t.interest_paid)} more interest to reach portfolio break-even.`} ${t.broke_even} loan(s) have individually reached 100%.</p></div>
   <div class="grid2"><div class="card"><h2>Last 12 months</h2>${chart(data.months)}</div>
@@ -188,21 +202,32 @@ async function loanPage(main, id) {
   $('#print').onclick = () => window.print();
   $('#edit').onclick = () => loanForm(l);
   $('#del').onclick = safely(async () => { if (confirm(`Delete ${l.code} and all its payments? This cannot be undone.`)) { await call('loans/' + l.id, 'DELETE'); location.hash = '#borrowers'; } });
-  if ($('#pay')) $('#pay').onclick = () => modal('Record payment · ' + l.code, `<p>Principal left ${rs(l.outstanding)} · interest unpaid ${rs(l.interest_due)}</p><div class="fields">
-    <label>Amount (₹)<input name="amount" type="number" min="0.01" step="0.01" required></label><label>Date<input name="date" type="date" value="${today()}" min="${l.start}" max="${today()}" required></label>
-    <label>Apply to<select name="kind"><option value="auto">Interest first, then principal</option><option value="principal">Principal only</option><option value="interest">Interest only</option></select></label>
-    <label>Mode<select name="mode"><option>Cash</option><option>UPI</option><option>Bank transfer</option><option>Cheque</option></select></label><label class="wide">Note<input name="note" maxlength="200"></label></div>`,
-    'Save payment', async f => { await call(`loans/${l.id}/payments`, 'POST', f); dlg.close(); await route(); toast('Payment saved'); });
+  if ($('#pay')) $('#pay').onclick = () => {
+    const form = modal('Record a collection · ' + l.code, `<div class="payment-context"><div><small>Interest billed and unpaid</small><b id="payInterestDue">${rs(l.interest_due)}</b></div><div><small>Principal remaining</small><b>${rs(l.outstanding)}</b></div></div>
+    <p class="payment-rule">Collections are applied to unpaid interest first. Only the remainder reduces principal. A principal-only option is intentionally not offered in this form.</p><div class="fields payment-fields">
+    <label>Amount received (₹)<input name="amount" id="payAmount" type="number" min="0.01" step="0.01" required placeholder="0.00"></label><label>Collection date<input name="date" type="date" value="${today()}" min="${l.start}" max="${today()}" required></label>
+    <label>Apply collection<select name="kind" id="payKind"><option value="auto">Interest first, then principal</option><option value="interest">Interest only</option></select></label>
+    <label>Payment method<select name="mode"><option>UPI</option><option>Cash</option><option>Bank transfer</option><option>Cheque</option></select></label><label class="wide">Reference / note<input name="note" maxlength="200" placeholder="UPI reference, receipt note…"></label></div>
+    <div class="allocation-preview" id="allocationPreview"><div><small>Interest received</small><b id="allocInterest">₹0</b></div><div><small>Principal reduction</small><b id="allocPrincipal">₹0</b></div><div><small>Unpaid interest after</small><b id="allocRemaining">${rs(l.interest_due)}</b></div></div>`,
+    'Save collection', async f => { await call(`loans/${l.id}/payments`, 'POST', f); dlg.close(); await route(); toast('Collection saved'); });
+    const amountEl = $('#payAmount', form), kindEl = $('#payKind', form);
+    const updateAllocation = () => {
+      const cents = Math.max(0, Math.round((Number(amountEl.value)||0)*100));
+      const interest = kindEl.value === 'interest' ? Math.min(cents, l.interest_due) : Math.min(cents, l.interest_due);
+      const principal = kindEl.value === 'interest' ? 0 : Math.min(Math.max(0,cents-interest), l.outstanding);
+      $('#allocInterest', form).textContent = rs(interest);
+      $('#allocPrincipal', form).textContent = rs(principal);
+      $('#allocRemaining', form).textContent = rs(Math.max(0,l.interest_due-interest));
+      const submitBtn = $('button[type="submit"]', form);
+      if (submitBtn) submitBtn.disabled = cents <= 0 || (kindEl.value === 'auto' && cents > l.outstanding + l.interest_due);
+    };
+    amountEl.addEventListener('input', updateAllocation); kindEl.addEventListener('change', updateAllocation); updateAllocation();
+  };
   document.querySelectorAll('[data-pay]').forEach(b => b.onclick = safely(async () => { if (confirm('Delete this payment?')) { await call(`loans/${l.id}/payments/${b.dataset.pay}`, 'DELETE'); await route(); } }));
-}
-// SQLite stores UTC without a zone; PostgreSQL adds one such as +00.
-function atTime(v) {
-  const s = v.replace(' ', 'T');
-  return new Date(/[+-]\d\d(:\d\d)?$/.test(s) ? s.replace(/([+-]\d\d)$/, '$1:00') : s + 'Z');
 }
 async function activity(main) {
   const a = await call('activity');
-  main.innerHTML = `<div class="bar"><h1>Activity log</h1></div><div class="table"><table><thead><tr><th>Time (IST)</th><th>Action</th><th>Detail</th></tr></thead><tbody>${a.map(x => `<tr><td>${atTime(x.at).toLocaleString('en-IN', {timeZone: 'Asia/Kolkata'})}</td><td>${esc(x.action)}</td><td>${esc(x.detail)}</td></tr>`).join('') || '<tr><td colspan="3">No activity yet.</td></tr>'}</tbody></table></div>`;
+  main.innerHTML = `<div class="bar"><h1>Activity log</h1></div><div class="table"><table><thead><tr><th>Time (IST)</th><th>Action</th><th>Detail</th></tr></thead><tbody>${a.map(x => `<tr><td>${new Date(x.at.replace(' ', 'T') + 'Z').toLocaleString('en-IN', {timeZone: 'Asia/Kolkata'})}</td><td>${esc(x.action)}</td><td>${esc(x.detail)}</td></tr>`).join('') || '<tr><td colspan="3">No activity yet.</td></tr>'}</tbody></table></div>`;
 }
 async function account(main) {
   const status = await call('2fa/status');
