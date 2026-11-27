@@ -7,8 +7,8 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 process.env.TOTP_ENCRYPTION_KEY ||= crypto.randomBytes(32).toString('hex');
 process.env.DB_PATH = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'll-')), 'test.db');
-const { server, db } = require('../app');
-const { evaluate, LoanError } = require('../engine');
+const { server, db } = require('./app');
+const { evaluate, LoanError } = require('./engine');
 
 const loan = (k = {}) => ({ principal: 1000000, roi: 10, period: 'month', method: 'reducing', start: '2026-01-01', tenure: 12, ...k });
 const pay = (date, rupees, id = 1) => ({ id, date, amount: rupees * 100, kind: 'auto' });
@@ -72,7 +72,7 @@ test('no end date: principal is never auto-overdue', () => {
 
 test('Render without DATABASE_URL stops with a clear message', () => {
   const run = require('node:child_process').spawnSync(process.execPath, ['-e', "require('./db').open()"],
-    { cwd: path.join(__dirname, '..'), env: { ...process.env, RENDER: 'true', DATABASE_URL: '' }, encoding: 'utf8' });
+    { cwd: __dirname, env: { ...process.env, RENDER: 'true', DATABASE_URL: '' }, encoding: 'utf8' });
   assert.notEqual(run.status, 0);
   assert.match(run.stderr, /DATABASE_URL is missing/);
 });
@@ -151,6 +151,20 @@ test('privacy and security', async t => {
   assert.deepEqual((await b.call('GET', '/api/dashboard'))[1].loans, []);
   assert.ok(!(await b.call('GET', '/api/export.csv'))[1].includes('Asha'));
   assert.deepEqual((await b.call('GET', '/api/activity'))[1], []);
+  const txDate = new Date(Date.now() + 5.5 * 36e5).toISOString().slice(0, 10);
+  const [txStatus, tx] = await a.call('POST', '/api/daily-transactions', {
+    date: txDate, name: 'Daily credit', phone: '9000000000', amount: 125.5, type: 'credit', note: 'cash received'
+  });
+  assert.equal(txStatus, 200);
+  assert.equal((await a.call('GET', '/api/daily-transactions'))[1][0].amount, 12550);
+  assert.deepEqual((await b.call('GET', '/api/daily-transactions'))[1], []);
+  assert.equal((await b.call('DELETE', '/api/daily-transactions/' + tx.id))[0], 404);
+  const [debitStatus] = await a.call('POST', '/api/daily-transactions', {
+    date: txDate, name: 'Daily debit', amount: 50, type: 'debit'
+  });
+  assert.equal(debitStatus, 200);
+  assert.equal((await a.call('DELETE', '/api/daily-transactions/' + tx.id))[0], 200);
+  assert.equal((await a.call('GET', '/api/daily-transactions'))[1].length, 1);
   const own = (await b.call('POST', '/api/loans', L))[1].id;
   assert.equal((await b.call('DELETE', `/api/loans/${own}/payments/${p.id}`))[0], 404);
   assert.ok((await a.call('GET', '/api/export.csv'))[1].includes("'=Asha"));

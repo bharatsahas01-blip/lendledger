@@ -100,3 +100,6 @@ th,td{padding:12px}td a{color:var(--brand);font-weight:700;text-decoration:none}
 
 @media (min-width:900px){.kpis:has(>:nth-child(6)){grid-template-columns:repeat(3,1fr)}}
 @media (max-width:600px){.kpis{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.kpi b{overflow-wrap:anywhere}}
+
+/* Daily transaction form */
+#dailyForm{margin-top:12px}#dailyForm .wide{display:flex;justify-content:flex-start}#dailyForm .btn{min-width:160px}

@@ -1,0 +1,26 @@
+name: Node checks
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+  push:
+    branches: [main, "feature/loan-ledger-ui-transactions"]
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install
+      - name: Syntax checks
+        run: |
+          node --check app.js
+          node --check db.js
+          node --check engine.js
+          node --check static/app.js
+      - name: Run tests
+        run: npm test
