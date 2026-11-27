@@ -581,3 +581,50 @@ dialog{border-radius:18px;border-color:#dce6f2;box-shadow:0 24px 80px #08204b40}
  .auth form{grid-column:1;grid-row:2;width:100%;max-width:520px;justify-self:center;padding:24px 20px}
 }
 @media(max-width:420px){.auth{padding:20px 12px;gap:18px}.auth::before{font-size:25px}.auth form{padding:21px 17px}}
+
+
+/* User-requested typography and full-height navy sidebar */
+body, body *{
+  font-family:Calibri, "Carlito", Arial, sans-serif;
+}
+body{
+  font-size:13.333px;
+  font-weight:500;
+}
+.kpi{
+  font-size:15px!important;
+}
+.kpi small,.kpi b,.kpi em{
+  font-size:15px!important;
+  line-height:1.35;
+}
+@media (min-width:761px){
+  body:has(#root > .sfdc-nav-bar){background:#0b2d65}
+  #root:has(>.sfdc-nav-bar){
+    grid-template-columns:252px minmax(0,1fr);
+    grid-template-rows:76px minmax(0,1fr);
+    grid-template-areas:"rail top" "rail work";
+    width:100%;
+    max-width:none;
+    min-height:100vh;
+    margin:0;
+    border:0;
+    border-radius:0;
+    overflow:visible;
+  }
+  #root > .sfdc-nav-bar{
+    grid-area:rail;
+    grid-row:1 / span 2;
+    align-self:stretch;
+    height:100%;
+    min-height:100vh;
+    background:#0b2d65;
+  }
+  #root > .sfdc-nav-bar > .sfdc-nav.bank-nav{
+    height:100%;
+    min-height:100vh;
+    align-self:stretch;
+    background:linear-gradient(180deg,#0b2d65,#123b7b);
+  }
+  #root > main{grid-area:work;min-width:0}
+}
