@@ -269,7 +269,7 @@ async function dailyTransactions(main) {
   const debitTotal = debits.reduce((s,x) => s + x.amount, 0);
   main.innerHTML = '<div class="bar"><h1>Daily transactions <small>Separate cash-in / cash-out ledger</small></h1></div>' +
     '<div class="kpis">' + kpi('Total credit', rs(creditTotal), credits.length + ' entries', 'rev') + kpi('Total debit', rs(debitTotal), debits.length + ' entries', 'due') + '</div>' +
-    '<div class="card" style="margin-bottom:16px"><h2>Add transaction</h2><form id="dailyForm" class="fields">' +
+    '<div class="card" style="margin-bottom:16px"><h2>Add transaction</h2><form id="dailyForm" class="fields"><div class="err" hidden></div>' +
     '<label>Date<input name="date" type="date" value="' + today() + '" required max="' + today() + '"></label>' +
     '<label>Name<input name="name" maxlength="100" required></label>' +
     '<label>Phone<input name="phone" type="tel" maxlength="20"></label>' +
