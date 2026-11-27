@@ -382,7 +382,18 @@ async function account(main) {
   const security = enabled => enabled ? `<h2>Two-step verification</h2><p class="good">Authenticator app is enabled.</p><p>Sign-in now requires your password and a current 6-digit authenticator code.</p><form id="disable2fa" class="fields" style="grid-template-columns:1fr"><div class="err" hidden></div><label>Current password<input name="password" type="password" autocomplete="current-password" required></label><label>Authenticator code<input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></label><button class="btn danger">Turn off two-step verification</button></form>` : `<h2>Two-step verification</h2><p>Add an authenticator app such as Google Authenticator or Microsoft Authenticator. You will enter a 6-digit code after your password when signing in.</p><button class="btn" id="setup2fa">Set up authenticator</button><div id="setupDetails"></div>`;
   main.innerHTML = `<div class="grid2"><div class="card"><h2>Change password</h2><form id="pw" class="fields" style="grid-template-columns:1fr"><div class="err" hidden></div><label>Current password<input type="password" name="old" required></label><label>New password<input type="password" name="new" minlength="8" required></label><button class="btn">Update password</button></form></div>
   <div class="card" id="security">${security(status.enabled)}</div>
-  <div class="card"><h2>Your data</h2><p>Download all your loans, or remove the sample records.</p><p style="margin-top:12px"><a class="btn alt" href="/api/export.csv">Export CSV</a> <button class="btn danger" id="rm">Remove sample data</button></p></div></div>`;
+  <div class="card"><h2>Your data</h2><p>Download all your loans, or remove the sample records.</p><p style="margin-top:12px"><a class="btn alt" href="/api/export.csv">Export CSV</a> <button class="btn alt" id="settingsPdf">Export PDF</button> <button class="btn danger" id="rm">Remove sample data</button></p></div></div>`;
+  $('#settingsPdf').onclick = safely(async () => {
+    const reportData = await call('dashboard');
+    const loans = reportData.loans || [];
+    const headers = ['Loan ID','Borrower','Phone','Principal','ROI','Start date','Follow-up','Status','Days overdue','Principal left','Interest cover','Collateral','Guarantor'];
+    const rows = loans.map(l => [l.code,l.name,l.phone,rs(l.principal),basis(l),dt(l.start),dt(l.followup),l.status,l.dpd,rs(l.outstanding),l.cover_pct+'%',l.collateral_type,l.guarantor_name].map(v => '<td>'+esc(v == null || v === '' ? '—' : String(v))+'</td>').join(''));
+    const totalPrincipal = loans.reduce((sum,l)=>sum+l.principal,0);
+    const totalOutstanding = loans.reduce((sum,l)=>sum+l.outstanding,0);
+    const table = '<table><thead><tr>'+headers.map(h=>'<th>'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r+'</tr>').join('')+'</tbody><tfoot><tr><td colspan="3">TOTAL · '+loans.length+' loan accounts</td><td class="num">'+rs(totalPrincipal)+'</td><td colspan="5"></td><td class="num">'+rs(totalOutstanding)+'</td><td colspan="3"></td></tr></tfoot></table>';
+    const summary = '<span>Accounts: <b>'+loans.length+'</b></span><span>Principal deployed: <b>'+rs(totalPrincipal)+'</b></span><span>Principal outstanding: <b>'+rs(totalOutstanding)+'</b></span><span>Overdue: <b>'+loans.filter(l=>l.dpd>0).length+'</b></span>';
+    openPrintableReport('Complete borrower portfolio', 'All borrower and loan records · account export', table, summary);
+  });
   submit($('#pw'), async v => { await call('password', 'POST', v); $('#pw').reset(); toast('Password updated'); });
   $('#rm').onclick = safely(async () => { if (confirm('Remove records marked as sample data?')) { await call('demo', 'DELETE'); toast('Sample data removed'); } });
   if (status.enabled) {
