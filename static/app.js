@@ -352,8 +352,8 @@ async function dailyTransactions(main) {
   const banks = finance.banks || [];
   const credits = records.filter(x => x.type === 'credit');
   const debits = records.filter(x => x.type === 'debit');
-  const creditTotal = credits.reduce((s,x) => s + x.amount, 0);
-  const debitTotal = debits.reduce((s,x) => s + x.amount, 0);
+  const creditTotal = credits.reduce((s,x) => s + Number(x.amount||0), 0);
+  const debitTotal = debits.reduce((s,x) => s + Number(x.amount||0), 0);
   const bankOptions = '<option value="">Select bank / cash account</option>' + banks.map(b=>'<option value="'+b.id+'">'+esc(b.bank_name)+'</option>').join('');
   const categories = ['Interest Payment','Principal Repayment','Commercial Loan','Bills','Saving','Others'];
   main.innerHTML = '<div class="bar"><h1>Daily transactions <small>Cash-in / cash-out by bank</small></h1><button class="btn alt" id="dailyPdf">Export PDF</button></div>' +
@@ -386,14 +386,14 @@ async function dailyTransactions(main) {
 async function financeOverview(main) {
   const records = await call('finance-overview');
   const banks = records.banks || [], inflows = records.inflows || [];
-  const totalBaseline = banks.reduce((s,b)=>s+b.baseline_balance,0);
-  const totalDisbursed = banks.reduce((s,b)=>s+b.total_disbursed,0);
-  const totalRecovered = banks.reduce((s,b)=>s+b.total_recovered,0);
-  const available = banks.reduce((s,b)=>s+b.live_balance,0);
-  const totalInflow = inflows.reduce((s,x)=>s+x.amount,0);
+  const totalBaseline = banks.reduce((s,b)=>s+Number(b.baseline_balance||0),0);
+  const totalDisbursed = banks.reduce((s,b)=>s+Number(b.total_disbursed||0),0);
+  const totalRecovered = banks.reduce((s,b)=>s+Number(b.total_recovered||0),0);
+  const available = banks.reduce((s,b)=>s+Number(b.live_balance||0),0);
+  const totalInflow = inflows.reduce((s,x)=>s+Number(x.amount||0),0);
   const keys = ['lend','interest','expenses','investment','savings','personal'];
   const labels = {lend:'Lend',interest:'Interest',expenses:'Expenses',investment:'Investment',savings:'Savings',personal:'Personal'};
-  const allocationTotal = key => inflows.reduce((s,x)=>s+(x[key]||0),0);
+  const allocationTotal = key => inflows.reduce((s,x)=>s+Number(x[key]||0),0);
   const allocationCells = x => keys.map(k=>'<td class="num">'+rs(x[k]||0)+'</td>').join('');
   main.innerHTML = '<div class="bar"><h1>Cash & bank overview <small>Bank balances · inflows · allocation</small></h1></div>' +
     '<div class="kpis">'+kpi('Baseline balance',rs(totalBaseline),banks.length+' bank / cash accounts')+
