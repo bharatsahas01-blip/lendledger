@@ -83,16 +83,33 @@ const route = safely(async () => {
   if (!me) return;
   const [page, id] = location.hash.slice(1).split('/');
   const current = ['borrowers', 'loan', 'activity', 'daily-transactions', 'finance', 'account'].includes(page) ? page : 'overview';
-  root.innerHTML = `<header class="bank-sidebar sfdc-global-header">
-    <div class="sfdc-brand"><span class="sfdc-cloud-mark" aria-hidden="true">LL</span><span class="sfdc-brand-text"><b>LendLedger</b><small>LENDING CRM</small></span></div>
-    <label class="sfdc-global-search" for="crm-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg><input id="crm-search" type="search" placeholder="Search borrowers, phone, loan ID…" value="${esc(filter.q)}" autocomplete="off"></label>
-    <div class="sfdc-header-right"><span class="sfdc-context">LENDLEDGER WORKSPACE</span><span class="sfdc-user-circle">${esc((me.business || me.name || 'L').slice(0,1).toUpperCase())}</span><span class="sfdc-user-name">${esc(me.business || me.name)}</span><button class="sfdc-signout" id="out" title="Sign out" aria-label="Sign out">⇥</button></div>
-  </header>
-  <div class="sfdc-nav-bar"><nav class="sfdc-nav bank-nav">${[['overview', 'Home'], ['borrowers', 'Borrowers'], ['daily-transactions', 'Daily Transactions'], ['finance', 'Cash & Banks'], ['activity', 'Activity'], ['account', 'Settings']].map(([k, n]) => `<a href="#${k}" class="${k === current || (k === 'borrowers' && current === 'loan') ? 'on' : ''}" aria-current="${k === current ? 'page' : 'false'}"><span class="nav-icon">${navIcon(k)}</span><span>${n}</span></a>`).join('')}</nav><div class="sfdc-nav-meta">Private lending workspace <span>⌄</span></div></div><main></main>`;
+  root.innerHTML = `<div class="app-shell">
+    <aside class="app-sidebar">
+      <a class="app-brand" href="#overview"><span class="app-brand-mark">LL</span><span><b>LendLedger</b><small>PRIVATE FINANCE</small></span></a>
+      <div class="sidebar-profile"><div class="profile-avatar">${esc((me.name||me.business||'L').slice(0,1).toUpperCase())}</div><div><small>YOUR WORKSPACE</small><b>${esc(me.business||me.name||'Lender')}</b><span>Personal lending</span></div></div>
+      <div class="sidebar-date"><span class="status-dot"></span> ${new Date().toLocaleDateString('en-IN',{weekday:'long',day:'2-digit',month:'long'})}</div>
+      <nav class="app-nav">
+        <small class="nav-group-label">WORKSPACE</small>
+        ${[['overview','Home'],['borrowers','Borrowers'],['daily-transactions','Transactions'],['finance','Cash & Banks']].map(([k,n])=>`<a href="#${k}" class="${k===current||(k==='borrowers'&&current==='loan')?'active':''}"><span class="nav-icon">${navIcon(k)}</span><span>${n}</span>${k==='borrowers'?'<span class="nav-arrow">›</span>':''}</a>`).join('')}
+        <small class="nav-group-label nav-group-gap">MANAGE</small>
+        ${[['activity','Activity'],['account','Settings']].map(([k,n])=>`<a href="#${k}" class="${k===current?'active':''}"><span class="nav-icon">${navIcon(k)}</span><span>${n}</span></a>`).join('')}
+      </nav>
+      <div class="sidebar-bottom"><div class="sidebar-secure"><span>✦</span><div><b>Private by design</b><small>Your records stay in your account</small></div></div><button class="sidebar-signout" id="out"><span>⇥</span> Sign out</button></div>
+    </aside>
+    <section class="app-main-column">
+      <div class="app-topbar">
+        <div class="topbar-title"><small>FINANCIAL WORKSPACE</small><b>${current==='overview'?'Dashboard':current==='finance'?'Cash & Banks':current==='daily-transactions'?'Transactions':current==='borrowers'||current==='loan'?'Borrower tracker':current==='activity'?'Activity log':'Settings'}</b></div>
+        <label class="app-search" for="crm-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg><input id="crm-search" type="search" placeholder="Search borrower, phone, loan ID…" value="${esc(filter.q)}" autocomplete="off"></label>
+        <div class="topbar-actions"><span class="topbar-avatar">${esc((me.business||me.name||'L').slice(0,1).toUpperCase())}</span><span class="topbar-user">${esc(me.business||me.name)}</span><button class="topbar-quick-add" id="top-add" title="Add a new loan">＋ <span>New loan</span></button></div>
+      </div>
+      <main class="app-workspace"></main>
+    </section>
+  </div>`;
   $('#crm-search').onkeydown = e => { if (e.key === 'Enter' && filter.q !== e.target.value.trim()) { filter.q = e.target.value.trim(); location.hash = 'borrowers'; } else if (e.key === 'Enter') location.hash = 'borrowers'; };
   $('#crm-search').onchange = e => { filter.q = e.target.value.trim(); };
   $('#out').onclick = safely(async () => { await call('logout', 'POST'); me = data = null; filter.q = filter.status = ''; await showAuth(); });
-  const main = $('main');
+  const main = $('.app-workspace');
+  $('#top-add').onclick = () => loanForm();
   if (current === 'loan') return loanPage(main, id);
   if (current === 'daily-transactions') return dailyTransactions(main);
   if (current === 'finance') return financeOverview(main);
