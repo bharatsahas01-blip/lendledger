@@ -202,11 +202,39 @@ function overview(main) {
   $('#quick-tx').onclick = () => { location.hash = 'daily-transactions'; };
 }
 
+function openPrintableReport(title, subtitle, tableHtml, summaryHtml = '') {
+  const win = window.open('', '_blank');
+  if (!win) { toast('Allow pop-ups to export the PDF report'); return; }
+  const generated = new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' });
+  win.document.open();
+  win.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(title)}</title>
+  <style>
+    @page{size:A4 landscape;margin:12mm}
+    *{box-sizing:border-box}body{font:10px Arial,Helvetica,sans-serif;color:#18283a;margin:0}
+    header{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #0b5cab;padding:0 0 10px;margin-bottom:14px}
+    h1{font-size:20px;margin:0 0 4px;color:#0b5cab}p{margin:0;color:#64748b;font-size:10px}
+    .meta{text-align:right;font-size:9px;color:#64748b}.summary{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 13px}
+    .summary span{display:inline-block;border:1px solid #dbe4ed;background:#f5f8fb;border-radius:4px;padding:7px 10px;font-size:10px}
+    table{width:100%;border-collapse:collapse;table-layout:auto}thead{display:table-header-group}
+    th{background:#eaf2f9;color:#264661;text-align:left;font-size:9px;font-weight:700}
+    th,td{border:1px solid #d9e1e8;padding:6px 7px;vertical-align:top;word-break:break-word}
+    tbody tr:nth-child(even){background:#f8fafc}tfoot{font-weight:700;background:#edf4fa}
+    .num{text-align:right;white-space:nowrap}.footer{margin-top:10px;color:#7b8795;font-size:8px}
+    @media print{body{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+  </style></head><body>
+  <header><div><h1>${esc(title)}</h1><p>${esc(subtitle)}</p></div><div class="meta">LendLedger · Private Lending CRM<br>Generated ${esc(generated)}</div></header>
+  ${summaryHtml ? '<div class="summary">' + summaryHtml + '</div>' : ''}
+  ${tableHtml}<div class="footer">Confidential financial records. Verify report figures against the live ledger before making decisions.</div>
+  <script>window.addEventListener('load',()=>{setTimeout(()=>window.print(),250)});</script>
+  </body></html>`);
+  win.document.close();
+}
+
 function borrowers(main) {
   if (!data.loans.length) return emptyState(main);
   main.innerHTML = `<div class="bar"><h1>Borrower tracker</h1><input id="q" type="search" placeholder="Search name, phone, loan ID" value="${esc(filter.q)}">
   <select id="st" aria-label="Status filter">${[['', 'All loans'], ['Overdue', 'Overdue'], ['Active', 'On time'], ['Closed', 'Closed']].map(([v, n]) => `<option value="${v}" ${v === filter.status ? 'selected' : ''}>${n}</option>`).join('')}</select>
-  <a class="btn alt" href="/api/export.csv">Export CSV</a><button class="btn" id="add">+ New loan</button></div><div class="table" id="list"></div>`;
+  <a class="btn alt" href="/api/export.csv">Export CSV</a><button class="btn alt" id="pdf">Export PDF</button><button class="btn" id="add">+ New loan</button></div><div class="table" id="list"></div>`;
   const cols = [['code', 'Loan ID'], ['name', 'Name / Phone'], ['principal', 'Principal', 1], ['roi', 'ROI', 1], ['start', 'Start date'], ['followup', 'Next follow-up'], ['status', 'Overdue status'], ['dpd', 'Days overdue', 1], ['outstanding', 'Principal left', 1], ['cover_pct', 'Interest cover'], ['collateral_type', 'Collateral'], ['guarantor_name', 'Guarantor']];
   const draw = () => {
     const q = filter.q.toLowerCase();
@@ -221,6 +249,17 @@ function borrowers(main) {
   };
   $('#q').oninput = e => { filter.q = e.target.value; draw(); };
   $('#st').onchange = e => { filter.status = e.target.value; draw(); };
+  $('#pdf').onclick = () => {
+    const q = filter.q.toLowerCase();
+    const reportLoans = data.loans.filter(l => (!q || [l.name, l.phone, l.code, l.guarantor_name].join(' ').toLowerCase().includes(q)) && (!filter.status || l.status === filter.status || l.bucket === filter.status))
+      .sort((a, b) => { const x = a[filter.sort], y = b[filter.sort]; return filter.dir * (typeof x === 'number' ? x - y : String(x).localeCompare(String(y))); });
+    const headers = ['Loan ID','Borrower','Phone','Principal','ROI','Start date','Follow-up','Status','Days overdue','Principal left','Interest cover','Collateral','Guarantor'];
+    const rows = reportLoans.map(l => [l.code,l.name,l.phone,rs(l.principal),basis(l),dt(l.start),dt(l.followup),l.status,l.dpd,rs(l.outstanding),l.cover_pct+'%',l.collateral_type,l.guarantor_name].map(v => '<td>'+esc(v == null || v === '' ? '—' : String(v))+'</td>').join(''));
+    const totalPrincipal = reportLoans.reduce((sum,l)=>sum+l.principal,0), totalOutstanding = reportLoans.reduce((sum,l)=>sum+l.outstanding,0);
+    const table = '<table><thead><tr>'+headers.map(h=>'<th>'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r+'</tr>').join('')+'</tbody><tfoot><tr><td colspan="3">TOTAL · '+reportLoans.length+' loan accounts</td><td class="num">'+rs(totalPrincipal)+'</td><td colspan="5"></td><td class="num">'+rs(totalOutstanding)+'</td><td colspan="3"></td></tr></tfoot></table>';
+    const summary = '<span>Accounts: <b>'+reportLoans.length+'</b></span><span>Principal deployed: <b>'+rs(totalPrincipal)+'</b></span><span>Principal outstanding: <b>'+rs(totalOutstanding)+'</b></span><span>Overdue: <b>'+reportLoans.filter(l=>l.dpd>0).length+'</b></span>';
+    openPrintableReport('Borrower portfolio report', 'Borrower and loan summary'+(filter.status?' · '+filter.status:'')+(filter.q?' · Search: '+filter.q:''), table, summary);
+  };
   $('#add').onclick = () => loanForm();
   draw();
 }
@@ -312,7 +351,7 @@ async function dailyTransactions(main) {
   const debits = records.filter(x => x.type === 'debit');
   const creditTotal = credits.reduce((s,x) => s + x.amount, 0);
   const debitTotal = debits.reduce((s,x) => s + x.amount, 0);
-  main.innerHTML = '<div class="bar"><h1>Daily transactions <small>Separate cash-in / cash-out ledger</small></h1></div>' +
+  main.innerHTML = '<div class="bar"><h1>Daily transactions <small>Separate cash-in / cash-out ledger</small></h1><button class="btn alt" id="dailyPdf">Export PDF</button></div>' +
     '<div class="kpis">' + kpi('Total credit', rs(creditTotal), credits.length + ' entries', 'rev') + kpi('Total debit', rs(debitTotal), debits.length + ' entries', 'due') + '</div>' +
     '<div class="card" style="margin-bottom:16px"><h2>Add transaction</h2><form id="dailyForm" class="fields"><div class="err" hidden></div>' +
     '<label>Date<input name="date" type="date" value="' + today() + '" required max="' + today() + '"></label>' +
@@ -324,6 +363,13 @@ async function dailyTransactions(main) {
     '<div class="card"><h2>Transaction history</h2><div class="table"><table><thead><tr><th>Date</th><th>Name / Phone</th><th>Type</th><th class="num">Amount</th><th>Note</th><th class="no-print"></th></tr></thead><tbody>' +
     (records.map(x => '<tr><td>' + dt(x.date) + '</td><td><b>' + esc(x.name) + '</b><small>' + (esc(x.phone) || '—') + '</small></td><td><span class="tag ' + (x.type === 'credit' ? 'Current' : 'SMA-2') + '">' + (x.type === 'credit' ? 'Credit' : 'Debit') + '</span></td><td class="num"><b>' + (x.type === 'credit' ? '+' : '−') + rs(x.amount) + '</b></td><td>' + (esc(x.note) || '—') + '</td><td class="no-print"><button class="btn danger small" data-tx="' + x.id + '">Delete</button></td></tr>').join('') || '<tr><td colspan="6">No transactions yet. Add your first entry above.</td></tr>') +
     '</tbody></table></div></div>';
+  $('#dailyPdf').onclick = () => {
+    const headers = ['Date','Name','Phone','Type','Amount','Note'];
+    const rows = records.map(x => [dt(x.date),x.name,x.phone,x.type === 'credit' ? 'Credit' : 'Debit',rs(x.amount),x.note].map(v => '<td>'+esc(v == null || v === '' ? '—' : String(v))+'</td>').join(''));
+    const table = '<table><thead><tr>'+headers.map(h=>'<th>'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r+'</tr>').join('')+'</tbody><tfoot><tr><td colspan="3">TOTAL · '+records.length+' entries</td><td>Credit / Debit</td><td class="num">'+rs(creditTotal)+' / '+rs(debitTotal)+'</td><td></td></tr></tfoot></table>';
+    const summary = '<span>Total credit: <b>'+rs(creditTotal)+'</b></span><span>Total debit: <b>'+rs(debitTotal)+'</b></span><span>Net: <b>'+rs(creditTotal-debitTotal)+'</b></span><span>Entries: <b>'+records.length+'</b></span>';
+    openPrintableReport('Daily transactions report', 'Cash-in / cash-out ledger · all recorded transactions', table, summary);
+  };
   submit($('#dailyForm'), async v => { await call('daily-transactions', 'POST', v); toast('Transaction saved'); await dailyTransactions(main); });
   document.querySelectorAll('[data-tx]').forEach(b => b.onclick = safely(async () => { if (confirm('Delete this transaction?')) { await call('daily-transactions/' + b.dataset.tx, 'DELETE'); await dailyTransactions(main); toast('Transaction deleted'); } }));
 }
