@@ -604,3 +604,7 @@ dialog{background:#0e1120;color:#eff2ff;border:1px solid #2a304b;box-shadow:0 25
  #toast{bottom:calc(82px + env(safe-area-inset-bottom))}
 }
 @media(max-width:380px){.app-workspace{padding-left:9px;padding-right:9px}.neuro-dashboard-grid{gap:8px}.neuro-card{padding:11px}.balance-main-amount,.earnings-amount{font-size:18px}.topbar-quick-add span{display:none}}
+
+.bank-row-actions{display:flex;align-items:center;justify-content:flex-end;gap:6px;white-space:nowrap}
+.bank-row-actions .btn{min-height:30px;padding:4px 9px;font-size:10px}
+@media(max-width:640px){.bank-row-actions{gap:5px}.bank-row-actions .btn{padding:5px 8px}}
