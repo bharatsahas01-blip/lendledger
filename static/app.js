@@ -351,7 +351,7 @@ async function dailyTransactions(main) {
   const debits = records.filter(x => x.type === 'debit');
   const creditTotal = credits.reduce((s,x) => s + x.amount, 0);
   const debitTotal = debits.reduce((s,x) => s + x.amount, 0);
-  main.innerHTML = '<div class="bar"><h1>Daily transactions <small>Separate cash-in / cash-out ledger</small></h1></div>' +
+  main.innerHTML = '<div class="bar"><h1>Daily transactions <small>Separate cash-in / cash-out ledger</small></h1><button class="btn alt" id="dailyPdf">Export PDF</button></div>' +
     '<div class="kpis">' + kpi('Total credit', rs(creditTotal), credits.length + ' entries', 'rev') + kpi('Total debit', rs(debitTotal), debits.length + ' entries', 'due') + '</div>' +
     '<div class="card" style="margin-bottom:16px"><h2>Add transaction</h2><form id="dailyForm" class="fields"><div class="err" hidden></div>' +
     '<label>Date<input name="date" type="date" value="' + today() + '" required max="' + today() + '"></label>' +
@@ -363,6 +363,13 @@ async function dailyTransactions(main) {
     '<div class="card"><h2>Transaction history</h2><div class="table"><table><thead><tr><th>Date</th><th>Name / Phone</th><th>Type</th><th class="num">Amount</th><th>Note</th><th class="no-print"></th></tr></thead><tbody>' +
     (records.map(x => '<tr><td>' + dt(x.date) + '</td><td><b>' + esc(x.name) + '</b><small>' + (esc(x.phone) || '—') + '</small></td><td><span class="tag ' + (x.type === 'credit' ? 'Current' : 'SMA-2') + '">' + (x.type === 'credit' ? 'Credit' : 'Debit') + '</span></td><td class="num"><b>' + (x.type === 'credit' ? '+' : '−') + rs(x.amount) + '</b></td><td>' + (esc(x.note) || '—') + '</td><td class="no-print"><button class="btn danger small" data-tx="' + x.id + '">Delete</button></td></tr>').join('') || '<tr><td colspan="6">No transactions yet. Add your first entry above.</td></tr>') +
     '</tbody></table></div></div>';
+  $('#dailyPdf').onclick = () => {
+    const headers = ['Date','Name','Phone','Type','Amount','Note'];
+    const rows = records.map(x => [dt(x.date),x.name,x.phone,x.type === 'credit' ? 'Credit' : 'Debit',rs(x.amount),x.note].map(v => '<td>'+esc(v == null || v === '' ? '—' : String(v))+'</td>').join(''));
+    const table = '<table><thead><tr>'+headers.map(h=>'<th>'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r+'</tr>').join('')+'</tbody><tfoot><tr><td colspan="3">TOTAL · '+records.length+' entries</td><td>Credit / Debit</td><td class="num">'+rs(creditTotal)+' / '+rs(debitTotal)+'</td><td></td></tr></tfoot></table>';
+    const summary = '<span>Total credit: <b>'+rs(creditTotal)+'</b></span><span>Total debit: <b>'+rs(debitTotal)+'</b></span><span>Net: <b>'+rs(creditTotal-debitTotal)+'</b></span><span>Entries: <b>'+records.length+'</b></span>';
+    openPrintableReport('Daily transactions report', 'Cash-in / cash-out ledger · all recorded transactions', table, summary);
+  };
   submit($('#dailyForm'), async v => { await call('daily-transactions', 'POST', v); toast('Transaction saved'); await dailyTransactions(main); });
   document.querySelectorAll('[data-tx]').forEach(b => b.onclick = safely(async () => { if (confirm('Delete this transaction?')) { await call('daily-transactions/' + b.dataset.tx, 'DELETE'); await dailyTransactions(main); toast('Transaction deleted'); } }));
 }
