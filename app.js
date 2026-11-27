@@ -377,6 +377,7 @@ async function api(req, method, url, body, headers) {
   }
   if (is('POST', '/api/finance/banks')) {
     const bank_name = text(body, 'bank_name', 80, true, 'Bank name');
+    if (await get('SELECT id FROM finance_banks WHERE user_id=? AND LOWER(bank_name)=LOWER(?)', uid, bank_name)) throw bad('This bank / cash account name already exists. Use a distinct label.');
     const baseline = money(body, 'baseline_balance', 'Baseline balance', 0);
     const disbursed = money(body, 'total_disbursed', 'Total disbursed', 0);
     const recovered = money(body, 'total_recovered', 'Total recovered', 0);
@@ -393,6 +394,17 @@ async function api(req, method, url, body, headers) {
     const result = await run('INSERT INTO finance_inflows(user_id,date,source,amount,lend,interest,expenses,investment,savings,personal,note) VALUES(?,?,?,?,?,?,?,?,?,?,?) RETURNING id', uid, date, source, amount, ...allocations, note);
     await log(uid, 'Cash inflow added', source + ' Rs ' + (amount / 100).toFixed(2));
     return { id: Number(result.lastInsertRowid) };
+  }
+  const financeBankEdit = /^\/api\/finance\/banks\/(\d{1,12})$/.exec(url);
+  if (financeBankEdit && method === 'PATCH') {
+    const bankId = Number(financeBankEdit[1]);
+    const bank_name = text(body, 'bank_name', 80, true, 'Bank name');
+    const baseline = money(body, 'baseline_balance', 'Baseline balance', 0);
+    if (await get('SELECT id FROM finance_banks WHERE user_id=? AND LOWER(bank_name)=LOWER(?) AND id<>?', uid, bank_name, bankId)) throw bad('Another account already uses this name.');
+    const result = await run('UPDATE finance_banks SET bank_name=?,baseline_balance=? WHERE id=? AND user_id=?', bank_name, baseline, bankId, uid);
+    if (!result.rowCount) throw new HttpError(404, 'Bank record not found.');
+    await log(uid, 'Bank account updated', bank_name);
+    return { ok: true };
   }
   const financeBank = /^\/api\/finance\/banks\/(\d{1,12})$/.exec(url);
   if (financeBank && method === 'DELETE') {
