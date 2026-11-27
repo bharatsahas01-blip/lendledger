@@ -9,8 +9,6 @@ LendLedger supports Neon PostgreSQL for hosted deployment and SQLite for local d
 4. Deploy the updated repository. The app creates/updates its tables automatically at startup.
 5. Keep `COOKIE_SECURE=1` for HTTPS. Set `ALLOW_SIGNUP=0` after account creation if you want to close public registration.
 
-**Important:** Setting `DATABASE_URL` switches the app to Neon; it does not copy records from an existing SQLite database. The Neon tables start empty. Create your account again in the Neon-backed app, and only migrate existing records using a separately verified export/import. Do not delete the old deployment or SQLite files until you have confirmed what data you need.
-
 No Render persistent disk is needed when `DATABASE_URL` points to Neon. The app uses Neon PostgreSQL for users, sessions, loans, payments and audit records.
 
 ## Local development
@@ -24,3 +22,12 @@ For Neon, use Neon Console's backup/restore features or `pg_dump` with your priv
 - Independent security review
 - Privacy policy and terms (India: Digital Personal Data Protection Act)
 - Customers hold whatever money-lending registration their state or RBI rules require
+
+## Authenticator-app two-step verification
+The Account page supports TOTP authenticator apps (Google Authenticator, Microsoft Authenticator, Authy, etc.). Existing accounts are not automatically enrolled; each user enables it from Account.
+
+Before users enroll, add this Render environment variable:
+
+- `TOTP_ENCRYPTION_KEY`: a private 64-character hexadecimal key (32 random bytes). Generate it locally with `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"` and paste the output into Render → Environment. Do not commit it or share it. Keep a secure backup; changing or losing this key makes already-enrolled authenticator secrets unreadable.
+
+The app encrypts stored TOTP secrets with AES-256-GCM. Existing PostgreSQL/SQLite databases are migrated in place with `ALTER TABLE`; loans, payments, users, and audit records are not dropped or recreated. Login challenges expire after five minutes and allow at most five OTP attempts. A full login session is issued only after successful OTP verification.

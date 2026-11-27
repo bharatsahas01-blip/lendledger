@@ -11,9 +11,12 @@ const SQLITE_SCHEMA = `
 CREATE TABLE IF NOT EXISTS users(
  id INTEGER PRIMARY KEY, name TEXT NOT NULL, business TEXT NOT NULL DEFAULT '',
  email TEXT NOT NULL UNIQUE, password TEXT NOT NULL, loan_seq INTEGER NOT NULL DEFAULT 0,
+ totp_secret TEXT NOT NULL DEFAULT '', totp_pending_secret TEXT NOT NULL DEFAULT '', totp_pending_expires INTEGER NOT NULL DEFAULT 0, totp_enabled INTEGER NOT NULL DEFAULT 0,
  created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
 CREATE TABLE IF NOT EXISTS sessions(
  token TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, expires INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS login_challenges(
+ token TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, expires INTEGER NOT NULL, attempts INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS loans(
  id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
  code TEXT NOT NULL, name TEXT NOT NULL, phone TEXT NOT NULL, address TEXT NOT NULL DEFAULT '',
@@ -37,9 +40,12 @@ const PG_SCHEMA = `
 CREATE TABLE IF NOT EXISTS users(
  id BIGSERIAL PRIMARY KEY, name TEXT NOT NULL, business TEXT NOT NULL DEFAULT '',
  email TEXT NOT NULL UNIQUE, password TEXT NOT NULL, loan_seq BIGINT NOT NULL DEFAULT 0,
+ totp_secret TEXT NOT NULL DEFAULT '', totp_pending_secret TEXT NOT NULL DEFAULT '', totp_pending_expires BIGINT NOT NULL DEFAULT 0, totp_enabled BOOLEAN NOT NULL DEFAULT FALSE,
  created TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP::text));
 CREATE TABLE IF NOT EXISTS sessions(
  token TEXT PRIMARY KEY, user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE, expires BIGINT NOT NULL);
+CREATE TABLE IF NOT EXISTS login_challenges(
+ token TEXT PRIMARY KEY, user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE, expires BIGINT NOT NULL, attempts INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS loans(
  id BIGSERIAL PRIMARY KEY, user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
  code TEXT NOT NULL, name TEXT NOT NULL, phone TEXT NOT NULL, address TEXT NOT NULL DEFAULT '',
@@ -81,11 +87,20 @@ function open() {
     if (usePg) {
       await pool.query(PG_SCHEMA);
       await pool.query("ALTER TABLE loans ADD COLUMN IF NOT EXISTS followup TEXT NOT NULL DEFAULT ''");
+      await pool.query("ALTER TABLE users ADD COLUMN IF NOT EXISTS totp_secret TEXT NOT NULL DEFAULT ''");
+      await pool.query("ALTER TABLE users ADD COLUMN IF NOT EXISTS totp_pending_secret TEXT NOT NULL DEFAULT ''");
+      await pool.query("ALTER TABLE users ADD COLUMN IF NOT EXISTS totp_pending_expires BIGINT NOT NULL DEFAULT 0");
+      await pool.query("ALTER TABLE users ADD COLUMN IF NOT EXISTS totp_enabled BOOLEAN NOT NULL DEFAULT FALSE");
+      await pool.query("CREATE TABLE IF NOT EXISTS login_challenges(token TEXT PRIMARY KEY,user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,expires BIGINT NOT NULL,attempts INTEGER NOT NULL DEFAULT 0)");
     } else {
       sqlite.exec(SQLITE_SCHEMA);
-      if (!sqlite.prepare('PRAGMA table_info(loans)').all().some(c => c.name === 'followup')) {
-        sqlite.exec("ALTER TABLE loans ADD COLUMN followup TEXT NOT NULL DEFAULT ''");
-      }
+      if (!sqlite.prepare('PRAGMA table_info(loans)').all().some(c => c.name === 'followup')) sqlite.exec("ALTER TABLE loans ADD COLUMN followup TEXT NOT NULL DEFAULT ''");
+      const userCols = sqlite.prepare('PRAGMA table_info(users)').all().map(c => c.name);
+      if (!userCols.includes('totp_secret')) sqlite.exec("ALTER TABLE users ADD COLUMN totp_secret TEXT NOT NULL DEFAULT ''");
+      if (!userCols.includes('totp_pending_secret')) sqlite.exec("ALTER TABLE users ADD COLUMN totp_pending_secret TEXT NOT NULL DEFAULT ''");
+      if (!userCols.includes('totp_pending_expires')) sqlite.exec("ALTER TABLE users ADD COLUMN totp_pending_expires INTEGER NOT NULL DEFAULT 0");
+      if (!userCols.includes('totp_enabled')) sqlite.exec("ALTER TABLE users ADD COLUMN totp_enabled INTEGER NOT NULL DEFAULT 0");
+      sqlite.exec("CREATE TABLE IF NOT EXISTS login_challenges(token TEXT PRIMARY KEY,user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,expires INTEGER NOT NULL,attempts INTEGER NOT NULL DEFAULT 0)");
     }
   }
   function convert(sql) {

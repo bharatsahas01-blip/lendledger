@@ -4,6 +4,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const crypto = require('node:crypto');
+process.env.TOTP_ENCRYPTION_KEY ||= crypto.randomBytes(32).toString('hex');
 process.env.DB_PATH = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'll-')), 'test.db');
 const { server, db } = require('../app');
 const { evaluate, LoanError } = require('../engine');
@@ -11,6 +13,14 @@ const { evaluate, LoanError } = require('../engine');
 const loan = (k = {}) => ({ principal: 1000000, roi: 10, period: 'month', method: 'reducing', start: '2026-01-01', tenure: 12, ...k });
 const pay = (date, rupees, id = 1) => ({ id, date, amount: rupees * 100, kind: 'auto' });
 const monthly = n => Array.from({ length: n }, (_, i) => pay(`2026-${String(i + 2).padStart(2, '0')}-01`, 1000, i + 1));
+
+function totpCode(secret) {
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'; let bits = 0, value = 0; const bytes = [];
+  for (const ch of secret) { value = (value << 5) | alphabet.indexOf(ch); bits += 5; if (bits >= 8) { bytes.push((value >>> (bits - 8)) & 255); bits -= 8; } }
+  const key = Buffer.from(bytes), counter = Buffer.alloc(8); counter.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30000)));
+  const h = crypto.createHmac('sha1', key).update(counter).digest(), offset = h[h.length - 1] & 15;
+  return String((h.readUInt32BE(offset) & 0x7fffffff) % 1000000).padStart(6, '0');
+}
 
 test('10k with 5k repaid bills 500', () => {
   const r = evaluate(loan(), [pay('2026-01-15', 5000)], '2026-02-01');
@@ -113,4 +123,16 @@ test('privacy and security', async t => {
   await d.call('POST', '/api/signup', { name: 'n', email: 'd@x.in', password: 'password1' });
   assert.equal((await d.call('POST', '/api/demo'))[0], 200);
   assert.equal((await d.call('GET', '/api/dashboard'))[1].loans.length, 8);
+  const setup = await d.call('POST', '/api/2fa/setup', {});
+  assert.equal(setup[0], 200);
+  assert.match(setup[1].secret, /^[A-Z2-7]+$/);
+  assert.equal((await d.call('POST', '/api/2fa/enable', { code: totpCode(setup[1].secret) }))[0], 200);
+  assert.equal((await d.call('GET', '/api/2fa/status'))[1].enabled, true);
+  await d.call('POST', '/api/logout'); d.cookie = '';
+  const login2 = await d.call('POST', '/api/login', { email: 'd@x.in', password: 'password1' });
+  assert.equal(login2[0], 200); assert.equal(login2[1].twoFactorRequired, true);
+  assert.equal((await d.call('GET', '/api/me'))[0], 401); // password alone does not create a session
+  assert.equal((await d.call('POST', '/api/login/verify', { challenge: login2[1].challenge, code: totpCode(setup[1].secret) }))[0], 200);
+  assert.equal((await d.call('GET', '/api/me'))[0], 200);
+  assert.equal((await d.call('POST', '/api/2fa/disable', { password: 'password1', code: totpCode(setup[1].secret) }))[0], 200);
 });
