@@ -82,9 +82,14 @@ const route = safely(async () => {
   if (!me) return;
   const [page, id] = location.hash.slice(1).split('/');
   const current = ['borrowers', 'loan', 'activity', 'daily-transactions', 'account'].includes(page) ? page : 'overview';
-  root.innerHTML = `<header class="bank-sidebar"><div class="logo"><span class="brand-mark" aria-hidden="true">LL</span><span class="brand-copy">Lend<span>Ledger</span></span><small>PRIVATE LENDING</small></div><div class="nav-caption">WORKSPACE</div><nav class="bank-nav">${[['overview', 'Overview'], ['borrowers', 'Borrowers'], ['daily-transactions', 'Daily transactions'], ['activity', 'Activity'], ['account', 'Account']]
-    .map(([k, n]) => `<a href="#${k}" class="${k === current || (k === 'borrowers' && current === 'loan') ? 'on' : ''}" aria-current="${k === current ? 'page' : 'false'}"><span class="nav-icon">${navIcon(k)}</span><span>${n}</span></a>`).join('')}</nav>
-    <div class="sidebar-bottom"><div class="who"><span class="user-avatar">${esc((me.business || me.name || 'L').slice(0,1).toUpperCase())}</span><span class="user-details"><b>${esc(me.business || me.name)}</b><small>${esc(me.email)}</small></span></div><button class="btn small signout" id="out"><span aria-hidden="true">↗</span> Sign out</button></div></header><main></main>`;
+  root.innerHTML = `<header class="bank-sidebar sfdc-global-header">
+    <div class="sfdc-brand"><span class="sfdc-cloud-mark" aria-hidden="true">LL</span><span class="sfdc-brand-text"><b>LendLedger</b><small>LENDING CRM</small></span></div>
+    <label class="sfdc-global-search" for="crm-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg><input id="crm-search" type="search" placeholder="Search borrowers, phone, loan ID…" value="${esc(filter.q)}" autocomplete="off"></label>
+    <div class="sfdc-header-right"><span class="sfdc-context">LENDLEDGER WORKSPACE</span><span class="sfdc-user-circle">${esc((me.business || me.name || 'L').slice(0,1).toUpperCase())}</span><span class="sfdc-user-name">${esc(me.business || me.name)}</span><button class="sfdc-signout" id="out" title="Sign out" aria-label="Sign out">⇥</button></div>
+  </header>
+  <div class="sfdc-nav-bar"><nav class="sfdc-nav bank-nav">${[['overview', 'Home'], ['borrowers', 'Borrowers'], ['daily-transactions', 'Daily Transactions'], ['activity', 'Activity'], ['account', 'Settings']].map(([k, n]) => `<a href="#${k}" class="${k === current || (k === 'borrowers' && current === 'loan') ? 'on' : ''}" aria-current="${k === current ? 'page' : 'false'}"><span class="nav-icon">${navIcon(k)}</span><span>${n}</span></a>`).join('')}</nav><div class="sfdc-nav-meta">Private lending workspace <span>⌄</span></div></div><main></main>`;
+  $('#crm-search').onkeydown = e => { if (e.key === 'Enter' && filter.q !== e.target.value.trim()) { filter.q = e.target.value.trim(); location.hash = 'borrowers'; } else if (e.key === 'Enter') location.hash = 'borrowers'; };
+  $('#crm-search').onchange = e => { filter.q = e.target.value.trim(); };
   $('#out').onclick = safely(async () => { await call('logout', 'POST'); me = data = null; filter.q = filter.status = ''; await showAuth(); });
   const main = $('main');
   if (current === 'loan') return loanPage(main, id);

@@ -253,3 +253,111 @@ dialog form{padding:26px}
 @media(max-width:1150px){.bank-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.balance-hero{gap:20px;padding:24px}.bank-insights-grid{grid-template-columns:minmax(0,1.1fr) minmax(260px,.9fr)}}
 @media(max-width:900px){.bank-page-head{align-items:flex-start}.bank-insights-grid,.bank-lower-grid{grid-template-columns:1fr}.balance-hero{grid-template-columns:1fr}.balance-hero-side{border-left:0;border-top:1px solid #ffffff20;padding:12px 0 0}.hero-mini{grid-template-columns:1fr auto}.bank-panel{padding:17px}}
 @media(max-width:600px){.bank-page-head{display:block;margin-bottom:15px}.bank-page-head h1{font-size:23px}.bank-head-actions{margin-top:13px}.bank-head-actions .btn{flex:1;text-align:center;padding:9px 10px;font-size:11px}.balance-hero{padding:20px 18px;border-radius:15px;margin-bottom:19px}.balance-amount{font-size:33px}.balance-hero-actions{gap:8px}.hero-button{padding:9px 11px;font-size:10px}.hero-mini b{font-size:16px}.bank-metrics{gap:9px}.metric-card{padding:13px 12px}.metric-top{gap:7px;margin-bottom:9px}.metric-icon{width:27px;height:27px;font-size:14px}.metric-card>b{font-size:19px}.metric-label{font-size:9px}.metric-card>small{font-size:9px}.section-heading{margin:19px 0 10px}.section-heading h2{font-size:15px}.section-chip{font-size:8px;padding:5px 6px}.bank-panel{padding:14px}.bank-chart-panel svg{min-height:150px}.bank-lower-grid{gap:10px}}
+
+/* Salesforce Lightning-inspired CRM skin */
+:root{--bg:#f3f3f3;--card:#fff;--ink:#181818;--muted:#706e6b;--line:#dddbda;--brand:#0176d3;--accent:#1b96ff;--good:#2e844a;--warn:#dd7a01;--bad:#ba0517;--shadow:0 1px 2px rgba(0,0,0,.08)}
+body{font-family:"Salesforce Sans",Arial,system-ui,sans-serif;background:#f3f3f3;color:#181818;font-size:13px;line-height:1.45}
+header.bank-sidebar.sfdc-global-header{position:relative;inset:auto;width:100%;height:54px;min-height:54px;display:flex;flex-direction:row;align-items:center;gap:20px;padding:0 22px;background:#0b5cab;border:0;border-bottom:1px solid #014486;border-radius:0;box-shadow:0 1px 3px #00000016;z-index:5;flex-wrap:nowrap}
+.sfdc-brand{display:flex;align-items:center;gap:10px;flex:0 0 205px;min-width:0}
+.sfdc-cloud-mark{display:grid;place-items:center;width:33px;height:33px;border-radius:8px;background:#fff;color:#0176d3;font-size:12px;font-weight:900;letter-spacing:-.08em;box-shadow:0 1px 2px #003b711c}
+.sfdc-brand-text{display:flex;flex-direction:column;line-height:1.1;min-width:0}
+.sfdc-brand-text b{font-size:16px;letter-spacing:-.035em;color:#fff;font-weight:750}
+.sfdc-brand-text small{font-size:8px;letter-spacing:.16em;color:#d6eaff;font-weight:800;margin-top:4px}
+.sfdc-global-search{height:32px;max-width:560px;flex:1;display:flex;align-items:center;gap:9px;padding:0 11px;border:1px solid #ffffff50;border-radius:4px;background:#ffffffed;color:#706e6b}
+.sfdc-global-search svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8;flex:0 0 auto}
+.sfdc-global-search input{height:28px;min-width:0;border:0;background:transparent;padding:0;font-size:12px;color:#181818;box-shadow:none;border-radius:0}
+.sfdc-global-search input:focus{outline:0;box-shadow:none}
+.sfdc-global-search input::placeholder{color:#706e6b}
+.sfdc-header-right{display:flex;align-items:center;gap:10px;margin-left:auto;min-width:0;color:#fff}
+.sfdc-context{font-size:9px;font-weight:800;letter-spacing:.12em;color:#d5eaff;white-space:nowrap}
+.sfdc-user-circle{display:grid;place-items:center;width:29px;height:29px;flex:0 0 29px;border-radius:50%;background:#d9eaf7;color:#0b5cab;font-size:12px;font-weight:800;border:1px solid #ffffff60}
+.sfdc-user-name{font-size:11px;font-weight:650;max-width:145px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sfdc-signout{display:grid;place-items:center;width:29px;height:29px;border-radius:4px;border:1px solid #ffffff55;background:#ffffff14;color:#fff;font-size:20px;line-height:1;cursor:pointer}
+.sfdc-signout:hover{background:#ffffff28}
+.sfdc-nav-bar{height:44px;display:flex;align-items:stretch;justify-content:space-between;gap:12px;background:#fff;border-bottom:1px solid #c9c9c9;padding:0 22px;box-shadow:0 1px 2px #00000008}
+.sfdc-nav.bank-nav{position:relative;inset:auto;z-index:auto;display:flex;align-items:stretch;flex-direction:row;gap:0;flex:1;min-width:0;background:transparent;border:0;padding:0;box-shadow:none;overflow-x:auto}
+.sfdc-nav.bank-nav a{display:flex;align-items:center;flex:0 0 auto;flex-direction:row;gap:8px;padding:0 17px;margin:0;border-radius:0;background:transparent;color:#444;text-decoration:none;font-size:12px;font-weight:600;box-shadow:none;border-bottom:3px solid transparent;white-space:nowrap}
+.sfdc-nav.bank-nav a .nav-icon{display:grid;place-items:center;width:17px;height:17px;flex:0 0 17px}
+.sfdc-nav.bank-nav a svg{width:16px;height:16px;stroke:#706e6b}
+.sfdc-nav.bank-nav a:hover{background:#f3f3f3;color:#0176d3}
+.sfdc-nav.bank-nav a.on{color:#0176d3;background:#fff;border-bottom-color:#0176d3;box-shadow:none}
+.sfdc-nav.bank-nav a.on svg{stroke:#0176d3}
+.sfdc-nav-meta{display:flex;align-items:center;gap:13px;font-size:10px;color:#706e6b;white-space:nowrap}
+.sfdc-nav-meta span{font-size:15px;color:#444}
+main{max-width:1440px;margin:0 auto;padding:22px 28px 40px}
+.bank-page-head{margin:0 0 17px;padding:0 0 14px;border-bottom:1px solid #dddbda}
+.bank-page-head h1{font-size:22px;font-weight:700;letter-spacing:-.02em;color:#181818}
+.eyebrow{font-size:9px;letter-spacing:.12em;color:#0176d3}
+.page-subtitle{font-size:11px;color:#706e6b}
+.bank-head-actions .btn,.btn{border-radius:4px;font-size:12px;font-weight:650;background:#0176d3;box-shadow:none;border:1px solid #0176d3;padding:8px 13px}
+.bank-head-actions .btn.alt,.btn.alt{background:#fff;color:#0176d3;border:1px solid #0176d3}
+.btn.danger{background:#fff;color:#ba0517;border:1px solid #ba0517}
+.btn:hover{filter:brightness(.96);transform:none}
+.balance-hero{border-radius:4px;background:linear-gradient(110deg,#032d60,#0b5cab 68%,#176eaa);box-shadow:none;padding:23px 26px;margin-bottom:20px}
+.balance-hero-side{border-left-color:#ffffff30}
+.hero-mini{border-bottom-color:#ffffff20}
+.hero-button{border-radius:4px;font-size:11px}
+.hero-button.primary{background:#fff;color:#0b5cab;border-color:#fff}
+.bank-metrics{gap:12px;margin-bottom:20px}
+.metric-card,.bank-panel,.card,.table{border:1px solid #dddbda;border-radius:4px;box-shadow:0 1px 2px #00000008}
+.metric-card{padding:15px 16px}
+.metric-icon{border-radius:4px}
+.metric-card>b{font-size:22px;color:#181818}
+.metric-label{font-size:10px;color:#444}
+.metric-card>small{font-size:10px;color:#706e6b}
+.section-heading{margin:19px 0 10px}
+.section-heading h2{font-size:15px;color:#181818;font-weight:700}
+.section-chip,.panel-period{border-radius:3px;background:#f3f3f3;border:1px solid #dddbda;color:#706e6b;font-size:9px}
+.bank-panel{padding:17px}
+.panel-heading h3{font-size:13px;color:#181818}
+.panel-heading p{font-size:10px;color:#706e6b}
+.account-row{padding:10px 0}
+.account-avatar{border-radius:50%;background:#eaf5fe;color:#0176d3}
+.account-details b{font-size:11px;color:#181818}
+.account-balance b{color:#181818}
+.calendar-tile{border-radius:3px}
+th{background:#f3f3f3;color:#444;border-bottom:1px solid #c9c9c9;font-size:10px;letter-spacing:.03em}
+td{font-size:12px;color:#181818}
+tbody tr:nth-child(even) td{background:#fff}
+tbody tr:hover td{background:#f3f9fe!important}
+td a{color:#0176d3;font-weight:600}
+input,select,textarea{border-radius:4px;border-color:#c9c9c9;font-size:12px}
+input:focus,select:focus,textarea:focus{border-color:#0176d3;box-shadow:0 0 0 1px #0176d3;outline:0}
+.tag{border-radius:3px;font-size:9px}
+.kpi{border-radius:4px}
+.card h2{font-size:14px}
+.auth{background:linear-gradient(135deg,#032d60,#0b5cab)}
+.auth form{border-radius:6px}
+.auth .btn{border-radius:4px}
+#toast{border-radius:4px;background:#032d60}
+dialog{border-radius:6px}
+dialog form{padding:24px}
+@media(min-width:900px){header.bank-sidebar.sfdc-global-header{width:100%;height:54px;padding:0 22px;gap:20px}main{margin:0 auto;max-width:1440px;padding:22px 28px 40px}}
+@media(max-width:899px){
+ header.bank-sidebar.sfdc-global-header{width:100%;height:auto;min-height:54px;padding:9px 12px;gap:10px;flex-wrap:wrap}
+ .sfdc-brand{flex:0 0 auto}.sfdc-brand-text small{display:none}
+ .sfdc-global-search{order:3;flex:1 1 100%;max-width:none}
+ .sfdc-context,.sfdc-user-name{display:none}
+ .sfdc-nav-bar{height:42px;padding:0 7px;gap:5px}
+ .sfdc-nav.bank-nav{position:relative;left:auto;right:auto;bottom:auto;display:flex;flex-direction:row;justify-content:flex-start;padding:0;overflow-x:auto}
+ .sfdc-nav.bank-nav a{flex:0 0 auto;flex-direction:row;gap:6px;padding:0 12px;font-size:11px}
+ .sfdc-nav.bank-nav a.on{box-shadow:none}
+ .sfdc-nav-meta{display:none}
+ main{margin:0;padding:16px 13px 30px}
+ .balance-hero{padding:18px}
+ .bank-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:560px){
+ .sfdc-brand{gap:8px}.sfdc-brand-text b{font-size:14px}
+ .sfdc-cloud-mark{width:30px;height:30px}
+ .sfdc-header-right{gap:7px}
+ .sfdc-nav.bank-nav a{padding:0 10px;font-size:10px}
+ .sfdc-nav.bank-nav a .nav-icon{display:none}
+ .bank-page-head h1{font-size:20px}
+ .bank-head-actions{display:flex}
+ .bank-head-actions .btn{flex:1}
+ .bank-metrics{gap:8px}
+ .metric-card{padding:12px}
+ .metric-card>b{font-size:19px}
+ .bank-panel{padding:13px}
+}
