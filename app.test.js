@@ -151,16 +151,21 @@ test('privacy and security', async t => {
   assert.deepEqual((await b.call('GET', '/api/dashboard'))[1].loans, []);
   assert.ok(!(await b.call('GET', '/api/export.csv'))[1].includes('Asha'));
   assert.deepEqual((await b.call('GET', '/api/activity'))[1], []);
+  const [bankStatus, bank] = await a.call('POST', '/api/finance/banks', { bank_name: 'SBI', baseline_balance: 100000 });
+  assert.equal(bankStatus, 200);
   const txDate = new Date(Date.now() + 5.5 * 36e5).toISOString().slice(0, 10);
   const [txStatus, tx] = await a.call('POST', '/api/daily-transactions', {
-    date: txDate, name: 'Daily credit', phone: '9000000000', amount: 125.5, type: 'credit', note: 'cash received'
+    date: txDate, name: 'Daily credit', phone: '9000000000', amount: 125.5, type: 'credit', bank_id: bank.id, category: 'Interest Payment', note: 'cash received'
   });
   assert.equal(txStatus, 200);
   assert.equal((await a.call('GET', '/api/daily-transactions'))[1][0].amount, 12550);
+  const finance = (await a.call('GET', '/api/finance-overview'))[1];
+  assert.equal(finance.banks[0].total_recovered, 12550);
+  assert.equal(finance.banks[0].live_balance, 10007550);
   assert.deepEqual((await b.call('GET', '/api/daily-transactions'))[1], []);
   assert.equal((await b.call('DELETE', '/api/daily-transactions/' + tx.id))[0], 404);
   const [debitStatus] = await a.call('POST', '/api/daily-transactions', {
-    date: txDate, name: 'Daily debit', amount: 50, type: 'debit'
+    date: txDate, name: 'Daily debit', amount: 50, type: 'debit', bank_id: bank.id, category: 'Bills'
   });
   assert.equal(debitStatus, 200);
   assert.equal((await a.call('DELETE', '/api/daily-transactions/' + tx.id))[0], 200);
