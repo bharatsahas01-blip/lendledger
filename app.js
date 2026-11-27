@@ -371,7 +371,7 @@ async function api(req, method, url, body, headers) {
     await log(uid, 'Daily transaction added', type.toUpperCase() + ' Rs ' + (amount / 100).toFixed(2) + ' · ' + name + ' · ' + date);
     return { id: Number(result.lastInsertRowid) };
   }
-  const tx = /^\\/api\\/daily-transactions\\/(\\d{1,12})$/.exec(url);
+  const tx = /^\/api\/daily-transactions\/(\d{1,12})$/.exec(url);
   if (tx && method === 'DELETE') {
     const result = await run('DELETE FROM daily_transactions WHERE id=? AND user_id=?', Number(tx[1]), uid);
     if (!result.rowCount) throw new HttpError(404, 'Transaction not found.');
