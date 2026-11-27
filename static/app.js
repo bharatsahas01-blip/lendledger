@@ -8,6 +8,9 @@ const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '
 const rs = p => '₹' + (p / 100).toLocaleString('en-IN', {maximumFractionDigits: 2});
 const dt = s => s ? new Date(s + 'T00:00:00').toLocaleDateString('en-IN', {day: '2-digit', month: 'short', year: 'numeric'}) : '—';
 const basis = l => `${l.roi}% ${l.period === 'once' ? 'one-time' : 'per ' + l.period}`;
+const roiChargeAmount = l => Math.round(l.principal * l.roi / 100);
+const monthlyRateEquivalent = l => l.period === 'year' ? l.roi / 12 : l.period === 'once' ? l.roi / Math.max(1, l.tenure || 1) : l.roi;
+const monthlyInterestEstimate = l => Math.round(l.principal * monthlyRateEquivalent(l) / 100);
 const LATE = {Current: 'On time', 'SMA-0': '1–30 days late', 'SMA-1': '31–60 days late', 'SMA-2': '61–90 days late', NPA: '90+ days late', Closed: 'Closed'};
 const tag = l => `<span class="tag ${l.bucket}">${LATE[l.bucket]}</span>`;
 const meter = p => `<div class="meter ${p >= 100 ? 'done' : ''}"><i style="width:${Math.min(p, 100)}%"></i></div>`;
@@ -67,13 +70,14 @@ async function start() {
 const route = safely(async () => {
   if (!me) return;
   const [page, id] = location.hash.slice(1).split('/');
-  const current = ['borrowers', 'loan', 'activity', 'account'].includes(page) ? page : 'overview';
-  root.innerHTML = `<header><div class="logo">Lend<span>Ledger</span></div><nav>${[['overview', 'Overview'], ['borrowers', 'Borrowers'], ['activity', 'Activity'], ['account', 'Account']]
+  const current = ['borrowers', 'loan', 'activity', 'daily-transactions', 'account'].includes(page) ? page : 'overview';
+  root.innerHTML = `<header><div class="logo">Lend<span>Ledger</span></div><nav>${[['overview', 'Overview'], ['borrowers', 'Borrowers'], ['daily-transactions', 'Daily transactions'], ['activity', 'Activity'], ['account', 'Account']]
     .map(([k, n]) => `<a href="#${k}" class="${k === current || (k === 'borrowers' && current === 'loan') ? 'on' : ''}">${n}</a>`).join('')}</nav>
     <div class="who"><b>${esc(me.business || me.name)}</b><br>${esc(me.email)}</div><button class="btn small" id="out">Sign out</button></header><main></main>`;
   $('#out').onclick = safely(async () => { await call('logout', 'POST'); me = data = null; filter.q = filter.status = ''; await showAuth(); });
   const main = $('main');
   if (current === 'loan') return loanPage(main, id);
+  if (current === 'daily-transactions') return dailyTransactions(main);
   if (current === 'activity') return activity(main);
   if (current === 'account') return account(main);
   data = await call('dashboard');
@@ -141,7 +145,8 @@ function overview(main) {
   ${kpi('Revenue: interest received', rs(t.interest_paid), 'All time. Principal is not counted.', 'rev')}
   ${kpi('Billed, unpaid interest', rs(t.interest_due), `Not revenue yet · ${rs(t.overdue_amount)} overdue on ${t.overdue_loans} loan(s)`, 'due')}
   ${kpi('Principal outstanding', rs(t.outstanding), `${t.active} open loans`)}
-  ${kpi('Principal given', rs(t.disbursed), `${t.loans} loans · ${rs(t.principal_paid)} returned`)}</div>
+  ${kpi('Principal given', rs(t.disbursed), `${t.loans} loans · ${rs(t.principal_paid)} returned`)}
+  ${(() => { const principal = data.loans.reduce((s,l)=>s+l.principal,0); const rate = principal ? data.loans.reduce((s,l)=>s+l.principal*monthlyRateEquivalent(l),0)/principal : 0; const amount = data.loans.reduce((s,l)=>s+monthlyInterestEstimate(l),0); return kpi('Weighted average ROI (monthly equivalent)', rate.toFixed(2)+'%', rs(amount)+' estimated monthly interest'); })()}</div>
   ${report(data)}
   <div class="card" style="margin-bottom:16px"><h2>Break-even: interest recovered against principal given</h2>
   <div class="row"><span>${rs(t.interest_paid)} interest of ${rs(t.disbursed)} principal</span><b>${t.cover_pct}% covered</b></div>${meter(t.cover_pct)}
@@ -163,7 +168,7 @@ function borrowers(main) {
     const list = data.loans.filter(l => (!q || [l.name, l.phone, l.code, l.guarantor_name].join(' ').toLowerCase().includes(q)) && (!filter.status || l.status === filter.status || l.bucket === filter.status))
       .sort((a, b) => { const x = a[filter.sort], y = b[filter.sort]; return filter.dir * (typeof x === 'number' ? x - y : String(x).localeCompare(String(y))); });
     $('#list').innerHTML = `<table><thead><tr>${cols.map(c => `<th data-sort="${c[0]}" class="${c[2] ? 'num' : ''}">${c[1]}${filter.sort === c[0] ? (filter.dir > 0 ? ' ▲' : ' ▼') : ''}</th>`).join('')}</tr></thead><tbody>${list.map(l => `<tr data-id="${l.id}">
-    <td><a href="#loan/${l.id}">${l.code}</a></td><td><b>${esc(l.name)}</b><small>${esc(l.phone)}</small></td><td class="num">${rs(l.principal)}</td><td class="num">${basis(l)}</td><td>${dt(l.start)}</td><td>${l.followup && l.followup <= data.today && l.status !== 'Closed' ? `<span class="tag SMA-0">${dt(l.followup)}</span>` : dt(l.followup)}</td>
+    <td><a href="#loan/${l.id}">${l.code}</a></td><td><b>${esc(l.name)}</b><small>${esc(l.phone)}</small></td><td class="num">${rs(l.principal)}</td><td class="num">${<b>${basis(l)}</b><small>${rs(roiChargeAmount(l))} interest / ${l.period === 'once' ? 'one-time' : l.period}</small></td><td>${dt(l.start)}</td><td>${l.followup && l.followup <= data.today && l.status !== 'Closed' ? `<span class="tag SMA-0">${dt(l.followup)}</span>` : dt(l.followup)}</td>
     <td>${tag(l)}</td><td class="num">${l.dpd}<small>${l.overdue_amount ? rs(l.overdue_amount) : ''}</small></td><td class="num">${rs(l.outstanding)}</td><td>${meter(l.cover_pct)}<small>${l.cover_pct}%${l.cover_pct >= 100 ? ' · break-even ✓' : ''}</small></td>
     <td>${esc(l.collateral_type)}</td><td>${esc(l.guarantor_name) || '—'}<small>${esc(l.guarantor_phone)}</small></td></tr>`).join('') || `<tr><td colspan="12">No matching loans.</td></tr>`}</tbody></table>`;
     document.querySelectorAll('tr[data-id]').forEach(r => r.onclick = () => location.hash = '#loan/' + r.dataset.id);
@@ -255,6 +260,27 @@ async function loanPage(main, id) {
 function atTime(v) {
   const s = v.replace(' ', 'T');
   return new Date(/[+-]\d\d(:\d\d)?$/.test(s) ? s.replace(/([+-]\d\d)$/, '$1:00') : s + 'Z');
+}
+async async function dailyTransactions(main) {
+  const records = await call('daily-transactions');
+  const credits = records.filter(x => x.type === 'credit');
+  const debits = records.filter(x => x.type === 'debit');
+  const creditTotal = credits.reduce((s,x) => s + x.amount, 0);
+  const debitTotal = debits.reduce((s,x) => s + x.amount, 0);
+  main.innerHTML = '<div class="bar"><h1>Daily transactions <small>Separate cash-in / cash-out ledger</small></h1></div>' +
+    '<div class="kpis">' + kpi('Total credit', rs(creditTotal), credits.length + ' entries', 'rev') + kpi('Total debit', rs(debitTotal), debits.length + ' entries', 'due') + '</div>' +
+    '<div class="card" style="margin-bottom:16px"><h2>Add transaction</h2><form id="dailyForm" class="fields">' +
+    '<label>Date<input name="date" type="date" value="' + today() + '" required max="' + today() + '"></label>' +
+    '<label>Name<input name="name" maxlength="100" required></label>' +
+    '<label>Phone<input name="phone" type="tel" maxlength="20"></label>' +
+    '<label>Amount (₹)<input name="amount" type="number" min="0.01" step="0.01" required></label>' +
+    '<label>Type<select name="type" required><option value="credit">Credit</option><option value="debit">Debit</option></select></label>' +
+    '<label>Note<input name="note" maxlength="200"></label><div class="wide"><button class="btn">Save transaction</button></div></form></div>' +
+    '<div class="card"><h2>Transaction history</h2><div class="table"><table><thead><tr><th>Date</th><th>Name / Phone</th><th>Type</th><th class="num">Amount</th><th>Note</th><th class="no-print"></th></tr></thead><tbody>' +
+    (records.map(x => '<tr><td>' + dt(x.date) + '</td><td><b>' + esc(x.name) + '</b><small>' + (esc(x.phone) || '—') + '</small></td><td><span class="tag ' + (x.type === 'credit' ? 'Current' : 'SMA-2') + '">' + (x.type === 'credit' ? 'Credit' : 'Debit') + '</span></td><td class="num"><b>' + (x.type === 'credit' ? '+' : '−') + rs(x.amount) + '</b></td><td>' + (esc(x.note) || '—') + '</td><td class="no-print"><button class="btn danger small" data-tx="' + x.id + '">Delete</button></td></tr>').join('') || '<tr><td colspan="6">No transactions yet. Add your first entry above.</td></tr>') +
+    '</tbody></table></div></div>';
+  submit($('#dailyForm'), async v => { await call('daily-transactions', 'POST', v); toast('Transaction saved'); await dailyTransactions(main); });
+  document.querySelectorAll('[data-tx]').forEach(b => b.onclick = safely(async () => { if (confirm('Delete this transaction?')) { await call('daily-transactions/' + b.dataset.tx, 'DELETE'); await dailyTransactions(main); toast('Transaction deleted'); } }));
 }
 async function activity(main) {
   const a = await call('activity');
