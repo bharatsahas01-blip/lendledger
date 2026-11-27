@@ -89,11 +89,26 @@ const route = safely(async () => {
   const navItems = [['overview', 'Home'], ['borrowers', 'Borrowers'], ['daily-transactions', 'Transactions History'], ['finance', 'Cash & Banks'], ['activity', 'Activity'], ['account', 'Settings']]
     .filter(([key]) => (key !== 'daily-transactions' || access.dailyTransactions) && (key !== 'finance' || access.finance));
   root.innerHTML = `<header class="bank-sidebar sfdc-global-header">
+    <button type="button" class="mobile-menu-toggle" id="mobileNavToggle" aria-label="Open navigation" aria-expanded="false">☰</button>
     <div class="sfdc-brand"><span class="sfdc-cloud-mark" aria-hidden="true">LL</span><span class="sfdc-brand-text"><b>LendLedger</b><small>LENDING CRM</small></span></div>
     <label class="sfdc-global-search" for="crm-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg><input id="crm-search" type="search" placeholder="Search borrowers, phone, loan ID…" value="${esc(filter.q)}" autocomplete="off"></label>
     <div class="sfdc-header-right"><span class="sfdc-context">LENDLEDGER WORKSPACE</span><span class="sfdc-user-circle">${esc((me.business || me.name || 'L').slice(0,1).toUpperCase())}</span><span class="sfdc-user-name">${esc(me.business || me.name)}</span><button class="sfdc-signout" id="out" title="Sign out" aria-label="Sign out">⇥</button></div>
   </header>
-  <div class="sfdc-nav-bar"><nav class="sfdc-nav bank-nav">${navItems.map(([k, n]) => `<a href="#${k}" class="${k === current || (k === 'borrowers' && current === 'loan') ? 'on' : ''}" aria-current="${k === current ? 'page' : 'false'}"><span class="nav-icon">${navIcon(k)}</span><span>${n}</span></a>`).join('')}</nav><div class="sfdc-nav-meta">Private lending workspace <span>⌄</span></div></div><main></main>`;
+  <div class="sfdc-nav-bar" id="appNav"><nav class="sfdc-nav bank-nav">${navItems.map(([k, n]) => `<a href="#${k}" class="${k === current || (k === 'borrowers' && current === 'loan') ? 'on' : ''}" aria-current="${k === current ? 'page' : 'false'}"><span class="nav-icon">${navIcon(k)}</span><span class="nav-label">${n}</span></a>`).join('')}</nav><button type="button" class="sfdc-nav-meta" id="sidebarToggle" aria-label="Collapse sidebar" title="Collapse sidebar"><span class="sidebar-toggle-arrow">‹</span><span class="sidebar-toggle-text">Collapse menu</span></button></div><main></main>`;
+  const mobileToggle = $('#mobileNavToggle'), sidebarToggle = $('#sidebarToggle');
+  mobileToggle.onclick = () => {
+    const open = root.classList.toggle('mobile-nav-open');
+    mobileToggle.setAttribute('aria-expanded', String(open));
+    mobileToggle.setAttribute('aria-label', open ? 'Close navigation' : 'Open navigation');
+    mobileToggle.textContent = open ? '×' : '☰';
+  };
+  sidebarToggle.onclick = () => {
+    const collapsed = root.classList.toggle('sidebar-collapsed');
+    sidebarToggle.setAttribute('aria-label', collapsed ? 'Expand sidebar' : 'Collapse sidebar');
+    sidebarToggle.title = collapsed ? 'Expand sidebar' : 'Collapse sidebar';
+    $('.sidebar-toggle-arrow', sidebarToggle).textContent = collapsed ? '›' : '‹';
+    $('.sidebar-toggle-text', sidebarToggle).textContent = collapsed ? 'Expand menu' : 'Collapse menu';
+  };
   $('#crm-search').onkeydown = e => { if (e.key === 'Enter' && filter.q !== e.target.value.trim()) { filter.q = e.target.value.trim(); location.hash = 'borrowers'; } else if (e.key === 'Enter') location.hash = 'borrowers'; };
   $('#crm-search').onchange = e => { filter.q = e.target.value.trim(); };
   $('#out').onclick = safely(async () => { await call('logout', 'POST'); me = data = null; filter.q = filter.status = ''; await showAuth(); });
