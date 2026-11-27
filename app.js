@@ -314,13 +314,15 @@ async function api(req, method, url, body, headers) {
   // Named access profiles. All other accounts retain full access (Admin).
   const access = {
     dailyTransactions: !isNamedUser('bhaskar') && !isNamedUser('neha'),
-    finance: !isNamedUser('srinivas reddy'),
+    finance: !isNamedUser('bhaskar') && !isNamedUser('neha') && !isNamedUser('srinivas reddy'),
   };
   if (!access.dailyTransactions && (url === '/api/daily-transactions' || url.startsWith('/api/daily-transactions/'))) {
     throw new HttpError(403, 'Transactions History is not available for this account.');
   }
   if (!access.finance && (url === '/api/finance-overview' || url.startsWith('/api/finance/'))) {
-    throw new HttpError(403, 'Cash & Banks is not available for this account.');
+    // Srinivas can still use bank names as the account dropdown in permitted transaction history.
+    const transactionBankLookup = url === '/api/finance-overview' && access.dailyTransactions;
+    if (!transactionBankLookup) throw new HttpError(403, 'Cash & Banks is not available for this account.');
   }
 
   if (is('GET', '/api/2fa/status')) return { enabled: !!user.totp_enabled, pending: !!user.totp_pending_secret && user.totp_pending_expires > now() };
