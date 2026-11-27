@@ -1,6 +1,16 @@
 'use strict';
 const $ = (s, el = document) => el.querySelector(s);
 const root = $('#root'), dlg = $('#dlg');
+const THEME_KEY = 'lendledger-appearance';
+let currentTheme = localStorage.getItem(THEME_KEY) === 'dark' ? 'dark' : 'light';
+function applyTheme(theme) {
+  currentTheme = theme === 'dark' ? 'dark' : 'light';
+  document.documentElement.dataset.theme = currentTheme;
+  document.body.dataset.theme = currentTheme;
+  document.documentElement.style.colorScheme = currentTheme;
+  localStorage.setItem(THEME_KEY, currentTheme);
+}
+applyTheme(currentTheme);
 let me = null, data = null, filter = {q: '', status: '', sort: 'dpd', dir: -1};
 
 // All user text goes through esc() before it is placed in HTML.
@@ -92,10 +102,20 @@ const route = safely(async () => {
     <button type="button" class="mobile-menu-toggle" id="mobileNavToggle" aria-label="Open navigation" aria-expanded="false">☰</button>
     <div class="sfdc-brand"><span class="sfdc-cloud-mark" aria-hidden="true">LL</span><span class="sfdc-brand-text"><b>LendLedger</b><small>LENDING CRM</small></span></div>
     <label class="sfdc-global-search" for="crm-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg><input id="crm-search" type="search" placeholder="Search borrowers, phone, loan ID…" value="${esc(filter.q)}" autocomplete="off"></label>
-    <div class="sfdc-header-right"><span class="sfdc-context">LENDLEDGER WORKSPACE</span><span class="sfdc-user-circle">${esc((me.business || me.name || 'L').slice(0,1).toUpperCase())}</span><span class="sfdc-user-name">${esc(me.business || me.name)}</span><button class="sfdc-signout" id="out" title="Sign out" aria-label="Sign out">⇥</button></div>
+    <div class="sfdc-header-right"><span class="sfdc-context">LENDLEDGER WORKSPACE</span><button type="button" class="appearance-toggle" id="appearanceToggle" aria-label="Switch to dark appearance" title="Switch to dark appearance"><span aria-hidden="true">${currentTheme === 'dark' ? '☀' : '☾'}</span></button><span class="sfdc-user-circle">${esc((me.business || me.name || 'L').slice(0,1).toUpperCase())}</span><span class="sfdc-user-name">${esc(me.business || me.name)}</span><button class="sfdc-signout" id="out" title="Sign out" aria-label="Sign out">⇥</button></div>
   </header>
   <div class="sfdc-nav-bar" id="appNav"><nav class="sfdc-nav bank-nav">${navItems.map(([k, n]) => `<a href="#${k}" class="${k === current || (k === 'borrowers' && current === 'loan') ? 'on' : ''}" aria-current="${k === current ? 'page' : 'false'}"><span class="nav-icon">${navIcon(k)}</span><span class="nav-label">${n}</span></a>`).join('')}</nav><button type="button" class="sfdc-nav-meta" id="sidebarToggle" aria-label="Collapse sidebar" title="Collapse sidebar"><span class="sidebar-toggle-arrow">‹</span><span class="sidebar-toggle-text">Collapse menu</span></button></div><main></main>`;
   const mobileToggle = $('#mobileNavToggle'), sidebarToggle = $('#sidebarToggle');
+  const appearanceToggle = $('#appearanceToggle');
+  appearanceToggle.onclick = () => {
+    applyTheme(currentTheme === 'dark' ? 'light' : 'dark');
+    const next = currentTheme === 'dark' ? 'light' : 'dark';
+    appearanceToggle.setAttribute('aria-label', `Switch to ${next} appearance`);
+    appearanceToggle.title = `Switch to ${next} appearance`;
+    appearanceToggle.innerHTML = `<span aria-hidden="true">${currentTheme === 'dark' ? '☀' : '☾'}</span>`;
+  };
+  appearanceToggle.setAttribute('aria-label', `Switch to ${currentTheme === 'dark' ? 'light' : 'dark'} appearance`);
+  appearanceToggle.title = `Switch to ${currentTheme === 'dark' ? 'light' : 'dark'} appearance`;
   mobileToggle.onclick = () => {
     const open = root.classList.toggle('mobile-nav-open');
     mobileToggle.setAttribute('aria-expanded', String(open));
