@@ -19,7 +19,8 @@ const navIcon = key => {
     borrowers: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
     'daily-transactions': '<path d="M7 7h14l-4-4M17 17H3l4 4"/><path d="M21 7v6M3 17v-6"/>',
     activity: '<path d="M3 12h4l3-8 4 16 3-8h4"/>',
-    account: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>'
+    account: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+    finance: '<path d="M3 10h18M5 10v10m4-10v10m6-10v10m4-10v10M2 20h20M12 3 2 8h20z"/>'
   };
   return '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + (p[key] || p.overview) + '</svg>';
 }
@@ -413,7 +414,7 @@ async function financeOverview(main) {
     keys.map(k=>kpi(labels[k]+' allocation',rs(allocationTotal(k)),'Total assigned')).join('')+'</div>' +
     '<div class="table"><table><thead><tr><th>Date</th><th>Inflow source</th><th class="num">Inflow amount</th>'+keys.map(k=>'<th class="num">'+labels[k]+'</th>').join('')+'<th>Note</th><th></th></tr></thead><tbody>' +
     (inflows.map(x=>'<tr><td>'+dt(x.date)+'</td><td><b>'+esc(x.source)+'</b></td><td class="num">'+rs(x.amount)+'</td>'+allocationCells(x)+'<td>'+esc(x.note||'—')+'</td><td><button class="btn danger small" data-inflow="'+x.id+'">Delete</button></td></tr>').join('') ||
-    '<tr><td colspan="10">No inflows recorded yet.</td></tr>')+
+    '<tr><td colspan="11">No inflows recorded yet.</td></tr>')+
     '<tr class="finance-total"><td colspan="2">Total</td><td class="num">'+rs(totalInflow)+'</td>'+keys.map(k=>'<td class="num">'+rs(allocationTotal(k))+'</td>').join('')+'<td></td><td></td></tr></tbody></table></div></div>';
   submit($('#bankForm'),async v=>{await call('finance/banks','POST',v);toast('Bank account added');await financeOverview(main);});
   submit($('#inflowForm'),async v=>{await call('finance/inflows','POST',v);toast('Inflow added');await financeOverview(main);});
