@@ -38,7 +38,7 @@ CREATE TABLE IF NOT EXISTS daily_transactions(
  id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
  date TEXT NOT NULL, name TEXT NOT NULL, phone TEXT NOT NULL DEFAULT '',
  amount INTEGER NOT NULL CHECK(amount > 0), type TEXT NOT NULL CHECK(type IN ('credit','debit')),
- bank_id INTEGER REFERENCES finance_banks(id) ON DELETE SET NULL, category TEXT NOT NULL DEFAULT 'Others',
+ bank_id INTEGER, category TEXT NOT NULL DEFAULT 'Others',
  note TEXT NOT NULL DEFAULT '', created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
 CREATE TABLE IF NOT EXISTS finance_banks(
  id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -82,7 +82,7 @@ CREATE TABLE IF NOT EXISTS daily_transactions(
  id BIGSERIAL PRIMARY KEY, user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
  date TEXT NOT NULL, name TEXT NOT NULL, phone TEXT NOT NULL DEFAULT '',
  amount BIGINT NOT NULL CHECK(amount > 0), type TEXT NOT NULL CHECK(type IN ('credit','debit')),
- bank_id BIGINT REFERENCES finance_banks(id) ON DELETE SET NULL, category TEXT NOT NULL DEFAULT 'Others',
+ bank_id BIGINT, category TEXT NOT NULL DEFAULT 'Others',
  note TEXT NOT NULL DEFAULT '', created TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP::text));
 CREATE TABLE IF NOT EXISTS finance_banks(
  id BIGSERIAL PRIMARY KEY, user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -122,7 +122,7 @@ function open() {
     if (usePg) {
       await pool.query(PG_SCHEMA);
       await pool.query("ALTER TABLE loans ADD COLUMN IF NOT EXISTS followup TEXT NOT NULL DEFAULT ''");
-      await pool.query("ALTER TABLE daily_transactions ADD COLUMN IF NOT EXISTS bank_id BIGINT REFERENCES finance_banks(id) ON DELETE SET NULL");
+      await pool.query("ALTER TABLE daily_transactions ADD COLUMN IF NOT EXISTS bank_id BIGINT");
       await pool.query("ALTER TABLE daily_transactions ADD COLUMN IF NOT EXISTS category TEXT NOT NULL DEFAULT 'Others'");
       await pool.query("ALTER TABLE users ADD COLUMN IF NOT EXISTS totp_secret TEXT NOT NULL DEFAULT ''");
       await pool.query("ALTER TABLE users ADD COLUMN IF NOT EXISTS totp_pending_secret TEXT NOT NULL DEFAULT ''");
