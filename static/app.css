@@ -564,3 +564,20 @@ dialog{border-radius:18px;border-color:#dce6f2;box-shadow:0 24px 80px #08204b40}
 @media(max-width:760px){#root{display:block;width:100%;margin:0;min-height:100dvh;border:0;border-radius:0;overflow:visible}.auth{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto;gap:24px;align-content:center;min-height:100dvh;padding:24px 16px 32px}.auth::before{grid-column:1;grid-row:1;font-size:clamp(25px,7vw,36px);max-width:100%;line-height:1.12}.auth::after{left:8%;bottom:12%;width:75%;height:150px}.auth form{grid-column:1;grid-row:2;width:100%;max-width:520px;justify-self:center;padding:25px 22px;border-radius:20px;gap:15px}.auth .logo{font-size:22px}.auth .logo .brand-mark{width:42px;height:42px;border-radius:12px}.auth .logo small{margin-left:54px}.sfdc-global-search{order:3;flex-basis:100%;max-width:none}.sfdc-user-name,.sfdc-context{display:none}main{padding:16px 13px calc(92px + env(safe-area-inset-bottom));min-height:0}.bank-page-head h1{font-size:22px}.balance-hero{padding:19px;border-radius:15px}.balance-amount{font-size:31px}}
 @media(max-width:430px){.auth{gap:20px;padding:22px 13px}.auth::before{font-size:25px}.auth form{padding:22px 18px}.auth .logo{font-size:20px}.auth form>p{font-size:13px}}
 @media(min-width:761px){header.bank-sidebar.sfdc-global-header{min-height:76px}.sfdc-nav.bank-nav{height:100%;min-height:calc(100vh - 24px)}main{min-height:calc(100vh - 100px)}}
+
+
+/* Hotfix: auth is the sole child of #root; never place it in the app shell grid */
+#root:has(>.auth){display:block!important;grid-template:none!important;grid-template-areas:none!important;grid-auto-flow:row!important;width:100%!important;max-width:none!important;min-height:100vh!important;height:auto!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;overflow:visible!important;box-shadow:none!important}
+.auth{box-sizing:border-box;width:100%;max-width:none;min-height:100vh;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);grid-template-rows:minmax(0,1fr);align-items:center;justify-items:stretch;gap:clamp(24px,4vw,64px);padding:clamp(24px,4vw,64px);margin:0;overflow:hidden}
+.auth::before{grid-column:1;grid-row:1;align-self:center;justify-self:start;width:100%;max-width:650px;min-width:0;font-size:clamp(27px,3.5vw,52px);line-height:1.16;overflow-wrap:anywhere}
+.auth::after{grid-column:1;grid-row:1;left:5%;bottom:7%;width:min(40vw,500px);height:180px}
+.auth form{grid-column:2;grid-row:1;box-sizing:border-box;width:100%;min-width:0;max-width:560px;justify-self:center;align-self:center;margin:0;padding:clamp(24px,3vw,42px);overflow-wrap:anywhere}
+.auth form>*{min-width:0}.auth label{display:block}.auth label input{box-sizing:border-box;width:100%;min-width:0}.auth .logo{min-width:0;overflow-wrap:anywhere}
+@media(max-width:760px){
+ #root:has(>.auth){min-height:100dvh!important}
+ .auth{min-height:100dvh;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto;align-content:center;justify-items:stretch;gap:22px;padding:24px 16px}
+ .auth::before{grid-column:1;grid-row:1;width:100%;font-size:clamp(25px,7vw,37px);max-width:100%}
+ .auth::after{grid-column:1;grid-row:1;left:5%;bottom:10%;width:80%;height:120px}
+ .auth form{grid-column:1;grid-row:2;width:100%;max-width:520px;justify-self:center;padding:24px 20px}
+}
+@media(max-width:420px){.auth{padding:20px 12px;gap:18px}.auth::before{font-size:25px}.auth form{padding:21px 17px}}
