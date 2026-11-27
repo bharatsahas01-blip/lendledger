@@ -3,7 +3,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { AsyncLocalStorage } = require('node:async_hooks');
 const storage = new AsyncLocalStorage();
-const usePg = !!process.env.DATABASE_URL;
+const databaseUrl = String(process.env.DATABASE_URL || '').trim();
+const usePg = !!databaseUrl;
 let pool, sqlite;
 let sqliteQueue = Promise.resolve();
 
@@ -66,11 +67,15 @@ CREATE INDEX IF NOT EXISTS ix_loans_user ON loans(user_id);
 CREATE INDEX IF NOT EXISTS ix_pay_loan ON payments(loan_id);`;
 
 function open() {
+  // On Render, never fall back to a local file: records saved there would be lost.
+  if (!usePg && process.env.RENDER) {
+    throw new Error('DATABASE_URL is missing. In Render open your web service > Environment, add DATABASE_URL with your Neon connection string, then redeploy.');
+  }
   if (usePg) {
     const pg = require('pg');
     pg.types.setTypeParser(20, value => Number(value)); // BIGINT / BIGSERIAL fit the app's safe integer range
     const { Pool } = pg;
-    pool = new Pool({ connectionString: process.env.DATABASE_URL, ssl: { rejectUnauthorized: false }, max: 5,
+    pool = new Pool({ connectionString: databaseUrl, ssl: { rejectUnauthorized: true }, max: 5,
       idleTimeoutMillis: 30000, connectionTimeoutMillis: 15000 });
   } else {
     let DatabaseSync;

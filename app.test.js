@@ -70,6 +70,13 @@ test('no end date: principal is never auto-overdue', () => {
   assert.deepEqual([r.maturity, r.overdue_amount, r.next_date, r.next_amount], [null, 0, '2026-04-01', 100000]);
 });
 
+test('Render without DATABASE_URL stops with a clear message', () => {
+  const run = require('node:child_process').spawnSync(process.execPath, ['-e', "require('./db').open()"],
+    { cwd: path.join(__dirname, '..'), env: { ...process.env, RENDER: 'true', DATABASE_URL: '' }, encoding: 'utf8' });
+  assert.notEqual(run.status, 0);
+  assert.match(run.stderr, /DATABASE_URL is missing/);
+});
+
 test('privacy and security', async t => {
   await new Promise(r => server.listen(0, '127.0.0.1', r));
   t.after(() => { server.closeAllConnections(); server.close(); db.close(); });
@@ -134,5 +141,22 @@ test('privacy and security', async t => {
   assert.equal((await d.call('GET', '/api/me'))[0], 401); // password alone does not create a session
   assert.equal((await d.call('POST', '/api/login/verify', { challenge: login2[1].challenge, code: totpCode(setup[1].secret) }))[0], 200);
   assert.equal((await d.call('GET', '/api/me'))[0], 200);
-  assert.equal((await d.call('POST', '/api/2fa/disable', { password: 'password1', code: totpCode(setup[1].secret) }))[0], 200);
+  // five wrong codes lock that sign-in attempt, even if the next code is right
+  await d.call('POST', '/api/logout'); d.cookie = '';
+  const signInD = async () => (await d.call('POST', '/api/login', { email: 'd@x.in', password: 'password1' }))[1].challenge;
+  const wrongCode = () => String((Number(totpCode(setup[1].secret)) + 500000) % 1000000).padStart(6, '0');
+  const first = await signInD();
+  for (let i = 0; i < 5; i++) assert.equal((await d.call('POST', '/api/login/verify', { challenge: first, code: wrongCode() }))[0], 401);
+  assert.equal((await d.call('POST', '/api/login/verify', { challenge: first, code: totpCode(setup[1].secret) }))[0], 401);
+  // and signing in again does not give unlimited tries
+  const second = await signInD();
+  for (let i = 0; i < 5; i++) await d.call('POST', '/api/login/verify', { challenge: second, code: wrongCode() });
+  const third = await signInD();
+  assert.equal((await d.call('POST', '/api/login/verify', { challenge: third, code: totpCode(setup[1].secret) }))[0], 429);
+  // a separate, correctly verified session for the disable step
+  const e = client();
+  await e.call('POST', '/api/signup', { name: 'n', email: 'e@x.in', password: 'password1' });
+  const es = (await e.call('POST', '/api/2fa/setup', {}))[1].secret;
+  await e.call('POST', '/api/2fa/enable', { code: totpCode(es) });
+  assert.equal((await e.call('POST', '/api/2fa/disable', { password: 'password1', code: totpCode(es) }))[0], 200);
 });
