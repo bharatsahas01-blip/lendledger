@@ -388,7 +388,7 @@ async function financeOverview(main) {
   const totalBaseline = banks.reduce((s,b)=>s+b.baseline_balance,0);
   const totalDisbursed = banks.reduce((s,b)=>s+b.total_disbursed,0);
   const totalRecovered = banks.reduce((s,b)=>s+b.total_recovered,0);
-  const available = totalBaseline - totalDisbursed + totalRecovered;
+  const available = banks.reduce((s,b)=>s+b.live_balance,0);
   const totalInflow = inflows.reduce((s,x)=>s+x.amount,0);
   const keys = ['lend','interest','expenses','investment','savings','personal'];
   const labels = {lend:'Lend',interest:'Interest',expenses:'Expenses',investment:'Investment',savings:'Savings',personal:'Personal'};
@@ -403,8 +403,7 @@ async function financeOverview(main) {
     '<form id="bankForm" class="fields finance-form"><div class="err" hidden></div>' +
     '<label>Bank / cash name<input name="bank_name" maxlength="80" placeholder="e.g. SBI" required></label>' +
     '<label>Baseline balance (₹)<input name="baseline_balance" type="number" min="0" step=".01" value="0" required></label>' +
-    '<label>Total disbursed (₹)<input name="total_disbursed" type="number" min="0" step=".01" value="0" required></label>' +
-    '<label>Total recovered (₹)<input name="total_recovered" type="number" min="0" step=".01" value="0" required></label>' +
+    '<p class="wide hint">Disbursed and recovered totals update from mapped daily transactions.</p>' +
     '<div class="wide"><button class="btn">Add bank / cash account</button></div></form>' +
     '<div class="table"><table><thead><tr><th>Bank name</th><th class="num">Baseline balance</th><th class="num">Total disbursed (DR)</th><th class="num">Total recovered (CR)</th><th class="num">Live available balance</th><th></th></tr></thead><tbody>' +
     (banks.map(b=>'<tr><td><b>'+esc(b.bank_name)+'</b></td><td class="num">'+rs(b.baseline_balance)+'</td><td class="num">'+rs(b.total_disbursed)+'</td><td class="num">'+rs(b.total_recovered)+'</td><td class="num"><b>'+rs(b.baseline_balance-b.total_disbursed+b.total_recovered)+'</b></td><td><button class="btn danger small" data-bank="'+b.id+'">Delete</button></td></tr>').join('') ||
