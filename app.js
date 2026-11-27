@@ -309,7 +309,7 @@ async function api(req, method, url, body, headers) {
   const user = token ? await get('SELECT u.* FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token=? AND s.expires>?', tokenHash(token), now()) : null;
   if (!user) throw new HttpError(401, 'Please sign in.');
   const uid = user.id;
-  const normalizedName = String(user.name || '').trim().toLowerCase().replace(/\\s+/g, ' ');
+  const normalizedName = String(user.name || '').trim().toLowerCase().replace(/\s+/g, ' ');
   const isNamedUser = (first) => normalizedName === first || normalizedName.startsWith(first + ' ');
   // Named access profiles. All other accounts retain full access (Admin).
   const access = {
