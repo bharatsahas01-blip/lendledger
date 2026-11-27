@@ -261,7 +261,7 @@ function atTime(v) {
   const s = v.replace(' ', 'T');
   return new Date(/[+-]\d\d(:\d\d)?$/.test(s) ? s.replace(/([+-]\d\d)$/, '$1:00') : s + 'Z');
 }
-async async function dailyTransactions(main) {
+async function dailyTransactions(main) {
   const records = await call('daily-transactions');
   const credits = records.filter(x => x.type === 'credit');
   const debits = records.filter(x => x.type === 'debit');
