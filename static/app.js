@@ -13,6 +13,17 @@ const monthlyRateEquivalent = l => l.period === 'year' ? l.roi / 12 : l.period =
 const monthlyInterestEstimate = l => Math.round(l.principal * monthlyRateEquivalent(l) / 100);
 const LATE = {Current: 'On time', 'SMA-0': '1–30 days late', 'SMA-1': '31–60 days late', 'SMA-2': '61–90 days late', NPA: '90+ days late', Closed: 'Closed'};
 const tag = l => `<span class="tag ${l.bucket}">${LATE[l.bucket]}</span>`;
+const navIcon = key => {
+  const p = {
+    overview: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
+    borrowers: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
+    'daily-transactions': '<path d="M7 7h14l-4-4M17 17H3l4 4"/><path d="M21 7v6M3 17v-6"/>',
+    activity: '<path d="M3 12h4l3-8 4 16 3-8h4"/>',
+    account: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>'
+  };
+  return '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + (p[key] || p.overview) + '</svg>';
+}
+
 const meter = p => `<div class="meter ${p >= 100 ? 'done' : ''}"><i style="width:${Math.min(p, 100)}%"></i></div>`;
 
 function toast(m) { const t = $('#toast'); t.textContent = m; t.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => t.style.display = 'none', 3500); }
@@ -27,7 +38,7 @@ const safely = fn => async (...a) => { try { await fn(...a); } catch (e) { toast
 
 async function showAuth(signup = false) {
   const cfg = await (await fetch('/api/config')).json();
-  root.innerHTML = `<div class="auth"><form id="auth"><div class="logo">Lend<span>Ledger</span></div>
+  root.innerHTML = `<div class="auth"><form id="auth"><div class="logo"><span class="brand-mark" aria-hidden="true">LL</span><span class="brand-copy">Lend<span>Ledger</span></span><small>PRIVATE LENDING</small></div>
   <p>${signup ? 'Create your private lender account' : 'Sign in to your borrower tracker'}</p><div class="err" hidden></div>
   ${signup ? '<label>Your name<input name="name" required maxlength="100"></label><label>Business name<input name="business" maxlength="100"></label>' : ''}
   <label>Email<input name="email" type="email" required autocomplete="username"></label>
@@ -38,7 +49,7 @@ async function showAuth(signup = false) {
   submit($('#auth'), async v => {
     const result = await call(signup ? 'signup' : 'login', 'POST', v);
     if (result.twoFactorRequired) {
-      root.innerHTML = `<div class="auth"><form id="otpLogin"><div class="logo">Lend<span>Ledger</span></div><p>Enter the 6-digit code from your authenticator app.</p><div class="err" hidden></div><label>Authenticator code<input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required autofocus></label><button class="btn">Verify and sign in</button><button type="button" class="btn alt" id="backLogin">Back to sign in</button></form></div>`;
+      root.innerHTML = `<div class="auth"><form id="otpLogin"><div class="logo"><span class="brand-mark" aria-hidden="true">LL</span><span class="brand-copy">Lend<span>Ledger</span></span><small>PRIVATE LENDING</small></div><p>Enter the 6-digit code from your authenticator app.</p><div class="err" hidden></div><label>Authenticator code<input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required autofocus></label><button class="btn">Verify and sign in</button><button type="button" class="btn alt" id="backLogin">Back to sign in</button></form></div>`;
       $('#backLogin').onclick = () => showAuth(false);
       submit($('#otpLogin'), async code => { await call('login/verify', 'POST', { challenge: result.challenge, code: code.code }); location.hash = '#overview'; await start(); });
       return;
@@ -71,9 +82,9 @@ const route = safely(async () => {
   if (!me) return;
   const [page, id] = location.hash.slice(1).split('/');
   const current = ['borrowers', 'loan', 'activity', 'daily-transactions', 'account'].includes(page) ? page : 'overview';
-  root.innerHTML = `<header><div class="logo">Lend<span>Ledger</span></div><nav>${[['overview', 'Overview'], ['borrowers', 'Borrowers'], ['daily-transactions', 'Daily transactions'], ['activity', 'Activity'], ['account', 'Account']]
-    .map(([k, n]) => `<a href="#${k}" class="${k === current || (k === 'borrowers' && current === 'loan') ? 'on' : ''}">${n}</a>`).join('')}</nav>
-    <div class="who"><b>${esc(me.business || me.name)}</b><br>${esc(me.email)}</div><button class="btn small" id="out">Sign out</button></header><main></main>`;
+  root.innerHTML = `<header class="bank-sidebar"><div class="logo"><span class="brand-mark" aria-hidden="true">LL</span><span class="brand-copy">Lend<span>Ledger</span></span><small>PRIVATE LENDING</small></div><div class="nav-caption">WORKSPACE</div><nav class="bank-nav">${[['overview', 'Overview'], ['borrowers', 'Borrowers'], ['daily-transactions', 'Daily transactions'], ['activity', 'Activity'], ['account', 'Account']]
+    .map(([k, n]) => `<a href="#${k}" class="${k === current || (k === 'borrowers' && current === 'loan') ? 'on' : ''}" aria-current="${k === current ? 'page' : 'false'}"><span class="nav-icon">${navIcon(k)}</span><span>${n}</span></a>`).join('')}</nav>
+    <div class="sidebar-bottom"><div class="who"><span class="user-avatar">${esc((me.business || me.name || 'L').slice(0,1).toUpperCase())}</span><span class="user-details"><b>${esc(me.business || me.name)}</b><small>${esc(me.email)}</small></span></div><button class="btn small signout" id="out"><span aria-hidden="true">↗</span> Sign out</button></div></header><main></main>`;
   $('#out').onclick = safely(async () => { await call('logout', 'POST'); me = data = null; filter.q = filter.status = ''; await showAuth(); });
   const main = $('main');
   if (current === 'loan') return loanPage(main, id);
