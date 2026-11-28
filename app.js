@@ -374,7 +374,7 @@ async function api(req, method, url, body, headers) {
   }
   if (is('GET', '/api/dashboard')) return await dashboard(uid);
   if (is('GET', '/api/finance-overview')) {
-    const banks = await all(`SELECT b.id,b.bank_name,b.baseline_balance,
+    const banks = await all(`SELECT b.id,b.bank_name,b.saving_type,b.baseline_balance,
       COALESCE((SELECT SUM(t.amount) FROM daily_transactions t WHERE t.user_id=b.user_id AND t.bank_id=b.id AND t.type='debit'),0) AS total_disbursed,
       COALESCE((SELECT SUM(t.amount) FROM daily_transactions t WHERE t.user_id=b.user_id AND t.bank_id=b.id AND t.type='credit'),0) AS total_recovered,
       b.baseline_balance + COALESCE((SELECT SUM(CASE WHEN t.type='credit' THEN t.amount ELSE -t.amount END) FROM daily_transactions t WHERE t.user_id=b.user_id AND t.bank_id=b.id),0) AS live_balance
@@ -384,11 +384,14 @@ async function api(req, method, url, body, headers) {
   }
   if (is('POST', '/api/finance/banks')) {
     const bank_name = text(body, 'bank_name', 80, true, 'Bank name');
+    const saving_type = text(body, 'saving_type', 60);
     const baseline = money(body, 'baseline_balance', 'Baseline balance', 0);
     const disbursed = money(body, 'total_disbursed', 'Total disbursed', 0);
     const recovered = money(body, 'total_recovered', 'Total recovered', 0);
-    const result = await run('INSERT INTO finance_banks(user_id,bank_name,baseline_balance,total_disbursed,total_recovered) VALUES(?,?,?,?,?) RETURNING id', uid, bank_name, baseline, disbursed, recovered);
-    await log(uid, 'Bank balance added', bank_name);
+    const existing = await get('SELECT id FROM finance_banks WHERE user_id=? AND LOWER(bank_name)=LOWER(?) AND LOWER(saving_type)=LOWER(?)', uid, bank_name, saving_type);
+    if (existing) throw bad('This bank and saving type already exist. Choose the existing account or use a different saving type.');
+    const result = await run('INSERT INTO finance_banks(user_id,bank_name,saving_type,baseline_balance,total_disbursed,total_recovered) VALUES(?,?,?,?,?,?) RETURNING id', uid, bank_name, saving_type, baseline, disbursed, recovered);
+    await log(uid, 'Bank / saving account added', bank_name + (saving_type ? ' · ' + saving_type : ''));
     return { id: Number(result.lastInsertRowid) };
   }
   if (is('POST', '/api/finance/inflows')) {
@@ -417,7 +420,7 @@ async function api(req, method, url, body, headers) {
     return { ok: true };
   }
   if (is('GET', '/api/activity')) return await all('SELECT at,action,detail FROM audit WHERE user_id=? ORDER BY id DESC LIMIT 100', uid);
-  if (is('GET', '/api/daily-transactions')) return await all('SELECT t.id,t.date,t.name,t.phone,t.amount,t.type,t.bank_id,t.category,t.note,b.bank_name FROM daily_transactions t LEFT JOIN finance_banks b ON b.id=t.bank_id AND b.user_id=t.user_id WHERE t.user_id=? ORDER BY t.date DESC,t.id DESC', uid);
+  if (is('GET', '/api/daily-transactions')) return await all('SELECT t.id,t.date,t.name,t.phone,t.amount,t.type,t.bank_id,t.category,t.note,b.bank_name,b.saving_type FROM daily_transactions t LEFT JOIN finance_banks b ON b.id=t.bank_id AND b.user_id=t.user_id WHERE t.user_id=? ORDER BY t.date DESC,t.id DESC', uid);
   if (is('POST', '/api/daily-transactions/bank')) {
     const txId = Number(body.transaction_id), bankId = Number(body.bank_id);
     if (!Number.isSafeInteger(txId) || txId < 1 || !Number.isSafeInteger(bankId) || bankId < 1) throw bad('Select a transaction and bank account.');
