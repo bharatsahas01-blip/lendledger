@@ -313,8 +313,7 @@ async function api(req, method, url, body, headers) {
   const isNamedUser = (first) => normalizedName === first || normalizedName.startsWith(first + ' ');
   // Named access profiles. All other accounts retain full access (Admin).
   // Srinvas/Srinivas role: full Transactions History access, but no Cash & Banks dashboard.
-  // Match both common spellings of the account name.
-  const isSrinvasRole = !access.finance && access.dailyTransactions;
+  const isSrinvasRole = isNamedUser('srinvas') || isNamedUser('srinivas');
   const access = {
     dailyTransactions: isSrinvasRole || (!isNamedUser('bhaskar') && !isNamedUser('neha')),
     finance: !isNamedUser('bhaskar') && !isNamedUser('neha') && !isSrinvasRole,
