@@ -312,9 +312,12 @@ async function api(req, method, url, body, headers) {
   const normalizedName = String(user.name || '').trim().toLowerCase().replace(/\s+/g, ' ');
   const isNamedUser = (first) => normalizedName === first || normalizedName.startsWith(first + ' ');
   // Named access profiles. All other accounts retain full access (Admin).
+  // Srinvas/Srinivas role: full Transactions History access, but no Cash & Banks dashboard.
+  // Match both common spellings of the account name.
+  const isSrinvasRole = isNamedUser('srinvas') || isNamedUser('srinivas');
   const access = {
-    dailyTransactions: !isNamedUser('bhaskar') && !isNamedUser('neha'),
-    finance: !isNamedUser('bhaskar') && !isNamedUser('neha') && !isNamedUser('srinivas reddy'),
+    dailyTransactions: isSrinvasRole || (!isNamedUser('bhaskar') && !isNamedUser('neha')),
+    finance: !isNamedUser('bhaskar') && !isNamedUser('neha') && !isSrinvasRole,
   };
   if (!access.dailyTransactions && (url === '/api/daily-transactions' || url.startsWith('/api/daily-transactions/'))) {
     throw new HttpError(403, 'Transactions History is not available for this account.');
