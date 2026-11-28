@@ -42,7 +42,7 @@ CREATE TABLE IF NOT EXISTS daily_transactions(
  note TEXT NOT NULL DEFAULT '', created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
 CREATE TABLE IF NOT EXISTS finance_banks(
  id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
- bank_name TEXT NOT NULL, baseline_balance INTEGER NOT NULL DEFAULT 0, total_disbursed INTEGER NOT NULL DEFAULT 0, total_recovered INTEGER NOT NULL DEFAULT 0);
+ bank_name TEXT NOT NULL, saving_type TEXT NOT NULL DEFAULT '', baseline_balance INTEGER NOT NULL DEFAULT 0, total_disbursed INTEGER NOT NULL DEFAULT 0, total_recovered INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS finance_inflows(
  id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
  date TEXT NOT NULL, source TEXT NOT NULL, amount INTEGER NOT NULL CHECK(amount > 0),
@@ -86,7 +86,7 @@ CREATE TABLE IF NOT EXISTS daily_transactions(
  note TEXT NOT NULL DEFAULT '', created TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP::text));
 CREATE TABLE IF NOT EXISTS finance_banks(
  id BIGSERIAL PRIMARY KEY, user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
- bank_name TEXT NOT NULL, baseline_balance BIGINT NOT NULL DEFAULT 0, total_disbursed BIGINT NOT NULL DEFAULT 0, total_recovered BIGINT NOT NULL DEFAULT 0);
+ bank_name TEXT NOT NULL, saving_type TEXT NOT NULL DEFAULT '', baseline_balance BIGINT NOT NULL DEFAULT 0, total_disbursed BIGINT NOT NULL DEFAULT 0, total_recovered BIGINT NOT NULL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS finance_inflows(
  id BIGSERIAL PRIMARY KEY, user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
  date TEXT NOT NULL, source TEXT NOT NULL, amount BIGINT NOT NULL CHECK(amount > 0),
@@ -124,6 +124,7 @@ function open() {
       await pool.query("ALTER TABLE loans ADD COLUMN IF NOT EXISTS followup TEXT NOT NULL DEFAULT ''");
       await pool.query("ALTER TABLE daily_transactions ADD COLUMN IF NOT EXISTS bank_id BIGINT");
       await pool.query("ALTER TABLE daily_transactions ADD COLUMN IF NOT EXISTS category TEXT NOT NULL DEFAULT 'Others'");
+      await pool.query("ALTER TABLE finance_banks ADD COLUMN IF NOT EXISTS saving_type TEXT NOT NULL DEFAULT ''");
       await pool.query("ALTER TABLE users ADD COLUMN IF NOT EXISTS totp_secret TEXT NOT NULL DEFAULT ''");
       await pool.query("ALTER TABLE users ADD COLUMN IF NOT EXISTS totp_pending_secret TEXT NOT NULL DEFAULT ''");
       await pool.query("ALTER TABLE users ADD COLUMN IF NOT EXISTS totp_pending_expires BIGINT NOT NULL DEFAULT 0");
@@ -135,6 +136,8 @@ function open() {
       const dailyCols = sqlite.prepare('PRAGMA table_info(daily_transactions)').all().map(c => c.name);
       if (!dailyCols.includes('bank_id')) sqlite.exec('ALTER TABLE daily_transactions ADD COLUMN bank_id INTEGER');
       if (!dailyCols.includes('category')) sqlite.exec("ALTER TABLE daily_transactions ADD COLUMN category TEXT NOT NULL DEFAULT 'Others'");
+      const bankCols = sqlite.prepare('PRAGMA table_info(finance_banks)').all().map(c => c.name);
+      if (!bankCols.includes('saving_type')) sqlite.exec("ALTER TABLE finance_banks ADD COLUMN saving_type TEXT NOT NULL DEFAULT ''");
       const userCols = sqlite.prepare('PRAGMA table_info(users)').all().map(c => c.name);
       if (!userCols.includes('totp_secret')) sqlite.exec("ALTER TABLE users ADD COLUMN totp_secret TEXT NOT NULL DEFAULT ''");
       if (!userCols.includes('totp_pending_secret')) sqlite.exec("ALTER TABLE users ADD COLUMN totp_pending_secret TEXT NOT NULL DEFAULT ''");
