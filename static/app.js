@@ -433,6 +433,7 @@ async function dailyTransactions(main) {
 async function financeOverview(main) {
   const records = await call('finance-overview');
   const banks = records.banks || [], inflows = records.inflows || [];
+  const savingTypes = [...new Set(['RD','Gold','PPF','FD','Mutual Fund','Other',...banks.map(b=>b.saving_type).filter(Boolean)])].sort((a,b)=>a.localeCompare(b));
   const totalBaseline = banks.reduce((s,b)=>s+Number(b.baseline_balance||0),0);
   const totalDisbursed = banks.reduce((s,b)=>s+Number(b.total_disbursed||0),0);
   const totalRecovered = banks.reduce((s,b)=>s+Number(b.total_recovered||0),0);
