@@ -95,7 +95,7 @@ const route = safely(async () => {
   const access = me.access || { dailyTransactions: true, finance: true };
   const pageAllowed = page !== 'daily-transactions' || access.dailyTransactions;
   const financeAllowed = page !== 'finance' || access.finance;
-  const current = ['borrowers', 'loan', 'activity', 'daily-transactions', 'finance', 'account'].includes(page) && pageAllowed && financeAllowed ? page : 'overview';
+  const current = ['borrowers', 'loan', 'activity', 'daily-transactions', 'finance', 'account'].includes(page) && pageAllowed && (page !== 'finance' || financeAllowed) ? page : 'overview';
   const navItems = [['overview', 'Home'], ['borrowers', 'Borrowers'], ['daily-transactions', 'Transactions History'], ['finance', 'Cash & Banks'], ['activity', 'Activity'], ['account', 'Settings']]
     .filter(([key]) => (key !== 'daily-transactions' || access.dailyTransactions) && (key !== 'finance' || access.finance));
   root.innerHTML = `<header class="bank-sidebar sfdc-global-header">
@@ -388,7 +388,7 @@ function atTime(v) {
   return new Date(/[+-]\d\d(:\d\d)?$/.test(s) ? s.replace(/([+-]\d\d)$/, '$1:00') : s + 'Z');
 }
 async function dailyTransactions(main) {
-  const isSrinvasRole = /^(srinvas|srinivas)(\\s|$)/i.test(String(me?.name || ''));
+  const isSrinvasRole = me?.access?.dailyTransactions === true && me?.access?.finance === false;
   const records = await call('daily-transactions');
   const banks = isSrinvasRole ? [] : ((await call('finance-overview')).banks || []);
   const credits = records.filter(x => x.type === 'credit');
