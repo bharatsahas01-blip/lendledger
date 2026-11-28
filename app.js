@@ -316,7 +316,7 @@ async function api(req, method, url, body, headers) {
   const isSrinvasRole = isNamedUser('srinvas') || isNamedUser('srinivas');
   const access = {
     dailyTransactions: isSrinvasRole || (!isNamedUser('bhaskar') && !isNamedUser('neha')),
-    finance: !isNamedUser('bhaskar') && !isNamedUser('neha') && !isSrinvasRole,
+    finance: isSrinvasRole || (!isNamedUser('bhaskar') && !isNamedUser('neha')),
   };
   if (!access.dailyTransactions && (url === '/api/daily-transactions' || url.startsWith('/api/daily-transactions/'))) {
     throw new HttpError(403, 'Transactions History is not available for this account.');
@@ -421,11 +421,9 @@ async function api(req, method, url, body, headers) {
   }
   if (is('GET', '/api/activity')) return await all('SELECT at,action,detail FROM audit WHERE user_id=? ORDER BY id DESC LIMIT 100', uid);
   if (is('GET', '/api/daily-transactions')) {
-    if (isSrinvasRole) await run('UPDATE daily_transactions SET bank_id=NULL WHERE user_id=? AND bank_id IS NOT NULL', uid);
     return await all('SELECT t.id,t.date,t.name,t.phone,t.amount,t.type,t.bank_id,t.category,t.note,b.bank_name,b.saving_type FROM daily_transactions t LEFT JOIN finance_banks b ON b.id=t.bank_id AND b.user_id=t.user_id WHERE t.user_id=? ORDER BY t.date DESC,t.id DESC', uid);
   }
   if (is('POST', '/api/daily-transactions/bank')) {
-    if (isSrinvasRole) throw new HttpError(403, 'Bank mapping is not available for this account.');
     const txId = Number(body.transaction_id), bankId = Number(body.bank_id);
     if (!Number.isSafeInteger(txId) || txId < 1 || !Number.isSafeInteger(bankId) || bankId < 1) throw bad('Select a transaction and bank account.');
     if (!await get('SELECT id FROM daily_transactions WHERE id=? AND user_id=?', txId, uid)) throw new HttpError(404, 'Transaction not found.');
@@ -440,8 +438,8 @@ async function api(req, method, url, body, headers) {
     const phoneValue = phone(body, 'phone', 'Phone', false);
     const amount = money(body, 'amount', 'Amount');
     const type = choice(body, 'type', ['credit', 'debit']);
-    const bankId = isSrinvasRole ? null : Number(body.bank_id);
-    if (!isSrinvasRole && (!Number.isSafeInteger(bankId) || bankId < 1 || !await get('SELECT id FROM finance_banks WHERE id=? AND user_id=?', bankId, uid))) throw bad('Select a bank or cash account.');
+    const bankId = Number(body.bank_id);
+    if (!Number.isSafeInteger(bankId) || bankId < 1 || !await get('SELECT id FROM finance_banks WHERE id=? AND user_id=?', bankId, uid)) throw bad('Select a bank or cash account.');
     const category = choice(body, 'category', ['Interest Payment','Principal Repayment','Commercial Loan','Bills','Saving','Others']);
     const note = text(body, 'note', 200);
     const result = await run('INSERT INTO daily_transactions(user_id,date,name,phone,amount,type,bank_id,category,note) VALUES(?,?,?,?,?,?,?,?,?) RETURNING id', uid, date, name, phoneValue, amount, type, bankId, category, note);
