@@ -394,7 +394,10 @@ async function dailyTransactions(main) {
   const debits = records.filter(x => x.type === 'debit');
   const creditTotal = credits.reduce((s,x) => s + Number(x.amount||0), 0);
   const debitTotal = debits.reduce((s,x) => s + Number(x.amount||0), 0);
-  const bankOptions = '<option value="">Select bank / cash account</option>' + banks.map(b=>'<option value="'+b.id+'">'+esc(b.bank_name)+'</option>').join('');
+  const bankNames = [...new Set(banks.map(b=>b.bank_name))].sort((a,b)=>a.localeCompare(b));
+  const savingTypes = [...new Set(['RD','Gold','PPF','FD','Mutual Fund','Other',...banks.map(b=>b.saving_type).filter(Boolean)])].sort((a,b)=>a.localeCompare(b));
+  const bankOptions = '<option value="">Select bank</option>' + bankNames.map(n=>'<option value="'+esc(n)+'">'+esc(n)+'</option>').join('');
+  const savingOptions = '<option value="">None / Cash</option>' + savingTypes.map(n=>'<option value="'+esc(n)+'">'+esc(n)+'</option>').join('');
   const categories = ['Interest Payment','Principal Repayment','Commercial Loan','Bills','Saving','Others'];
   main.innerHTML = '<div class="bar"><h1>Daily transactions <small>Cash-in / cash-out by bank</small></h1><button class="btn alt" id="dailyPdf">Export PDF</button></div>' +
     '<div class="kpis">' + kpi('Total credit', rs(creditTotal), credits.length + ' entries', 'rev') + kpi('Total debit', rs(debitTotal), debits.length + ' entries', 'due') + '</div>' +
@@ -404,23 +407,27 @@ async function dailyTransactions(main) {
     '<label>Date<input name="date" type="date" value="' + today() + '" required max="' + today() + '"></label>' +
     '<label>Name<input name="name" maxlength="100" required></label>' +
     '<label>Phone<input name="phone" type="tel" maxlength="20"></label>' +
-    '<label>Bank / cash account<select name="bank_id" required '+(banks.length?'':'disabled')+'>'+bankOptions+'</select></label>' +
+    '<label>Bank Name<select name="bank_name" id="txBankName" required '+(banks.length?'':'disabled')+'>'+bankOptions+'</select></label>' +
+    '<label>Saving Type<select name="saving_type" id="txSavingType" '+(banks.length?'':'disabled')+'>'+savingOptions+'</select></label>' +
+    '<input type="hidden" name="bank_id" value="">' +
     '<label>Amount (₹)<input name="amount" type="number" min="0.01" step="0.01" required></label>' +
     '<label>Type<select name="type" required><option value="credit">CR · Credit</option><option value="debit">DR · Debit</option></select></label>' +
     '<label>Category<select name="category" required>'+categories.map(x=>'<option value="'+esc(x)+'">'+esc(x)+'</option>').join('')+'</select></label>' +
     '<label class="wide">Note<input name="note" maxlength="200"></label><div class="wide"><button class="btn" '+(banks.length?'':'disabled')+'>Save transaction</button></div></form></div>' +
-    '<div class="card"><h2>Transaction history</h2><div class="table"><table><thead><tr><th>Date</th><th>Name / Phone</th><th>Bank</th><th>Category</th><th>Type</th><th class="num">Amount</th><th>Note</th><th class="no-print"></th></tr></thead><tbody>' +
-    (records.map(x => '<tr><td>' + dt(x.date) + '</td><td><b>' + esc(x.name) + '</b><small>' + (esc(x.phone) || '—') + '</small></td><td><select data-map-tx="'+x.id+'" aria-label="Bank for transaction"><option value="">Select bank</option>'+banks.map(b=>'<option value="'+b.id+'"'+(Number(x.bank_id)===Number(b.id)?' selected':'')+'>'+esc(b.bank_name)+'</option>').join('')+'</select></td><td>'+esc(x.category||'Others')+'</td><td><span class="tag ' + (x.type === 'credit' ? 'Current' : 'SMA-2') + '">' + (x.type === 'credit' ? 'CR' : 'DR') + '</span></td><td class="num"><b>' + (x.type === 'credit' ? '+' : '−') + rs(x.amount) + '</b></td><td>' + (esc(x.note) || '—') + '</td><td class="no-print"><button class="btn danger small" data-tx="' + x.id + '">Delete</button></td></tr>').join('') || '<tr><td colspan="8">No transactions yet. Add your first entry above.</td></tr>') +
+    '<div class="card"><h2>Transaction history</h2><div class="table"><table><thead><tr><th>Date</th><th>Name / Phone</th><th>Bank / Saving</th><th>Category</th><th>Type</th><th class="num">Amount</th><th>Note</th><th class="no-print"></th></tr></thead><tbody>' +
+    (records.map(x => '<tr><td>' + dt(x.date) + '</td><td><b>' + esc(x.name) + '</b><small>' + (esc(x.phone) || '—') + '</small></td><td>'+esc(x.bank_name||'—')+(x.saving_type?' · '+esc(x.saving_type):'')+'</td><td>'+esc(x.category||'Others')+'</td><td><span class="tag ' + (x.type === 'credit' ? 'Current' : 'SMA-2') + '">' + (x.type === 'credit' ? 'CR' : 'DR') + '</span></td><td class="num"><b>' + (x.type === 'credit' ? '+' : '−') + rs(x.amount) + '</b></td><td>' + (esc(x.note) || '—') + '</td><td class="no-print"><button class="btn danger small" data-tx="' + x.id + '">Delete</button></td></tr>').join('') || '<tr><td colspan="8">No transactions yet. Add your first entry above.</td></tr>') +
     '</tbody></table></div></div>';
   $('#dailyPdf').onclick = () => {
-    const headers = ['Date','Name','Phone','Bank','Category','Type','Amount','Note'];
-    const rows = records.map(x => [dt(x.date),x.name,x.phone,x.bank_name,x.category,x.type === 'credit' ? 'CR' : 'DR',rs(x.amount),x.note].map(v => '<td>'+esc(v == null || v === '' ? '—' : String(v))+'</td>').join(''));
+    const headers = ['Date','Name','Phone','Bank','Saving Type','Category','Type','Amount','Note'];
+    const rows = records.map(x => [dt(x.date),x.name,x.phone,x.bank_name,x.saving_type,x.category,x.type === 'credit' ? 'CR' : 'DR',rs(x.amount),x.note].map(v => '<td>'+esc(v == null || v === '' ? '—' : String(v))+'</td>').join(''));
     const table = '<table><thead><tr>'+headers.map(h=>'<th>'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r+'</tr>').join('')+'</tbody><tfoot><tr><td colspan="5">TOTAL · '+records.length+' entries</td><td>CR / DR</td><td class="num">'+rs(creditTotal)+' / '+rs(debitTotal)+'</td><td></td></tr></tfoot></table>';
     const summary = '<span>Total credit: <b>'+rs(creditTotal)+'</b></span><span>Total debit: <b>'+rs(debitTotal)+'</b></span><span>Net: <b>'+rs(creditTotal-debitTotal)+'</b></span><span>Entries: <b>'+records.length+'</b></span>';
     openPrintableReport('Daily transactions report', 'Bank-mapped cash-in / cash-out ledger', table, summary);
   };
-  document.querySelectorAll('[data-map-tx]').forEach(sel => sel.onchange = safely(async () => { if (!sel.value) return; await call('daily-transactions/bank','POST',{transaction_id:sel.dataset.mapTx,bank_id:sel.value}); toast('Transaction mapped to '+sel.options[sel.selectedIndex].text); await dailyTransactions(main); }));
-  submit($('#dailyForm'), async v => { await call('daily-transactions', 'POST', v); toast('Transaction saved'); await dailyTransactions(main); });
+  const txBank = $('#txBankName'), txSaving = $('#txSavingType');
+  const setAccount = () => { const hit = banks.find(b => b.bank_name === txBank.value && (b.saving_type||'') === txSaving.value); $('input[name="bank_id"]', $('#dailyForm')).value = hit ? String(hit.id) : ''; };
+  txBank.onchange = setAccount; txSaving.onchange = setAccount;
+  submit($('#dailyForm'), async v => { const hit = banks.find(b => b.bank_name === v.bank_name && (b.saving_type||'') === v.saving_type); if (!hit) throw new Error('This Bank Name + Saving Type account is not set up yet. Add it in Cash & Banks first.'); v.bank_id = String(hit.id); delete v.bank_name; delete v.saving_type; await call('daily-transactions', 'POST', v); toast('Transaction saved'); await dailyTransactions(main); });
   document.querySelectorAll('[data-tx]').forEach(b => b.onclick = safely(async () => { if (confirm('Delete this transaction?')) { await call('daily-transactions/' + b.dataset.tx, 'DELETE'); await dailyTransactions(main); toast('Transaction deleted'); } }));
 }
 async function financeOverview(main) {
@@ -442,14 +449,15 @@ async function financeOverview(main) {
     kpi('Live available balance',rs(available),'Baseline − disbursed + recovered','rev')+'</div>' +
     '<div class="card finance-card"><div class="finance-section-head"><h2>Bank balances</h2><span>Live balance is calculated automatically</span></div>' +
     '<form id="bankForm" class="fields finance-form"><div class="err" hidden></div>' +
-    '<label>Bank / cash name<input name="bank_name" maxlength="80" placeholder="e.g. SBI" required></label>' +
+    '<label>Bank Name<input name="bank_name" maxlength="80" placeholder="e.g. SBI" required></label>' +
+    '<label>Saving Type<select name="saving_type"><option value="">None / Cash</option>'+savingTypes.map(x=>'<option value="'+esc(x)+'">'+esc(x)+'</option>').join('')+'</select></label>' +
     '<label>Baseline balance (₹)<input name="baseline_balance" type="number" min="0" step=".01" value="0" required></label>' +
     '<p class="wide hint">Debit and credit totals update from all mapped daily transactions.</p>' +
     '<div class="wide"><button class="btn">Add bank / cash account</button></div></form>' +
-    '<div class="table"><table><thead><tr><th>Bank name</th><th class="num">Baseline balance</th><th class="num">Total debit (DR)</th><th class="num">Total credit (CR)</th><th class="num">Live available balance</th><th></th></tr></thead><tbody>' +
-    (banks.map(b=>'<tr><td><b>'+esc(b.bank_name)+'</b></td><td class="num">'+rs(b.baseline_balance)+'</td><td class="num">'+rs(b.total_disbursed)+'</td><td class="num">'+rs(b.total_recovered)+'</td><td class="num"><b>'+rs(b.live_balance)+'</b></td><td><button class="btn danger small" data-bank="'+b.id+'">Delete</button></td></tr>').join('') ||
-    '<tr><td colspan="6">No bank accounts added yet.</td></tr>')+
-    '<tr class="finance-total"><td>Total</td><td class="num">'+rs(totalBaseline)+'</td><td class="num">'+rs(totalDisbursed)+'</td><td class="num">'+rs(totalRecovered)+'</td><td class="num">'+rs(available)+'</td><td></td></tr></tbody></table></div></div>' +
+    '<div class="table"><table><thead><tr><th>Bank name</th><th>Saving type</th><th class="num">Baseline balance</th><th class="num">Total debit (DR)</th><th class="num">Total credit (CR)</th><th class="num">Live available balance</th><th></th></tr></thead><tbody>' +
+    (banks.map(b=>'<tr><td><b>'+esc(b.bank_name)+'</b></td><td>'+esc(b.saving_type||'—')+'</td><td class="num">'+rs(b.baseline_balance)+'</td><td class="num">'+rs(b.total_disbursed)+'</td><td class="num">'+rs(b.total_recovered)+'</td><td class="num"><b>'+rs(b.live_balance)+'</b></td><td><button class="btn danger small" data-bank="'+b.id+'">Delete</button></td></tr>').join('') ||
+    '<tr><td colspan="7">No bank accounts added yet.</td></tr>')+
+    '<tr class="finance-total"><td>Total</td><td>—</td><td class="num">'+rs(totalBaseline)+'</td><td class="num">'+rs(totalDisbursed)+'</td><td class="num">'+rs(totalRecovered)+'</td><td class="num">'+rs(available)+'</td><td></td></tr></tbody></table></div></div>' +
     '<div class="card finance-card"><div class="finance-section-head"><h2>Inflow details & allocation categories</h2><span>Allocation amounts are entered manually</span></div>' +
     '<form id="inflowForm" class="fields finance-form"><div class="err" hidden></div>' +
     '<label>Date<input name="date" type="date" value="'+today()+'" required></label>' +
