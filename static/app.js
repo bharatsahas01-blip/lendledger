@@ -437,16 +437,16 @@ async function financeOverview(main) {
   const allocationCells = x => keys.map(k=>'<td class="num">'+rs(x[k]||0)+'</td>').join('');
   main.innerHTML = '<div class="bar"><h1>Cash & bank overview <small>Bank balances · inflows · allocation</small></h1></div>' +
     '<div class="kpis">'+kpi('Baseline balance',rs(totalBaseline),banks.length+' bank / cash accounts')+
-    kpi('Total disbursed',rs(totalDisbursed),'Recorded principal out')+
-    kpi('Total recovered',rs(totalRecovered),'Principal / cash recovered','rev')+
+    kpi('Total debit (DR)',rs(totalDisbursed),'All recorded debit transactions')+
+    kpi('Total credit (CR)',rs(totalRecovered),'All recorded credit transactions','rev')+
     kpi('Live available balance',rs(available),'Baseline − disbursed + recovered','rev')+'</div>' +
     '<div class="card finance-card"><div class="finance-section-head"><h2>Bank balances</h2><span>Live balance is calculated automatically</span></div>' +
     '<form id="bankForm" class="fields finance-form"><div class="err" hidden></div>' +
     '<label>Bank / cash name<input name="bank_name" maxlength="80" placeholder="e.g. SBI" required></label>' +
     '<label>Baseline balance (₹)<input name="baseline_balance" type="number" min="0" step=".01" value="0" required></label>' +
-    '<p class="wide hint">Disbursed and recovered totals update from mapped daily transactions.</p>' +
+    '<p class="wide hint">Debit and credit totals update from all mapped daily transactions.</p>' +
     '<div class="wide"><button class="btn">Add bank / cash account</button></div></form>' +
-    '<div class="table"><table><thead><tr><th>Bank name</th><th class="num">Baseline balance</th><th class="num">Total disbursed (DR)</th><th class="num">Total recovered (CR)</th><th class="num">Live available balance</th><th></th></tr></thead><tbody>' +
+    '<div class="table"><table><thead><tr><th>Bank name</th><th class="num">Baseline balance</th><th class="num">Total debit (DR)</th><th class="num">Total credit (CR)</th><th class="num">Live available balance</th><th></th></tr></thead><tbody>' +
     (banks.map(b=>'<tr><td><b>'+esc(b.bank_name)+'</b></td><td class="num">'+rs(b.baseline_balance)+'</td><td class="num">'+rs(b.total_disbursed)+'</td><td class="num">'+rs(b.total_recovered)+'</td><td class="num"><b>'+rs(b.live_balance)+'</b></td><td><button class="btn danger small" data-bank="'+b.id+'">Delete</button></td></tr>').join('') ||
     '<tr><td colspan="6">No bank accounts added yet.</td></tr>')+
     '<tr class="finance-total"><td>Total</td><td class="num">'+rs(totalBaseline)+'</td><td class="num">'+rs(totalDisbursed)+'</td><td class="num">'+rs(totalRecovered)+'</td><td class="num">'+rs(available)+'</td><td></td></tr></tbody></table></div></div>' +

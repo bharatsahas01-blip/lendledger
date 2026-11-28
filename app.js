@@ -375,8 +375,8 @@ async function api(req, method, url, body, headers) {
   if (is('GET', '/api/dashboard')) return await dashboard(uid);
   if (is('GET', '/api/finance-overview')) {
     const banks = await all(`SELECT b.id,b.bank_name,b.baseline_balance,
-      COALESCE((SELECT SUM(t.amount) FROM daily_transactions t WHERE t.user_id=b.user_id AND t.bank_id=b.id AND t.type='debit' AND t.category='Commercial Loan'),0) AS total_disbursed,
-      COALESCE((SELECT SUM(t.amount) FROM daily_transactions t WHERE t.user_id=b.user_id AND t.bank_id=b.id AND t.type='credit' AND t.category IN ('Principal Repayment','Interest Payment')),0) AS total_recovered,
+      COALESCE((SELECT SUM(t.amount) FROM daily_transactions t WHERE t.user_id=b.user_id AND t.bank_id=b.id AND t.type='debit'),0) AS total_disbursed,
+      COALESCE((SELECT SUM(t.amount) FROM daily_transactions t WHERE t.user_id=b.user_id AND t.bank_id=b.id AND t.type='credit'),0) AS total_recovered,
       b.baseline_balance + COALESCE((SELECT SUM(CASE WHEN t.type='credit' THEN t.amount ELSE -t.amount END) FROM daily_transactions t WHERE t.user_id=b.user_id AND t.bank_id=b.id),0) AS live_balance
       FROM finance_banks b WHERE b.user_id=? ORDER BY b.id`, uid);
     const inflows = await all('SELECT id,date,source,amount,lend,interest,expenses,investment,savings,personal,note FROM finance_inflows WHERE user_id=? ORDER BY date DESC,id DESC', uid);
