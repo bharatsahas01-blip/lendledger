@@ -23,6 +23,21 @@ const monthlyRateEquivalent = l => l.period === 'year' ? l.roi / 12 : l.period =
 const monthlyInterestEstimate = l => Math.round(l.principal * monthlyRateEquivalent(l) / 100);
 const LATE = {Current: 'On time', 'SMA-0': '1–30 days late', 'SMA-1': '31–60 days late', 'SMA-2': '61–90 days late', NPA: '90+ days late', Closed: 'Closed'};
 const tag = l => `<span class="tag ${l.bucket}">${LATE[l.bucket]}</span>`;
+const followupAlerts = (loans = [], today = '') => {
+  if (!today) return [];
+  const dayMs = 86400000, base = Date.parse(today + 'T00:00:00Z');
+  return loans.filter(l => l.status !== 'Closed' && l.followup).map(l => {
+    const days = Math.round((Date.parse(l.followup + 'T00:00:00Z') - base) / dayMs);
+    let kind = '', label = '';
+    if (days < 0) { kind = 'overdue'; label = 'Overdue'; }
+    else if (days === 0) { kind = 'today'; label = 'Due today'; }
+    else if (days === 1) { kind = 'tomorrow'; label = 'Due tomorrow'; }
+    else if (days === 2) { kind = 'two-days'; label = 'Due in 2 days'; }
+    else if (days === 7) { kind = 'week'; label = 'Due in 1 week'; }
+    if (!kind) return null;
+    return { ...l, daysUntil: days, alertKind: kind, alertLabel: label };
+  }).filter(Boolean).sort((a,b) => a.daysUntil - b.daysUntil || String(a.name).localeCompare(String(b.name)));
+};
 const navIcon = key => {
   const p = {
     overview: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
@@ -30,7 +45,8 @@ const navIcon = key => {
     'daily-transactions': '<path d="M7 7h14l-4-4M17 17H3l4 4"/><path d="M21 7v6M3 17v-6"/>',
     activity: '<path d="M3 12h4l3-8 4 16 3-8h4"/>',
     account: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
-    finance: '<path d="M3 10h18M5 10v10m4-10v10m6-10v10m4-10v10M2 20h20M12 3 2 8h20z"/>'
+    finance: '<path d="M3 10h18M5 10v10m4-10v10m6-10v10m4-10v10M2 20h20M12 3 2 8h20z"/>',
+    'follow-ups': '<path d="M8 2v4m8-4v4M3 10h18"/><rect x="3" y="4" width="18" height="18" rx="2"/><path d="m8 15 2.5 2.5L16 12"/>'
   };
   return '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + (p[key] || p.overview) + '</svg>';
 }
@@ -95,17 +111,24 @@ const route = safely(async () => {
   const access = me.access || { dailyTransactions: true, finance: true };
   const pageAllowed = page !== 'daily-transactions' || access.dailyTransactions;
   const financeAllowed = page !== 'finance' || access.finance;
-  const current = ['borrowers', 'loan', 'activity', 'daily-transactions', 'finance', 'account'].includes(page) && pageAllowed && (page !== 'finance' || financeAllowed) ? page : 'overview';
-  const navItems = [['overview', 'Home'], ['borrowers', 'Borrowers'], ['daily-transactions', 'Transactions History'], ['finance', 'Cash & Banks'], ['activity', 'Activity'], ['account', 'Settings']]
+  const current = ['borrowers', 'loan', 'activity', 'daily-transactions', 'finance', 'account', 'follow-ups'].includes(page) && pageAllowed && (page !== 'finance' || financeAllowed) ? page : 'overview';
+  const navItems = [['overview', 'Home'], ['borrowers', 'Borrowers'], ['follow-ups', 'Follow-ups'], ['daily-transactions', 'Transactions History'], ['finance', 'Cash & Banks'], ['activity', 'Activity'], ['account', 'Settings']]
     .filter(([key]) => (key !== 'daily-transactions' || access.dailyTransactions) && (key !== 'finance' || access.finance));
   root.innerHTML = `<header class="bank-sidebar sfdc-global-header">
     <button type="button" class="mobile-menu-toggle" id="mobileNavToggle" aria-label="Open navigation" aria-expanded="false">☰</button>
     <div class="sfdc-brand"><span class="sfdc-cloud-mark" aria-hidden="true">LL</span><span class="sfdc-brand-text"><b>LendLedger</b><small>LENDING CRM</small></span></div>
     <label class="sfdc-global-search" for="crm-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg><input id="crm-search" type="search" placeholder="Search borrowers, phone, loan ID…" value="${esc(filter.q)}" autocomplete="off"></label>
-    <div class="sfdc-header-right"><span class="sfdc-context">LENDLEDGER WORKSPACE</span><button type="button" class="appearance-toggle" id="appearanceToggle" aria-label="Switch to dark appearance" title="Switch to dark appearance"><span aria-hidden="true">${currentTheme === 'dark' ? '☀' : '☾'}</span></button><span class="sfdc-user-circle">${esc((me.business || me.name || 'L').slice(0,1).toUpperCase())}</span><span class="sfdc-user-name">${esc(me.business || me.name)}</span><button class="sfdc-signout" id="out" title="Sign out" aria-label="Sign out">⇥</button></div>
+    <div class="sfdc-header-right"><span class="sfdc-context">LENDLEDGER WORKSPACE</span><button type="button" class="notification-bell" id="notificationBell" aria-label="Follow-up notifications" title="Follow-up notifications"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg><span class="notification-count" id="notificationCount" hidden>0</span></button><button type="button" class="appearance-toggle" id="appearanceToggle" aria-label="Switch to dark appearance" title="Switch to dark appearance"><span aria-hidden="true">${currentTheme === 'dark' ? '☀' : '☾'}</span></button><span class="sfdc-user-circle">${esc((me.business || me.name || 'L').slice(0,1).toUpperCase())}</span><span class="sfdc-user-name">${esc(me.business || me.name)}</span><button class="sfdc-signout" id="out" title="Sign out" aria-label="Sign out">⇥</button></div>
+    <div class="notification-panel" id="notificationPanel" hidden><div class="notification-panel-head"><b>Follow-up alerts</b><a href="#follow-ups">View all</a></div><div id="notificationItems"><p class="panel-empty">Loading reminders…</p></div></div>
   </header>
   <div class="sfdc-nav-bar" id="appNav"><nav class="sfdc-nav bank-nav">${navItems.map(([k, n]) => `<a href="#${k}" class="${k === current || (k === 'borrowers' && current === 'loan') ? 'on' : ''}" aria-current="${k === current ? 'page' : 'false'}"><span class="nav-icon">${navIcon(k)}</span><span class="nav-label">${n}</span></a>`).join('')}</nav><button type="button" class="sfdc-nav-meta" id="sidebarToggle" aria-label="Collapse sidebar" title="Collapse sidebar"><span class="sidebar-toggle-arrow">‹</span><span class="sidebar-toggle-text">Collapse menu</span></button></div><main></main>`;
   const mobileToggle = $('#mobileNavToggle'), sidebarToggle = $('#sidebarToggle');
+  const bell = $('#notificationBell'), notificationPanel = $('#notificationPanel');
+  bell.onclick = safely(async () => {
+    const alerts = followupAlerts(data?.loans || [], data?.today || '');
+    $('#notificationItems').innerHTML = alerts.slice(0,12).map(l => `<a class="notification-item" href="#loan/${l.id}"><span class="notification-mark ${l.alertKind}">${l.alertKind === 'overdue' ? '!' : '•'}</span><span><b>${esc(l.name)}</b><small>${esc(l.alertLabel)} · ${dt(l.followup)}</small></span><strong>${rs(l.outstanding)}</strong></a>`).join('') || '<p class="panel-empty">No follow-up alerts right now.</p>';
+    notificationPanel.hidden = !notificationPanel.hidden;
+  });
   const appearanceToggle = $('#appearanceToggle');
   appearanceToggle.onclick = () => {
     applyTheme(currentTheme === 'dark' ? 'light' : 'dark');
@@ -133,12 +156,17 @@ const route = safely(async () => {
   $('#crm-search').onchange = e => { filter.q = e.target.value.trim(); };
   $('#out').onclick = safely(async () => { await call('logout', 'POST'); me = data = null; filter.q = filter.status = ''; await showAuth(); });
   const main = $('main');
+  data = await call('dashboard');
+  const alerts = followupAlerts(data.loans, data.today);
+  const count = $('#notificationCount');
+  count.textContent = alerts.length > 99 ? '99+' : String(alerts.length);
+  count.hidden = alerts.length === 0;
   if (current === 'loan') return loanPage(main, id);
   if (current === 'daily-transactions') return dailyTransactions(main);
   if (current === 'finance') return financeOverview(main);
   if (current === 'activity') return activity(main);
   if (current === 'account') return account(main);
-  data = await call('dashboard');
+  if (current === 'follow-ups') return followUps(main);
   current === 'borrowers' ? borrowers(main) : overview(main);
 });
 window.onhashchange = () => { dlg.close(); route(); };
@@ -191,6 +219,19 @@ function report(d) {
     months.map((m, i) => `<tr><td>${monthName(m.month)}</td><td class="num"><b>${rs(m.interest)}</b><small>${months[i + 1] ? change(m.interest, months[i + 1].interest) : '—'}</small></td></tr>`).join(''))}</div>
   <div class="card"><h2>Interest collected by quarter</h2>${table('<th>Quarter</th><th class="num">Interest received</th>',
     [...quarters.values()].sort((a, b) => b.sort - a.sort).map(q => `<tr><td><b>${q.label}</b><small>${q.span}</small></td><td class="num"><b>${rs(q.total)}</b></td></tr>`).join(''))}</div></div>`;
+}
+function followUps(main) {
+  const alerts = followupAlerts(data.loans, data.today);
+  const all = data.loans.filter(l => l.status !== 'Closed' && l.followup)
+    .map(l => ({...l, daysUntil: Math.round((Date.parse(l.followup+'T00:00:00Z')-Date.parse(data.today+'T00:00:00Z'))/86400000)}))
+    .sort((a,b) => a.daysUntil-b.daysUntil || String(a.name).localeCompare(String(b.name)));
+  const due = all.filter(l => l.daysUntil <= 7);
+  main.innerHTML = `<div class="bank-page-head"><div><div class="eyebrow">BORROWER RELATIONSHIP MANAGEMENT</div><h1>Follow-ups</h1><p class="page-subtitle">Overdue, due today, and reminders at 7, 2 and 1 day before the follow-up date.</p></div><div class="bank-head-actions"><button class="btn" id="followup-add">＋ New loan</button></div></div>
+    <div class="followup-summary-grid"><div class="card kpi"><small>Overdue</small><b>${all.filter(l=>l.daysUntil<0).length}</b><em>Needs attention</em></div><div class="card kpi"><small>Due today</small><b>${all.filter(l=>l.daysUntil===0).length}</b><em>Follow up today</em></div><div class="card kpi"><small>Next 7 days</small><b>${due.filter(l=>l.daysUntil>=0).length}</b><em>Upcoming follow-ups</em></div><div class="card kpi"><small>Alert notifications</small><b>${alerts.length}</b><em>Overdue + reminder dates</em></div></div>
+    <section class="card followup-list-card"><div class="panel-heading"><div><h3>Follow-up schedule</h3><p>Tap a borrower to open their loan record</p></div><span class="panel-period">${due.length} DUE / UPCOMING</span></div>
+    <div class="followup-list">${due.map(l=>{const alert=alerts.find(a=>a.id===l.id);const label=l.daysUntil<0?`${Math.abs(l.daysUntil)} day(s) overdue`:l.daysUntil===0?'Due today':l.daysUntil===1?'Due tomorrow':`In ${l.daysUntil} days`;return `<a class="followup-row" href="#loan/${l.id}"><span class="followup-date"><small>${new Date(l.followup+'T00:00:00').toLocaleDateString('en-IN',{month:'short'})}</small><b>${new Date(l.followup+'T00:00:00').getDate()}</b></span><span class="followup-person"><b>${esc(l.name)}</b><small>${esc(l.code)} · ${esc(l.phone||'No phone')}</small></span><span class="followup-status ${l.daysUntil<0?'overdue':l.daysUntil===0?'today':'upcoming'}">${esc(alert?.alertLabel||label)}</span><span class="followup-amount"><b>${rs(l.outstanding)}</b><small>principal left</small></span><span class="account-chevron">›</span></a>`}).join('')||'<div class="panel-empty">No follow-ups due in the next 7 days.</div>'}</div></section>
+    <section class="card followup-all-card"><div class="panel-heading"><div><h3>All scheduled follow-ups</h3><p>Includes dates beyond the next 7 days</p></div><span class="panel-period">${all.length} TOTAL</span></div><div class="followup-list">${all.filter(l=>l.daysUntil>7).slice(0,100).map(l=>`<a class="followup-row" href="#loan/${l.id}"><span class="followup-date"><small>${new Date(l.followup+'T00:00:00').toLocaleDateString('en-IN',{month:'short'})}</small><b>${new Date(l.followup+'T00:00:00').getDate()}</b></span><span class="followup-person"><b>${esc(l.name)}</b><small>${esc(l.code)} · ${esc(l.phone||'No phone')}</small></span><span class="followup-status upcoming">In ${l.daysUntil} days</span><span class="followup-amount"><b>${rs(l.outstanding)}</b><small>principal left</small></span><span class="account-chevron">›</span></a>`).join('')||'<div class="panel-empty">No later follow-ups scheduled.</div>'}</div></section>`;
+  $('#followup-add').onclick = () => loanForm();
 }
 function overview(main) {
   if (!data.loans.length) return emptyState(main);
