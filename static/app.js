@@ -124,10 +124,32 @@ const route = safely(async () => {
   <div class="sfdc-nav-bar" id="appNav"><nav class="sfdc-nav bank-nav">${navItems.map(([k, n]) => `<a href="#${k}" class="${k === current || (k === 'borrowers' && current === 'loan') ? 'on' : ''}" aria-current="${k === current ? 'page' : 'false'}"><span class="nav-icon">${navIcon(k)}</span><span class="nav-label">${n}</span></a>`).join('')}</nav><button type="button" class="sfdc-nav-meta" id="sidebarToggle" aria-label="Collapse sidebar" title="Collapse sidebar"><span class="sidebar-toggle-arrow">‹</span><span class="sidebar-toggle-text">Collapse menu</span></button></div><main></main>`;
   const mobileToggle = $('#mobileNavToggle'), sidebarToggle = $('#sidebarToggle');
   const bell = $('#notificationBell'), notificationPanel = $('#notificationPanel');
-  bell.onclick = safely(async () => {
+  bell.setAttribute('aria-expanded', 'false');
+  bell.addEventListener('click', event => {
+    event.preventDefault();
+    event.stopPropagation();
     const alerts = followupAlerts(data?.loans || [], data?.today || '');
     $('#notificationItems').innerHTML = alerts.slice(0,12).map(l => `<a class="notification-item" href="#loan/${l.id}"><span class="notification-mark ${l.alertKind}">${l.alertKind === 'overdue' ? '!' : '•'}</span><span><b>${esc(l.name)}</b><small>${esc(l.alertLabel)} · ${dt(l.followup)}</small></span><strong>${rs(l.outstanding)}</strong></a>`).join('') || '<p class="panel-empty">No follow-up alerts right now.</p>';
-    notificationPanel.hidden = !notificationPanel.hidden;
+    const opening = notificationPanel.hidden;
+    notificationPanel.hidden = !opening;
+    notificationPanel.style.display = opening ? 'block' : 'none';
+    bell.setAttribute('aria-expanded', String(opening));
+  });
+  notificationPanel.addEventListener('click', event => event.stopPropagation());
+  document.addEventListener('click', event => {
+    if (!notificationPanel.hidden && !notificationPanel.contains(event.target) && !bell.contains(event.target)) {
+      notificationPanel.hidden = true;
+      notificationPanel.style.display = 'none';
+      bell.setAttribute('aria-expanded', 'false');
+    }
+  });
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && !notificationPanel.hidden) {
+      notificationPanel.hidden = true;
+      notificationPanel.style.display = 'none';
+      bell.setAttribute('aria-expanded', 'false');
+      bell.focus();
+    }
   });
   const appearanceToggle = $('#appearanceToggle');
   appearanceToggle.onclick = () => {
