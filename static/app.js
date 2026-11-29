@@ -26,17 +26,18 @@ const tag = l => `<span class="tag ${l.bucket}">${LATE[l.bucket]}</span>`;
 const followupAlerts = (loans = [], today = '') => {
   if (!today) return [];
   const dayMs = 86400000, base = Date.parse(today + 'T00:00:00Z');
-  return loans.filter(l => l.status !== 'Closed' && l.followup).map(l => {
-    const days = Math.round((Date.parse(l.followup + 'T00:00:00Z') - base) / dayMs);
+  return loans.filter(l => l.status !== 'Closed' && l.next_date).map(l => {
+    const days = Math.round((Date.parse(l.next_date + 'T00:00:00Z') - base) / dayMs);
     let kind = '', label = '';
-    if (days < 0) { kind = 'overdue'; label = 'Overdue'; }
-    else if (days === 0) { kind = 'today'; label = 'Due today'; }
-    else if (days === 1) { kind = 'tomorrow'; label = 'Due tomorrow'; }
-    else if (days === 2) { kind = 'two-days'; label = 'Due in 2 days'; }
-    else if (days === 7) { kind = 'week'; label = 'Due in 1 week'; }
+    if (Number(l.overdue_amount || 0) > 0) { kind = 'overdue'; label = 'Interest overdue'; }
+    else if (days < 0) { kind = 'overdue'; label = 'Interest due'; }
+    else if (days === 0) { kind = 'today'; label = 'Interest due today'; }
+    else if (days === 1) { kind = 'tomorrow'; label = 'Interest due tomorrow'; }
+    else if (days === 2) { kind = 'two-days'; label = 'Interest due in 2 days'; }
+    else if (days === 7) { kind = 'week'; label = 'Interest due in 1 week'; }
     if (!kind) return null;
     return { ...l, daysUntil: days, alertKind: kind, alertLabel: label };
-  }).filter(Boolean).sort((a,b) => a.daysUntil - b.daysUntil || String(a.name).localeCompare(String(b.name)));
+  }).filter(Boolean).sort((a,b) => (Number(b.overdue_amount || 0) > 0 ? -1 : 0) - (Number(a.overdue_amount || 0) > 0 ? -1 : 0) || a.daysUntil - b.daysUntil || String(a.name).localeCompare(String(b.name)));
 };
 const navIcon = key => {
   const p = {
@@ -129,7 +130,7 @@ const route = safely(async () => {
     event.preventDefault();
     event.stopPropagation();
     const alerts = followupAlerts(data?.loans || [], data?.today || '');
-    $('#notificationItems').innerHTML = alerts.slice(0,12).map(l => `<a class="notification-item" href="#loan/${l.id}"><span class="notification-mark ${l.alertKind}">${l.alertKind === 'overdue' ? '!' : '•'}</span><span><b>${esc(l.name)}</b><small>${esc(l.alertLabel)} · ${dt(l.followup)}</small></span><strong>${rs(l.outstanding)}</strong></a>`).join('') || '<p class="panel-empty">No follow-up alerts right now.</p>';
+    $('#notificationItems').innerHTML = alerts.slice(0,12).map(l => `<a class="notification-item" href="#loan/${l.id}"><span class="notification-mark ${l.alertKind}">${l.alertKind === 'overdue' ? '!' : '•'}</span><span><b>${esc(l.name)}</b><small>${esc(l.alertLabel)} · ${dt(l.next_date)}</small></span><strong>${rs(l.outstanding)}</strong></a>`).join('') || '<p class="panel-empty">No follow-up alerts right now.</p>';
     const opening = notificationPanel.hidden;
     notificationPanel.hidden = !opening;
     notificationPanel.style.display = opening ? 'block' : 'none';
@@ -244,15 +245,23 @@ function report(d) {
 }
 function followUps(main) {
   const alerts = followupAlerts(data.loans, data.today);
-  const all = data.loans.filter(l => l.status !== 'Closed' && l.followup)
-    .map(l => ({...l, daysUntil: Math.round((Date.parse(l.followup+'T00:00:00Z')-Date.parse(data.today+'T00:00:00Z'))/86400000)}))
-    .sort((a,b) => a.daysUntil-b.daysUntil || String(a.name).localeCompare(String(b.name)));
-  const due = all.filter(l => l.daysUntil <= 7);
-  main.innerHTML = `<div class="bank-page-head"><div><div class="eyebrow">BORROWER RELATIONSHIP MANAGEMENT</div><h1>Follow-ups</h1><p class="page-subtitle">Overdue, due today, and reminders at 7, 2 and 1 day before the follow-up date.</p></div><div class="bank-head-actions"><button class="btn" id="followup-add">＋ New loan</button></div></div>
-    <div class="followup-summary-grid"><div class="card kpi"><small>Overdue</small><b>${all.filter(l=>l.daysUntil<0).length}</b><em>Needs attention</em></div><div class="card kpi"><small>Due today</small><b>${all.filter(l=>l.daysUntil===0).length}</b><em>Follow up today</em></div><div class="card kpi"><small>Next 7 days</small><b>${due.filter(l=>l.daysUntil>=0).length}</b><em>Upcoming follow-ups</em></div><div class="card kpi"><small>Alert notifications</small><b>${alerts.length}</b><em>Overdue + reminder dates</em></div></div>
-    <section class="card followup-list-card"><div class="panel-heading"><div><h3>Follow-up schedule</h3><p>Tap a borrower to open their loan record</p></div><span class="panel-period">${due.length} DUE / UPCOMING</span></div>
-    <div class="followup-list">${due.map(l=>{const alert=alerts.find(a=>a.id===l.id);const label=l.daysUntil<0?`${Math.abs(l.daysUntil)} day(s) overdue`:l.daysUntil===0?'Due today':l.daysUntil===1?'Due tomorrow':`In ${l.daysUntil} days`;return `<a class="followup-row" href="#loan/${l.id}"><span class="followup-date"><small>${new Date(l.followup+'T00:00:00').toLocaleDateString('en-IN',{month:'short'})}</small><b>${new Date(l.followup+'T00:00:00').getDate()}</b></span><span class="followup-person"><b>${esc(l.name)}</b><small>${esc(l.code)} · ${esc(l.phone||'No phone')}</small></span><span class="followup-status ${l.daysUntil<0?'overdue':l.daysUntil===0?'today':'upcoming'}">${esc(alert?.alertLabel||label)}</span><span class="followup-amount"><b>${rs(l.outstanding)}</b><small>principal left</small></span><span class="account-chevron">›</span></a>`}).join('')||'<div class="panel-empty">No follow-ups due in the next 7 days.</div>'}</div></section>
-    <section class="card followup-all-card"><div class="panel-heading"><div><h3>All scheduled follow-ups</h3><p>Includes dates beyond the next 7 days</p></div><span class="panel-period">${all.length} TOTAL</span></div><div class="followup-list">${all.filter(l=>l.daysUntil>7).slice(0,100).map(l=>`<a class="followup-row" href="#loan/${l.id}"><span class="followup-date"><small>${new Date(l.followup+'T00:00:00').toLocaleDateString('en-IN',{month:'short'})}</small><b>${new Date(l.followup+'T00:00:00').getDate()}</b></span><span class="followup-person"><b>${esc(l.name)}</b><small>${esc(l.code)} · ${esc(l.phone||'No phone')}</small></span><span class="followup-status upcoming">In ${l.daysUntil} days</span><span class="followup-amount"><b>${rs(l.outstanding)}</b><small>principal left</small></span><span class="account-chevron">›</span></a>`).join('')||'<div class="panel-empty">No later follow-ups scheduled.</div>'}</div></section>`;
+  const all = data.loans.filter(l => l.status !== 'Closed' && l.next_date)
+    .map(l => ({...l, daysUntil: Math.round((Date.parse(l.next_date+'T00:00:00Z')-Date.parse(data.today+'T00:00:00Z'))/86400000)}))
+    .sort((a,b) => (Number(b.overdue_amount || 0)>0 ? -1 : 0) - (Number(a.overdue_amount || 0)>0 ? -1 : 0) || a.daysUntil-b.daysUntil || String(a.name).localeCompare(String(b.name)));
+  const due = all.filter(l => Number(l.overdue_amount || 0)>0 || l.daysUntil <= 7);
+  const overdueCount = all.filter(l=>Number(l.overdue_amount || 0)>0).length;
+  const todayCount = all.filter(l=>Number(l.overdue_amount || 0)===0 && l.daysUntil===0).length;
+  const upcomingCount = due.filter(l=>Number(l.overdue_amount || 0)===0 && l.daysUntil>=0).length;
+  const rowHtml = l => {
+    const overdue = Number(l.overdue_amount || 0)>0;
+    const label = overdue ? 'Interest overdue' : l.daysUntil<0 ? 'Interest due' : l.daysUntil===0 ? 'Interest due today' : l.daysUntil===1 ? 'Due tomorrow' : `Due in ${l.daysUntil} days`;
+    return `<a class="followup-row" href="#loan/${l.id}"><span class="followup-date"><small>${new Date(l.next_date+'T00:00:00').toLocaleDateString('en-IN',{month:'short'})}</small><b>${new Date(l.next_date+'T00:00:00').getDate()}</b></span><span class="followup-person"><b>${esc(l.name)}</b><small>${esc(l.code)} · ${esc(l.phone||'No phone')}</small></span><span class="followup-status ${overdue?'overdue':l.daysUntil===0?'today':'upcoming'}">${esc(label)}</span><span class="followup-amount"><b>${rs(overdue ? l.overdue_amount : l.next_amount)}</b><small>${overdue?'unpaid interest':'next interest'}</small></span><span class="account-chevron">›</span></a>`;
+  };
+  main.innerHTML = `<div class="bank-page-head"><div><div class="eyebrow">INTEREST CYCLE</div><h1>Next interest / due</h1><p class="page-subtitle">Calculated from the loan start date: monthly anniversary. Follow-up dates remain manual and separate.</p></div><div class="bank-head-actions"><button class="btn" id="followup-add">＋ New loan</button></div></div>
+    <div class="followup-summary-grid"><div class="card kpi"><small>Interest overdue</small><b>${overdueCount}</b><em>Unpaid interest past due</em></div><div class="card kpi"><small>Interest due today</small><b>${todayCount}</b><em>Start-date anniversary</em></div><div class="card kpi"><small>Next 7 days</small><b>${upcomingCount}</b><em>Interest cycle upcoming</em></div><div class="card kpi"><small>Alerts</small><b>${alerts.length}</b><em>Overdue + reminder dates</em></div></div>
+    <section class="card followup-list-card"><div class="panel-heading"><div><h3>Interest due schedule</h3><p>Based on start date and monthly cycle, not follow-up date</p></div><span class="panel-period">${due.length} DUE / UPCOMING</span></div>
+    <div class="followup-list">${due.map(rowHtml).join('')||'<div class="panel-empty">No interest due in the next 7 days.</div>'}</div></section>
+    <section class="card followup-all-card"><div class="panel-heading"><div><h3>All next interest dates</h3><p>Loans with later interest dates</p></div><span class="panel-period">${all.length} ACTIVE</span></div><div class="followup-list">${all.filter(l=>Number(l.overdue_amount || 0)===0 && l.daysUntil>7).slice(0,100).map(rowHtml).join('')||'<div class="panel-empty">No later interest dates scheduled.</div>'}</div></section>`;
   $('#followup-add').onclick = () => loanForm();
 }
 function overview(main) {
@@ -377,7 +386,7 @@ function loanForm(l) {
   const form = modal(l ? 'Edit ' + l.code : 'New loan', `<div class="fields">
   ${input('name', 'Borrower name *', 'required maxlength="100"')}${input('phone', 'Phone *', 'required type="tel"')}
   ${input('principal', 'Principal given (₹) *', 'required type="number" min="1" step="0.01"', amt(v.principal))}${input('roi', v.period === 'month' ? 'ROI (% per month) *' : v.period === 'year' ? 'ROI (% per year) *' : 'ROI (% one-time) *', 'required type="number" min="0" max="200" step="0.01"')}
-  ${input('start', 'Start date *', `required type="date" max="${today()}"`)}${input('followup', 'Next follow-up date', 'type="date"')}
+  ${input('start', 'Start date *', `required type="date" max="${today()}"`)}${input('followup', 'Follow-up date (manual)', 'type="date"')}
   ${select('collateral_type', 'Collateral', ['None', 'Gold', 'Property', 'Vehicle', 'Document', 'Cheque', 'Other'].map(x => [x, x]))}
   ${input('guarantor_name', 'Guarantor name', 'maxlength="100"')}${input('guarantor_phone', 'Guarantor phone', 'type="tel"')}
   <div class="wide">${input('address', 'Borrower address', 'maxlength="300"')}</div><div class="wide">${input('notes', 'Notes', 'maxlength="1000"')}</div></div><div class="preview" id="pv"></div>
@@ -434,7 +443,7 @@ async function loanPage(main, id) {
   <div class="card" style="margin-bottom:16px"><h2>Interest recovery against principal</h2>${row(`${rs(l.interest_paid)} of ${rs(l.principal)}`, l.cover_pct + '% covered')}${meter(l.cover_pct)}
   ${l.cover_pct >= 100 ? row('Break-even reached. Interest beyond it', rs(l.beyond_breakeven)) : row('Interest still needed to break even', rs(l.to_breakeven))}
   ${row('Net cash position (all received − principal given)', (l.net_cash < 0 ? '−' : '+') + rs(Math.abs(l.net_cash)))}</div>
-  <div class="grid2"><div class="card"><h2>Borrower and loan</h2>${row('Phone', esc(l.phone))}${row('Address', esc(l.address) || '—')}${row('Start date', dt(l.start))}${row('Next follow-up', dt(l.followup))}${l.maturity ? row('Principal due', dt(l.maturity)) : ''}${row('Next interest / due', l.next_date ? `${dt(l.next_date)} · ${rs(l.next_amount)}` : '—')}${l.advance_interest ? row('Interest paid in advance', rs(l.advance_interest)) : ''}${row('Notes', esc(l.notes) || '—')}</div>
+  <div class="grid2"><div class="card"><h2>Borrower and loan</h2>${row('Phone', esc(l.phone))}${row('Address', esc(l.address) || '—')}${row('Start date', dt(l.start))}${row('Follow-up date', dt(l.followup))}${l.maturity ? row('Principal due', dt(l.maturity)) : ''}${row('Next interest / due', l.next_date ? `${dt(l.next_date)} · ${rs(l.next_amount)}` : '—')}${l.advance_interest ? row('Interest paid in advance', rs(l.advance_interest)) : ''}${row('Notes', esc(l.notes) || '—')}</div>
   <div class="card"><h2>Collateral and guarantor</h2>${row('Collateral', esc(l.collateral_type))}${row('Guarantor', esc(l.guarantor_name) || '—')}${row('Guarantor phone', esc(l.guarantor_phone) || '—')}</div></div>
   <div class="card" style="margin-bottom:16px"><h2>Payments</h2><div class="table"><table><thead><tr><th>Date</th><th>Mode</th><th class="num">Amount</th><th class="num">To interest</th><th class="num">To principal</th><th class="num">Principal left</th><th>Note</th><th class="no-print"></th></tr></thead><tbody>
   ${l.ledger.map(p => `<tr><td>${dt(p.date)}</td><td>${esc(p.mode)}</td><td class="num">${rs(p.amount)}</td><td class="num">${rs(p.to_interest)}</td><td class="num">${rs(p.to_principal)}</td><td class="num">${rs(p.balance)}</td><td>${esc(p.note)}</td><td class="no-print"><button class="btn danger small" data-pay="${p.id}">Delete</button></td></tr>`).join('') || '<tr><td colspan="8">No payments yet.</td></tr>'}</tbody></table></div></div>
