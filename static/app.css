@@ -873,23 +873,33 @@ body[data-theme="dark"] .empty{color:#a9bad1!important}
 
 /* Sidebar control belongs at the top edge: compact arrow, not a bottom button */
 @media(min-width:900px){
-  #root .sfdc-nav.bank-nav{padding-top:60px!important}
+  #root .sfdc-nav.bank-nav{padding-top:66px!important}
   #root .sfdc-nav-meta{
-    position:absolute!important;top:12px!important;bottom:auto!important;
-    left:auto!important;right:12px!important;
-    width:34px!important;height:34px!important;min-height:34px!important;
+    position:absolute!important;top:14px!important;bottom:auto!important;
+    left:auto!important;right:14px!important;
+    width:42px!important;height:42px!important;min-height:42px!important;
     margin:0!important;padding:0!important;
     display:grid!important;place-items:center!important;
-    border-radius:50%!important;border:1px solid #ffffff55!important;
-    background:#16427f!important;box-shadow:none!important;
+    border-radius:13px!important;border:1px solid #ffffff55!important;
+    background:#174781!important;color:#fff!important;
+    box-shadow:0 4px 12px #041a3b30!important;
+    transition:background .16s ease,border-color .16s ease,transform .16s ease!important;
   }
+  #root .sfdc-nav-meta:hover{background:#2360a8!important;border-color:#ffffffa0!important;transform:translateY(-1px)}
+  #root .sfdc-nav-meta:focus-visible{outline:3px solid #8bc5ff!important;outline-offset:3px!important}
   #root .sfdc-nav-meta .sidebar-toggle-arrow{
-    width:100%!important;height:100%!important;flex:0 0 100%!important;
-    font-size:23px!important;line-height:1!important;
+    display:grid!important;place-items:center!important;width:24px!important;height:24px!important;
+    flex:0 0 24px!important;font-size:0!important;line-height:1!important;
+  }
+  #root .sfdc-nav-meta .sidebar-toggle-arrow svg{
+    display:block!important;width:24px!important;height:24px!important;overflow:visible!important;
+    fill:none!important;stroke:currentColor!important;stroke-width:2.5!important;
+    stroke-linecap:round!important;stroke-linejoin:round!important;
+    transition:transform .18s ease!important;
   }
   #root .sfdc-nav-meta .sidebar-toggle-text{display:none!important}
-  #root.sidebar-collapsed .sfdc-nav-meta{left:19px!important;right:auto!important;width:34px!important;margin:0!important}
-  #root.sidebar-collapsed .sfdc-nav-meta .sidebar-toggle-arrow{font-size:23px!important}
+  #root.sidebar-collapsed .sfdc-nav-meta{left:17px!important;right:auto!important;width:42px!important;margin:0!important}
+  #root.sidebar-collapsed .sfdc-nav-meta .sidebar-toggle-arrow svg{transform:rotate(180deg)!important}
 }
 /* Mobile keeps the header + slide-out left navigation; no bottom tab bar */
 @media(max-width:899px){
