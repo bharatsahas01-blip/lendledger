@@ -467,10 +467,11 @@ async function dailyTransactions(main) {
   const debits = records.filter(x => x.type === 'debit');
   const creditTotal = credits.reduce((s,x) => s + Number(x.amount||0), 0);
   const debitTotal = debits.reduce((s,x) => s + Number(x.amount||0), 0);
-  const bankNames = [...new Set(banks.map(b=>b.bank_name))].sort((a,b)=>a.localeCompare(b));
-  const savingTypes = [...new Set(['RD','Gold','PPF','FD','Mutual Fund','Other',...banks.map(b=>b.saving_type).filter(Boolean)])].sort((a,b)=>a.localeCompare(b));
-  const bankOptions = '<option value="">Select bank</option>' + bankNames.map(n=>'<option value="'+esc(n)+'">'+esc(n)+'</option>').join('');
-  const savingOptions = '<option value="">None / Cash</option>' + savingTypes.map(n=>'<option value="'+esc(n)+'">'+esc(n)+'</option>').join('');
+  // Select the actual saved account by ID. Bank name + saving type text matching
+  // was brittle (case/spacing differences could reject an account that already exists).
+  const bankOptions = '<option value="">Select bank / saving account</option>' + banks
+    .slice().sort((a,b)=>(String(a.bank_name)+' '+String(a.saving_type||'')).localeCompare(String(b.bank_name)+' '+String(b.saving_type||'')))
+    .map(b=>'<option value="'+String(b.id)+'">'+esc(b.bank_name+(b.saving_type?' · '+b.saving_type:' · Cash'))+'</option>').join('');
   const categories = ['Interest Payment','Principal Repayment','Commercial Loan','Bills','Saving','Others'];
   main.innerHTML = '<div class="bar"><h1>Daily transactions <small>Cash-in / cash-out by bank</small></h1><button class="btn alt" id="dailyPdf">Export PDF</button></div>' +
     '<div class="kpis">' + kpi('Total credit', rs(creditTotal), credits.length + ' entries', 'rev') + kpi('Total debit', rs(debitTotal), debits.length + ' entries', 'due') + '</div>' +
@@ -480,7 +481,7 @@ async function dailyTransactions(main) {
     '<label>Date<input name="date" type="date" value="' + today() + '" required max="' + today() + '"></label>' +
     '<label>Name<input name="name" maxlength="100" required></label>' +
     '<label>Phone<input name="phone" type="tel" maxlength="20"></label>' +
-    (isSrinvasRole ? '<input type="hidden" name="bank_id" value="">' : '<label>Bank Name<select name="bank_name" id="txBankName" required '+(banks.length?'':'disabled')+'>'+bankOptions+'</select></label><label>Saving Type<select name="saving_type" id="txSavingType" '+(banks.length?'':'disabled')+'>'+savingOptions+'</select></label><input type="hidden" name="bank_id" value="">') +
+    (isSrinvasRole ? '<input type="hidden" name="bank_id" value="">' : '<label>Bank / saving account<select name="bank_id" id="txBankAccount" required '+(banks.length?'':'disabled')+'>'+bankOptions+'</select></label>') +
     '<label>Amount (₹)<input name="amount" type="number" min="0.01" step="0.01" required></label>' +
     '<label>Type<select name="type" required><option value="credit">CR · Credit</option><option value="debit">DR · Debit</option></select></label>' +
     '<label>Category<select name="category" required>'+categories.map(x=>'<option value="'+esc(x)+'">'+esc(x)+'</option>').join('')+'</select></label>' +
@@ -495,12 +496,14 @@ async function dailyTransactions(main) {
     const summary = '<span>Total credit: <b>'+rs(creditTotal)+'</b></span><span>Total debit: <b>'+rs(debitTotal)+'</b></span><span>Net: <b>'+rs(creditTotal-debitTotal)+'</b></span><span>Entries: <b>'+records.length+'</b></span>';
     openPrintableReport('Daily transactions report', 'Bank-mapped cash-in / cash-out ledger', table, summary);
   };
-  if (!isSrinvasRole) {
-    const txBank = $('#txBankName'), txSaving = $('#txSavingType');
-    const setAccount = () => { const hit = banks.find(b => b.bank_name === txBank.value && (b.saving_type||'') === txSaving.value); $('input[name="bank_id"]', $('#dailyForm')).value = hit ? String(hit.id) : ''; };
-    txBank.onchange = setAccount; txSaving.onchange = setAccount;
-  }
-  submit($('#dailyForm'), async v => { if (!isSrinvasRole) { const hit = banks.find(b => b.bank_name === v.bank_name && (b.saving_type||'') === v.saving_type); if (!hit) throw new Error('This Bank Name + Saving Type account is not set up yet. Add it in Cash & Banks first.'); v.bank_id = String(hit.id); delete v.bank_name; delete v.saving_type; } else v.bank_id = ''; await call('daily-transactions', 'POST', v); toast('Transaction saved'); await dailyTransactions(main); });
+  submit($('#dailyForm'), async v => {
+    if (!isSrinvasRole) {
+      const hit = banks.find(b => String(b.id) === String(v.bank_id));
+      if (!hit) throw new Error('Select an existing bank / saving account from the list. To create a new account, add it once in Cash & Banks.');
+      v.bank_id = String(hit.id);
+    } else v.bank_id = '';
+    await call('daily-transactions', 'POST', v); toast('Transaction saved'); await dailyTransactions(main);
+  });
   document.querySelectorAll('[data-tx]').forEach(b => b.onclick = safely(async () => { if (confirm('Delete this transaction?')) { await call('daily-transactions/' + b.dataset.tx, 'DELETE'); await dailyTransactions(main); toast('Transaction deleted'); } }));
 }
 async function financeOverview(main) {
