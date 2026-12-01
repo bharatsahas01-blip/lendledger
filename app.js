@@ -117,6 +117,8 @@ function cleanLoan(d) {
     name: text(d, 'name', 100, true, 'Borrower name'), phone: phone(d, 'phone', 'Phone', true),
     followup: d.followup ? day(d.followup, 'Next follow-up date') : '',
     daily_interest_enabled: d.daily_interest_enabled === undefined ? 1 : (['true','1','on','yes'].includes(String(d.daily_interest_enabled).toLowerCase()) ? 1 : 0),
+    bank_name: choice(d, 'bank_name', ['SBI','KOTAK','ICICI','AXIS','CASH']),
+    money_type: choice(d, 'money_type', ['Interest','Lend','Saving']),
     address: text(d, 'address', 300), principal: money(d, 'principal', 'Principal'), roi, tenure, start,
     period: choice(d, 'period', ['month', 'year', 'once']), method: choice(d, 'method', ['reducing', 'flat']),
     collateral_type: text(d, 'collateral_type', 40) || 'None', collateral_desc: text(d, 'collateral_desc', 300),
