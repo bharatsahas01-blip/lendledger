@@ -1055,3 +1055,48 @@ body[data-theme="dark"] .empty{color:#a9bad1!important}
 }
 .sfdc-global-header .sfdc-header-right #notificationBell .notification-count[hidden]{display:none!important}
 .sfdc-global-header .notification-panel{z-index:999999!important}
+
+
+/* Monthly interest collection comparison and borrower shortfall drill-down */
+.interest-collection-widget{margin:0 0 24px;background:#fff;border:1px solid #dce7f4;border-radius:16px;overflow:hidden;box-shadow:0 3px 12px #15365b08}
+.interest-collection-summary{width:100%;display:grid;grid-template-columns:minmax(230px,1.5fr) minmax(180px,1fr) minmax(110px,.65fr);align-items:center;gap:16px;padding:19px 22px;border:0;background:transparent;color:inherit;text-align:left;cursor:pointer;position:relative}
+.interest-collection-summary:hover{background:#f8fbff}
+.interest-collection-summary:focus-visible{outline:3px solid #7bb6ff;outline-offset:-3px}
+.interest-collection-heading{display:flex;align-items:center;gap:12px;min-width:0}
+.interest-collection-heading>span:last-child{display:flex;flex-direction:column;gap:4px;min-width:0}
+.interest-collection-heading b{font-size:14px;color:#1d3654}
+.interest-collection-heading small,.interest-collection-numbers small,.interest-collection-pending small{font-size:11px;color:#8392a7}
+.interest-collection-numbers{display:flex;align-items:center;gap:12px}
+.interest-collection-numbers>span:not(.interest-collection-divider){display:flex;flex-direction:column;gap:5px}
+.interest-collection-numbers b{font-size:19px;color:#1d3654;font-variant-numeric:tabular-nums}
+.interest-collection-divider{color:#aab8c9;font-size:19px}
+.interest-collection-pending{display:flex;flex-direction:column;gap:5px}
+.interest-collection-pending b{font-size:20px;color:#d84952;font-variant-numeric:tabular-nums}
+.interest-collection-progress{grid-column:1/3;display:block;height:7px;background:#edf2f8;border-radius:999px;overflow:hidden}
+.interest-collection-progress i{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#2bb2a0,#138c82);transition:width .2s ease}
+.interest-collection-percent{grid-column:3;display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11px;color:#6d829c}
+.interest-collection-summary .account-chevron{font-size:21px;transition:transform .18s ease}
+.interest-collection-summary.is-open .account-chevron{transform:rotate(90deg)}
+.interest-collection-detail{border-top:1px solid #e8eef6;padding:20px 22px 22px}
+.interest-collection-detail-head{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:15px}
+.interest-collection-detail-head h3{font-size:15px;color:#203751;margin:0 0 4px}
+.interest-collection-detail-head p{font-size:11px;color:#8392a7;margin:0}
+.interest-collection-detail-head label{display:flex;align-items:center;gap:8px;font-size:12px;color:#71839b;white-space:nowrap}
+.interest-collection-detail-head select{border:1px solid #d4e1f1;border-radius:9px;padding:9px 12px;background:#fff;color:#203751;font:inherit;min-width:150px}
+.interest-collection-detail-summary{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:14px}
+.interest-collection-detail-summary>span{display:flex;align-items:center;gap:7px;padding:9px 12px;background:#f3f7fc;border-radius:9px;color:#7a8ca4;font-size:11px}
+.interest-collection-detail-summary b{color:#203751;font-size:12px;font-variant-numeric:tabular-nums}
+.interest-shortfall{color:#d84952}
+.interest-no-offenders{text-align:center!important;color:#1d9a83;padding:24px!important}
+@media(max-width:720px){
+  .interest-collection-summary{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;padding:16px}
+  .interest-collection-heading{grid-column:1/3}
+  .interest-collection-numbers{grid-column:1}
+  .interest-collection-pending{grid-column:2}
+  .interest-collection-progress{grid-column:1/3}
+  .interest-collection-percent{grid-column:1/3}
+  .interest-collection-detail{padding:16px}
+  .interest-collection-detail-head{align-items:flex-start;flex-direction:column}
+  .interest-collection-detail-head label{width:100%;justify-content:space-between}
+  .interest-collection-detail-head select{flex:1}
+}
