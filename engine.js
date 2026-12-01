@@ -51,7 +51,7 @@ function evaluate(loan, payments, today, accrueThrough = today) {
       c.lateLastDate = until;
       return;
     }
-    if (!c.baseUnpaid || !c.lateBase) return;
+    if (!c.dailyActive || !c.baseUnpaid || !c.lateBase) return;
     const days = Math.max(0, daysBetween(c.lateLastDate, until));
     if (!days) return;
     const den = daysInDueMonth(c.due);
@@ -70,12 +70,25 @@ function evaluate(loan, payments, today, accrueThrough = today) {
       const base = method === 'flat' ? (outstanding > 0 || period === 'once' ? principal : 0) : outstanding;
       const amount = charge(base, roi, period);
       if (amount) {
+        // Daily overdue interest is only for the current monthly billing cycle.
+        // When the next monthly interest is billed, waive any unpaid daily accrual
+        // from the previous cycle; older monthly principal-interest bills remain due.
+        for (const prior of charges) {
+          if (prior.lateUnpaid > 0) {
+            prior.unpaid = Math.max(0, prior.unpaid - prior.lateUnpaid);
+            prior.lateCharged = Math.max(0, prior.lateCharged - prior.lateUnpaid);
+            prior.lateUnpaid = 0;
+          }
+          prior.lateBase = 0;
+          prior.dailyActive = false;
+          prior.lateLastDate = cd;
+        }
         const used = Math.min(credit, amount);
         credit -= used;
         const baseUnpaid = amount - used;
         charges.push({ due: cd, base, amount, unpaid: baseUnpaid, baseUnpaid,
           daily_interest_per_day: amount / daysInDueMonth(cd) / 100,
-          lateBase: baseUnpaid, lateUnpaid: 0, lateCharged: 0, lateLastDate: cd });
+          lateBase: baseUnpaid, lateUnpaid: 0, lateCharged: 0, lateLastDate: cd, dailyActive: true });
       }
       cycle++;
       continue;
