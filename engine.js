@@ -44,7 +44,7 @@ function evaluate(loan, payments, today, accrueThrough = today) {
   // Simple daily overdue interest on unpaid monthly interest: monthly charge / actual
   // calendar days in its due month. Accrued late interest does not itself compound.
   const accrueLate = (c, until) => {
-    if (!c.baseUnpaid || !c.lateBase || !until || until <= c.lateLastDate) return;
+    if (loan.daily_interest_enabled === false || loan.daily_interest_enabled === 0 || loan.daily_interest_enabled === '0' || !c.baseUnpaid || !c.lateBase || !until || until <= c.lateLastDate) return;
     const days = Math.max(0, daysBetween(c.lateLastDate, until));
     if (!days) return;
     const den = daysInDueMonth(c.due);
@@ -67,6 +67,7 @@ function evaluate(loan, payments, today, accrueThrough = today) {
         credit -= used;
         const baseUnpaid = amount - used;
         charges.push({ due: cd, base, amount, unpaid: baseUnpaid, baseUnpaid,
+          daily_interest_per_day: amount / daysInDueMonth(cd) / 100,
           lateBase: baseUnpaid, lateUnpaid: 0, lateCharged: 0, lateLastDate: cd });
       }
       cycle++;
@@ -167,7 +168,10 @@ function evaluate(loan, payments, today, accrueThrough = today) {
     cover_pct: pct(interestPaid, principal), to_breakeven: Math.max(principal - interestPaid, 0),
     beyond_breakeven: Math.max(interestPaid - principal, 0), net_cash: principalPaid + interestPaid - principal,
     next_date: nextDate, next_amount: nextAmount,
-    month_interest: monthInterest, current_unbilled: currentUnbilled, fallen, fallen_paid: fallen - fallenUnpaid, charges, ledger,
+    month_interest: monthInterest,
+    daily_interest_rate: monthInterest / daysInDueMonth(today) / 100,
+    daily_interest_enabled: loan.daily_interest_enabled !== false && loan.daily_interest_enabled !== 0 && loan.daily_interest_enabled !== '0',
+    current_unbilled: currentUnbilled, fallen, fallen_paid: fallen - fallenUnpaid, charges, ledger,
   };
 }
 
