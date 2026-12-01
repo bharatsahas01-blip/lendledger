@@ -293,6 +293,16 @@ function overview(main) {
       </div>
       <div class="hero-decoration" aria-hidden="true"><span></span><span></span><span></span></div>
     </section>
+    <section class="central-money-widget">
+      <div class="central-money-head"><div><div class="eyebrow">CENTRAL MONEY TRACKER</div><h2>Money dashboard</h2><p>Total principal given · allocation by purpose and bank</p></div><button class="btn" id="money-add-loan">＋ New loan</button></div>
+      <div class="central-money-total"><span>Total principal given</span><b>${rs(principal)}</b><small>All loan records, grouped by bank and purpose</small></div>
+      <div class="central-money-grid">
+        <div><span>Interest</span><b>${rs(data.loans.filter(x=>(x.money_type||'Lend')==='Interest').reduce((a,x)=>a+x.principal,0))}</b></div>
+        <div><span>Lend</span><b>${rs(data.loans.filter(x=>(x.money_type||'Lend')==='Lend').reduce((a,x)=>a+x.principal,0))}</b></div>
+        <div><span>Saving</span><b>${rs(data.loans.filter(x=>(x.money_type||'Lend')==='Saving').reduce((a,x)=>a+x.principal,0))}</b></div>
+      </div>
+      <div class="central-money-banks"><h3>Bank-wise principal</h3><div class="central-money-banklist">${['SBI','KOTAK','ICICI','AXIS','CASH'].map(bank=>{const total=data.loans.filter(x=>(x.bank_name||'CASH')===bank).reduce((a,x)=>a+x.principal,0);return '<div class="central-money-bank"><span>'+bank+'</span><b>'+rs(total)+'</b></div>';}).join('')}</div></div>
+    </section>
     <div class="section-heading"><div><h2>At a glance</h2><p>Key portfolio indicators</p></div><span class="section-chip">LIVE SUMMARY</span></div>
     <div class="bank-metrics">
       <div class="metric-card"><div class="metric-top"><span class="metric-icon teal">↗</span><span class="metric-label">Interest received this month</span></div><b>${rs(data.months[data.months.length-1].interest)}</b><small>${change(data.months[data.months.length-1].interest, data.months[data.months.length-2].interest)} vs last month</small></div>
@@ -348,6 +358,7 @@ function overview(main) {
   $('#add').onclick = () => loanForm();
   $('#hero-add').onclick = () => loanForm();
   $('#quick-tx').onclick = () => { location.hash = 'daily-transactions'; };
+  $('#money-add-loan').onclick = () => loanForm();
 }
 
 function openPrintableReport(title, subtitle, tableHtml, summaryHtml = '') {
@@ -413,13 +424,14 @@ function borrowers(main) {
 }
 const today = () => new Date(Date.now() + 5.5 * 36e5).toISOString().slice(0, 10);
 function loanForm(l) {
-  const v = l || {period: 'month', method: 'reducing', tenure: 12, start: today(), collateral_type: 'None'};
+  const v = l || {period: 'month', method: 'reducing', tenure: 12, start: today(), collateral_type: 'None', bank_name: 'CASH', money_type: 'Lend'};
   const amt = x => x ? x / 100 : '';
   const input = (name, label, attrs = '', val = v[name]) => `<label>${label}<input name="${name}" value="${esc(val)}" ${attrs}></label>`;
   const select = (name, label, opts) => `<label>${label}<select name="${name}">${opts.map(([k, n]) => `<option value="${k}" ${v[name] === k ? 'selected' : ''}>${n}</option>`).join('')}</select></label>`;
   const form = modal(l ? 'Edit ' + l.code : 'New loan', `<div class="fields">
   ${input('name', 'Borrower name *', 'required maxlength="100"')}${input('phone', 'Phone *', 'required type="tel"')}
   ${input('principal', 'Principal given (₹) *', 'required type="number" min="1" step="0.01"', amt(v.principal))}${input('roi', v.period === 'month' ? 'ROI (% per month) *' : v.period === 'year' ? 'ROI (% per year) *' : 'ROI (% one-time) *', 'required type="number" min="0" max="200" step="0.01"')}
+  ${select('bank_name', 'Bank account *', ['SBI','KOTAK','ICICI','AXIS','CASH'].map(x => [x, x]))}${select('money_type', 'Money purpose *', ['Interest','Lend','Saving'].map(x => [x, x]))}
   ${input('start', 'Start date *', `required type="date" max="${today()}"`)}${input('followup', 'Follow-up date (manual)', 'type="date"')}
   ${select('collateral_type', 'Collateral', ['None', 'Gold', 'Property', 'Vehicle', 'Document', 'Cheque', 'Other'].map(x => [x, x]))}
   ${input('guarantor_name', 'Guarantor name', 'maxlength="100"')}${input('guarantor_phone', 'Guarantor phone', 'type="tel"')}
