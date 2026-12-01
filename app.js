@@ -516,7 +516,8 @@ async function api(req, method, url, body, headers) {
     const loan = await getLoan(uid, Number(q[1]));
     const d = day(body.date, 'Payment date');
     if (d > today() || d < loan.start) throw bad('Payment date must be between the start date and today.');
-    return quote(loan, await getPayments(loan.id), d, money(body, 'principal', 'Principal', 0));
+    const quoteLoan = body.daily_interest_enabled === undefined ? loan : { ...loan, daily_interest_enabled: ['true','1','on','yes'].includes(String(body.daily_interest_enabled).toLowerCase()) ? 1 : 0 };
+    return quote(quoteLoan, await getPayments(loan.id), d, money(body, 'principal', 'Principal', 0));
   }
 
   const m = /^\/api\/loans\/(\d{1,12})(\/payments(?:\/(\d{1,12}))?)?$/.exec(url);
@@ -545,6 +546,11 @@ async function api(req, method, url, body, headers) {
       if (String(body.interest ?? '').trim() === '') throw bad('Interest is required. Enter 0 only when no interest is due.');
       const interest = money(body, 'interest', 'Interest', 0), principal = money(body, 'principal', 'Principal', 0);
       if (!interest && !principal) throw bad('Enter the interest or principal received.');
+      // Record-payment dropdown saves this borrower-specific exception for future accruals.
+      if (body.daily_interest_enabled !== undefined) {
+        loan.daily_interest_enabled = ['true','1','on','yes'].includes(String(body.daily_interest_enabled).toLowerCase()) ? 1 : 0;
+        await run('UPDATE loans SET daily_interest_enabled=? WHERE id=? AND user_id=?', loan.daily_interest_enabled, lid, uid);
+      }
       const { required } = quote(loan, await getPayments(lid), d, principal);
       if (interest < required) {
         throw bad(`Collect interest of Rs ${(required / 100).toFixed(2)} before taking principal on this date.`);
