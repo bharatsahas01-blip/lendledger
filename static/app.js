@@ -421,7 +421,6 @@ function loanForm(l) {
   ${input('name', 'Borrower name *', 'required maxlength="100"')}${input('phone', 'Phone *', 'required type="tel"')}
   ${input('principal', 'Principal given (₹) *', 'required type="number" min="1" step="0.01"', amt(v.principal))}${input('roi', v.period === 'month' ? 'ROI (% per month) *' : v.period === 'year' ? 'ROI (% per year) *' : 'ROI (% one-time) *', 'required type="number" min="0" max="200" step="0.01"')}
   ${input('start', 'Start date *', `required type="date" max="${today()}"`)}${input('followup', 'Follow-up date (manual)', 'type="date"')}
-  <div class="wide daily-interest-setting"><input type="hidden" name="daily_interest_enabled" value="false"><label class="daily-interest-toggle"><input type="checkbox" name="daily_interest_enabled" value="true" ${v.daily_interest_enabled === undefined || v.daily_interest_enabled === 1 || v.daily_interest_enabled === true || v.daily_interest_enabled === "1" || v.daily_interest_enabled === "true" ? "checked" : ""}><span><b>Apply daily overdue interest</b><small>Turn off to charge only the scheduled monthly interest. No daily late interest will accrue for this loan.</small></span></label><div class="daily-interest-rate-preview" id="dailyInterestRatePreview"></div></div>
   ${select('collateral_type', 'Collateral', ['None', 'Gold', 'Property', 'Vehicle', 'Document', 'Cheque', 'Other'].map(x => [x, x]))}
   ${input('guarantor_name', 'Guarantor name', 'maxlength="100"')}${input('guarantor_phone', 'Guarantor phone', 'type="tel"')}
   <div class="wide">${input('address', 'Borrower address', 'maxlength="300"')}</div><div class="wide">${input('notes', 'Notes', 'maxlength="1000"')}</div></div><div class="preview" id="pv"></div>
@@ -431,16 +430,14 @@ function loanForm(l) {
     const p = +form.principal.value, r = +form.roi.value, per = form.period.value;
     const i = p * r / 100 / (per === 'year' ? 12 : 1);
     $('#pv', form).textContent = p && r ? `Interest on the full principal: ${rs(Math.round(i * 100))} ${per === 'once' ? 'once' : 'per month'}.` : 'Enter principal and ROI to preview interest.';
-    const monthDays = new Date(new Date().getFullYear(), new Date().getMonth()+1, 0).getDate();
-    const daily = i / monthDays;
-    $('#dailyInterestRatePreview', form).textContent = $('input[type="checkbox"][name="daily_interest_enabled"]', form).checked
-      ? `Estimated late interest: ${rs(Math.round(daily * 100))} per day (monthly interest ÷ ${monthDays} days). Actual accrual uses unpaid interest and the due month’s calendar days.`
-      : 'Daily late interest is disabled for this loan. Scheduled monthly interest still applies.';
+
   };
   form.oninput = preview; preview();
 }
 function paymentForm(l) {
+  const dailyEnabled = !(l.daily_interest_enabled === false || l.daily_interest_enabled === 0 || l.daily_interest_enabled === '0');
   const form = modal('Record payment · ' + l.code, `<p>Principal left <b>${rs(l.outstanding)}</b> · monthly interest <b>${rs(l.month_interest)}</b> · billed unpaid <b>${rs(l.interest_due)}</b></p><div class="fields">
+    <label class="wide">Daily overdue interest exception<select name="daily_interest_enabled" id="paymentDailyInterestMode"><option value="1" ${dailyEnabled ? 'selected' : ''}>Apply daily overdue interest</option><option value="0" ${!dailyEnabled ? 'selected' : ''}>Exception — monthly interest only (daily interest ₹0)</option></select></label>
     <label>Interest received (₹) *<input name="interest" type="number" min="0" step="0.01" required></label>
     <label>Principal received (₹)<input name="principal" type="number" min="0" step="0.01" placeholder="0"></label>
     <label>Date<input name="date" type="date" value="${today()}" min="${l.start}" max="${today()}" required></label>
@@ -451,7 +448,7 @@ function paymentForm(l) {
   const refresh = async () => {
     const turn = ++latest;
     try {
-      const q = await call(`loans/${l.id}/quote`, 'POST', {date: form.date.value, principal: form.principal.value || 0});
+      const q = await call(`loans/${l.id}/quote`, 'POST', {date: form.date.value, principal: form.principal.value || 0, daily_interest_enabled: form.daily_interest_enabled.value});
       if (turn !== latest) return;
       outstanding = q.outstanding;
       // Suggest the compulsory amount until the user types their own.
@@ -463,6 +460,7 @@ function paymentForm(l) {
   };
   form.interest.oninput = () => { typed = true; };
   form.principal.oninput = form.date.onchange = refresh;
+  form.daily_interest_enabled.onchange = () => { typed = false; refresh(); };
   $('#full', form).onclick = async () => { await refresh(); form.principal.value = outstanding / 100; typed = false; await refresh(); };
   refresh();
 }
