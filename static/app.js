@@ -271,6 +271,8 @@ function overview(main) {
   const principal = data.loans.reduce((sum, l) => sum + l.principal, 0);
   const rate = principal ? data.loans.reduce((sum, l) => sum + l.principal * monthlyRateEquivalent(l), 0) / principal : 0;
   const monthlyEstimate = data.loans.reduce((sum, l) => sum + monthlyInterestEstimate(l), 0);
+  const interestMonths = data.interestComparison || [];
+  const selectedInterestMonth = interestMonths.find(m => m.month === data.today.slice(0, 7)) || interestMonths[interestMonths.length - 1] || {month:data.today.slice(0,7),expected:0,collected:0,pending:0,collection_pct:0,loans:[]};
   const netCollected = t.interest_paid - t.interest_due;
   main.innerHTML = `
     <div class="bank-page-head">
@@ -298,6 +300,22 @@ function overview(main) {
       <div class="metric-card"><div class="metric-top"><span class="metric-icon amber">⌁</span><span class="metric-label">Interest receivable</span></div><b>${rs(t.interest_due)}</b><small>${rs(t.overdue_amount)} currently overdue</small></div>
       <div class="metric-card"><div class="metric-top"><span class="metric-icon violet">％</span><span class="metric-label">Weighted monthly ROI</span></div><b>${rate.toFixed(2)}%</b><small>${rs(monthlyEstimate)} estimated interest / month</small></div>
     </div>
+    <section class="interest-collection-widget">
+      <button type="button" class="interest-collection-summary" id="interestCollectionToggle" aria-expanded="false">
+        <span class="interest-collection-heading"><span class="metric-icon teal">₹</span><span><b>Interest collected vs expected</b><small>\${monthName(selectedInterestMonth.month)} · monthly interest collection</small></span></span>
+        <span class="interest-collection-numbers"><span><small>Collected</small><b>\${rs(selectedInterestMonth.collected)}</b></span><span class="interest-collection-divider">/</span><span><small>Expected</small><b>\${rs(selectedInterestMonth.expected)}</b></span></span>
+        <span class="interest-collection-pending"><small>Pending</small><b>\${rs(selectedInterestMonth.pending)}</b></span>
+        <span class="interest-collection-progress"><i style="width:\${Math.min(100,Math.max(0,selectedInterestMonth.collection_pct))}%"></i></span>
+        <span class="interest-collection-percent">\${selectedInterestMonth.collection_pct.toFixed(1)}% collected <span class="account-chevron">›</span></span>
+      </button>
+      <div class="interest-collection-detail" id="interestCollectionDetail" hidden>
+        <div class="interest-collection-detail-head"><div><h3>Monthly interest shortfall</h3><p>Borrowers who paid less than the interest expected for the selected month</p></div>
+          <label>Month <select id="interestCollectionMonth">\${interestMonths.slice().reverse().map(m=>'<option value="'+m.month+'" '+(m.month===selectedInterestMonth.month?'selected':'')+'>'+esc(monthName(m.month))+'</option>').join('')}</select></label>
+        </div>
+        <div class="interest-collection-detail-summary" id="interestCollectionTotals"></div>
+        <div class="table scroll"><table><thead><tr><th>Borrower</th><th>Loan ID</th><th class="num">Expected</th><th class="num">Collected</th><th class="num">Pending</th></tr></thead><tbody id="interestCollectionRows"></tbody></table></div>
+      </div>
+    </section>
     <div class="section-heading"><div><h2>Portfolio insights</h2><p>Collections, repayments and risk distribution</p></div></div>
     <div class="bank-insights-grid">
       <div class="bank-panel bank-chart-panel"><div class="panel-heading"><div><h3>Money movement</h3><p>Monthly disbursement and repayments</p></div><span class="panel-period">12 MONTHS</span></div>${chart(data.months)}</div>
@@ -310,6 +328,23 @@ function overview(main) {
     <div class="section-heading"><div><h2>Collection reports</h2><p>Interest performance over time</p></div><span class="section-chip">MONTHLY & QUARTERLY</span></div>
     ${report(data)}
   `;
+  const interestToggle = $('#interestCollectionToggle');
+  const interestDetail = $('#interestCollectionDetail');
+  const interestMonthSelect = $('#interestCollectionMonth');
+  const renderInterestShortfall = monthKey => {
+    const m = interestMonths.find(x => x.month === monthKey) || selectedInterestMonth;
+    $('#interestCollectionTotals').innerHTML = '<span>Expected <b>'+rs(m.expected)+'</b></span><span>Collected <b>'+rs(m.collected)+'</b></span><span>Pending <b>'+rs(m.pending)+'</b></span><span>Collection <b>'+Number(m.collection_pct||0).toFixed(1)+'%</b></span>';
+    const offenders = (m.loans||[]).filter(x => x.expected > x.collected).sort((a,b)=>b.shortfall-a.shortfall || a.name.localeCompare(b.name));
+    $('#interestCollectionRows').innerHTML = offenders.map(x=>'<tr><td><a href="#loan/'+x.id+'"><b>'+esc(x.name)+'</b></a><small>'+esc(x.phone||'')+'</small></td><td>'+esc(x.code)+'</td><td class="num">'+rs(x.expected)+'</td><td class="num">'+rs(x.collected)+'</td><td class="num"><b class="interest-shortfall">'+rs(x.shortfall)+'</b></td></tr>').join('') || '<tr><td colspan="5" class="interest-no-offenders">No borrowers are below expected interest for this month.</td></tr>';
+  };
+  interestToggle.onclick = () => {
+    const open = interestDetail.hidden;
+    interestDetail.hidden = !open;
+    interestToggle.setAttribute('aria-expanded',String(open));
+    interestToggle.classList.toggle('is-open',open);
+    if(open) renderInterestShortfall(interestMonthSelect.value);
+  };
+  interestMonthSelect.onchange = () => renderInterestShortfall(interestMonthSelect.value);
   $('#add').onclick = () => loanForm();
   $('#hero-add').onclick = () => loanForm();
   $('#quick-tx').onclick = () => { location.hash = 'daily-transactions'; };
