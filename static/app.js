@@ -302,15 +302,15 @@ function overview(main) {
     </div>
     <section class="interest-collection-widget">
       <button type="button" class="interest-collection-summary" id="interestCollectionToggle" aria-expanded="false">
-        <span class="interest-collection-heading"><span class="metric-icon teal">₹</span><span><b>Interest collected vs expected</b><small>\${monthName(selectedInterestMonth.month)} · monthly interest collection</small></span></span>
-        <span class="interest-collection-numbers"><span><small>Collected</small><b>\${rs(selectedInterestMonth.collected)}</b></span><span class="interest-collection-divider">/</span><span><small>Expected</small><b>\${rs(selectedInterestMonth.expected)}</b></span></span>
-        <span class="interest-collection-pending"><small>Pending</small><b>\${rs(selectedInterestMonth.pending)}</b></span>
-        <span class="interest-collection-progress"><i style="width:\${Math.min(100,Math.max(0,selectedInterestMonth.collection_pct))}%"></i></span>
-        <span class="interest-collection-percent">\${selectedInterestMonth.collection_pct.toFixed(1)}% collected <span class="account-chevron">›</span></span>
+        <span class="interest-collection-heading"><span class="metric-icon teal">₹</span><span><b>Interest collected vs expected</b><small>${monthName(selectedInterestMonth.month)} · monthly interest collection</small></span></span>
+        <span class="interest-collection-numbers"><span><small>Collected</small><b>${rs(selectedInterestMonth.collected)}</b></span><span class="interest-collection-divider">/</span><span><small>Expected</small><b>${rs(selectedInterestMonth.expected)}</b></span></span>
+        <span class="interest-collection-pending"><small>Pending</small><b>${rs(selectedInterestMonth.pending)}</b></span>
+        <span class="interest-collection-progress"><i style="width:${Math.min(100,Math.max(0,selectedInterestMonth.collection_pct))}%"></i></span>
+        <span class="interest-collection-percent">${selectedInterestMonth.collection_pct.toFixed(1)}% collected <span class="account-chevron">›</span></span>
       </button>
       <div class="interest-collection-detail" id="interestCollectionDetail" hidden>
         <div class="interest-collection-detail-head"><div><h3>Monthly interest shortfall</h3><p>Borrowers who paid less than the interest expected for the selected month</p></div>
-          <label>Month <select id="interestCollectionMonth">\${interestMonths.slice().reverse().map(m=>'<option value="'+m.month+'" '+(m.month===selectedInterestMonth.month?'selected':'')+'>'+esc(monthName(m.month))+'</option>').join('')}</select></label>
+          <label>Month <select id="interestCollectionMonth">${interestMonths.slice().reverse().map(m=>'<option value="'+m.month+'" '+(m.month===selectedInterestMonth.month?'selected':'')+'>'+esc(monthName(m.month))+'</option>').join('')}</select></label>
         </div>
         <div class="interest-collection-detail-summary" id="interestCollectionTotals"></div>
         <div class="table scroll"><table><thead><tr><th>Borrower</th><th>Loan ID</th><th class="num">Expected</th><th class="num">Collected</th><th class="num">Pending</th></tr></thead><tbody id="interestCollectionRows"></tbody></table></div>
