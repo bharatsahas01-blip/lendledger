@@ -183,6 +183,19 @@ async function dashboard(uid) {
   for (const [, r] of items) for (const p of r.ledger) {
     if (p.to_interest) received[p.date.slice(0, 7)] = (received[p.date.slice(0, 7)] || 0) + p.to_interest;
   }
+  // Monthly scheduled interest vs actual interest allocated to payments in that month.
+  // Include loan-level rows so the dashboard can drill into individual shortfalls.
+  const interestComparison = months.map(m => {
+    const byLoan = items.map(([l, r]) => {
+      const expected = r.charges.filter(c => c.due.slice(0, 7) === m.month).reduce((sum, c) => sum + c.amount, 0);
+      const collected = r.ledger.filter(p => p.date.slice(0, 7) === m.month).reduce((sum, p) => sum + p.to_interest, 0);
+      return { id: l.id, code: l.code, name: l.name, phone: l.phone, expected, collected, shortfall: Math.max(expected - collected, 0) };
+    }).filter(x => x.expected > 0 || x.collected > 0);
+    const expected = byLoan.reduce((sum, x) => sum + x.expected, 0);
+    const collected = byLoan.reduce((sum, x) => sum + x.collected, 0);
+    return { month: m.month, expected, collected, pending: Math.max(expected - collected, 0),
+      collection_pct: expected ? pct(Math.min(collected, expected), expected) : 0, loans: byLoan };
+  });
   for (const [l, r] of items) {
     const m = index.get(l.start.slice(0, 7));
     if (m) m.given += l.principal;
@@ -191,7 +204,7 @@ async function dashboard(uid) {
       if (pm) { pm.principal += p.to_principal; pm.interest += p.to_interest; }
     }
   }
-  return { today: date, totals: t, buckets, months, received, loans: items.map(([l, r]) => view(l, r)) };
+  return { today: date, totals: t, buckets, months, received, interestComparison, loans: items.map(([l, r]) => view(l, r)) };
 }
 async function csvExport(uid) {
   const safe = v => /^[=+\-@\t\r]/.test(String(v)) ? "'" + v : String(v); // stop spreadsheet formula injection
