@@ -1100,3 +1100,13 @@ body[data-theme="dark"] .empty{color:#a9bad1!important}
   .interest-collection-detail-head label{width:100%;justify-content:space-between}
   .interest-collection-detail-head select{flex:1}
 }
+
+
+/* Per-loan daily overdue interest preference */
+.daily-interest-setting{border:1px solid #d9e6f5;border-radius:12px;background:#f7faff;padding:14px 16px;display:flex;flex-direction:column;gap:9px}
+.daily-interest-toggle{display:flex!important;align-items:flex-start;gap:11px;cursor:pointer;color:#1e3553!important;margin:0!important}
+.daily-interest-toggle input[type="checkbox"]{width:18px!important;height:18px!important;min-width:18px;margin:2px 0 0;accent-color:#1764d9}
+.daily-interest-toggle>span{display:flex;flex-direction:column;gap:4px}
+.daily-interest-toggle b{font-size:13px;font-weight:700}
+.daily-interest-toggle small{font-size:11px;line-height:1.5;color:#7a8ca4}
+.daily-interest-rate-preview{font-size:12px;line-height:1.5;color:#52708f;padding-left:29px}
