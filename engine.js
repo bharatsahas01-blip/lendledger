@@ -29,7 +29,7 @@ const bucket = d => d <= 0 ? 'Current' : d <= 30 ? 'SMA-0' : d <= 60 ? 'SMA-1' :
 const sum = (list, key) => list.reduce((t, x) => t + x[key], 0);
 const pct = (a, b) => Math.round(a * 10000 / b) / 100;
 
-function evaluate(loan, payments, today) {
+function evaluate(loan, payments, today, accrueThrough = today) {
   const { principal, roi, period, method, start, tenure } = loan;
   const maturity = period === 'once' ? addMonths(start, tenure) : null;
   const pays = [...payments].sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id);
@@ -114,8 +114,9 @@ function evaluate(loan, payments, today) {
     if (credit - chosen > limit) throw new LoanError('Payment is more than the amount payable on this loan.');
   }
 
-  // Accrue through the evaluation date for unpaid charges (no accrual after a future payment).
-  for (const c of charges) if (c.due < today) accrueLate(c, today);
+  // Accrue through the requested actual date. Dashboard month-end projections may
+  // include charges due later in the month, but must not accrue late fees into future days.
+  for (const c of charges) if (c.due < accrueThrough) accrueLate(c, accrueThrough);
   const interestPaid = sum(ledger, 'to_interest');
   const principalPaid = principal - outstanding;
   const interestDue = sum(charges, 'unpaid');
