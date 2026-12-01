@@ -1110,3 +1110,24 @@ body[data-theme="dark"] .empty{color:#a9bad1!important}
 .daily-interest-toggle b{font-size:13px;font-weight:700}
 .daily-interest-toggle small{font-size:11px;line-height:1.5;color:#7a8ca4}
 .daily-interest-rate-preview{font-size:12px;line-height:1.5;color:#52708f;padding-left:29px}
+
+
+/* Central money dashboard */
+.central-money-widget{background:#fff;border:1px solid #d9e5f4;border-radius:20px;padding:22px;margin:22px 0;box-shadow:0 8px 24px rgba(19,48,93,.06)}
+.central-money-head{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:18px}
+.central-money-head h2{margin:4px 0 6px;font-size:22px;color:#12306b}
+.central-money-head p{margin:0;color:#8092ad;font-size:13px}
+.central-money-total{background:linear-gradient(120deg,#0e2c66,#1a63d5);color:#fff;border-radius:16px;padding:20px 22px;display:flex;flex-direction:column;gap:7px}
+.central-money-total span{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#d7e6ff}
+.central-money-total b{font-size:32px;font-weight:800}
+.central-money-total small{font-size:12px;color:#d0e0fa}
+.central-money-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:14px 0}
+.central-money-grid>div{background:#f3f7fd;border:1px solid #e1eaf6;border-radius:13px;padding:15px;display:flex;flex-direction:column;gap:8px}
+.central-money-grid span{font-size:12px;color:#7d8eaa}
+.central-money-grid b{font-size:22px;color:#173a76}
+.central-money-banks h3{font-size:14px;color:#28476f;margin:12px 0}
+.central-money-banklist{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.central-money-bank{display:flex;flex-direction:column;gap:8px;padding:13px;border:1px solid #e1eaf6;border-radius:12px;background:#fff}
+.central-money-bank span{font-size:12px;color:#8092ad;font-weight:700}
+.central-money-bank b{font-size:16px;color:#18396f}
+@media(max-width:760px){.central-money-widget{padding:16px;margin:16px 0}.central-money-head{align-items:flex-start;flex-wrap:wrap}.central-money-head .btn{width:100%}.central-money-grid{grid-template-columns:1fr}.central-money-banklist{grid-template-columns:repeat(2,minmax(0,1fr))}.central-money-total b{font-size:27px}}
