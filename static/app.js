@@ -421,6 +421,7 @@ function loanForm(l) {
   ${input('name', 'Borrower name *', 'required maxlength="100"')}${input('phone', 'Phone *', 'required type="tel"')}
   ${input('principal', 'Principal given (₹) *', 'required type="number" min="1" step="0.01"', amt(v.principal))}${input('roi', v.period === 'month' ? 'ROI (% per month) *' : v.period === 'year' ? 'ROI (% per year) *' : 'ROI (% one-time) *', 'required type="number" min="0" max="200" step="0.01"')}
   ${input('start', 'Start date *', `required type="date" max="${today()}"`)}${input('followup', 'Follow-up date (manual)', 'type="date"')}
+  <div class="wide daily-interest-setting"><input type="hidden" name="daily_interest_enabled" value="false"><label class="daily-interest-toggle"><input type="checkbox" name="daily_interest_enabled" value="true" ${v.daily_interest_enabled === undefined || v.daily_interest_enabled === 1 || v.daily_interest_enabled === true || v.daily_interest_enabled === "1" || v.daily_interest_enabled === "true" ? "checked" : ""}><span><b>Apply daily overdue interest</b><small>Turn off to charge only the scheduled monthly interest. No daily late interest will accrue for this loan.</small></span></label><div class="daily-interest-rate-preview" id="dailyInterestRatePreview"></div></div>
   ${select('collateral_type', 'Collateral', ['None', 'Gold', 'Property', 'Vehicle', 'Document', 'Cheque', 'Other'].map(x => [x, x]))}
   ${input('guarantor_name', 'Guarantor name', 'maxlength="100"')}${input('guarantor_phone', 'Guarantor phone', 'type="tel"')}
   <div class="wide">${input('address', 'Borrower address', 'maxlength="300"')}</div><div class="wide">${input('notes', 'Notes', 'maxlength="1000"')}</div></div><div class="preview" id="pv"></div>
@@ -430,6 +431,11 @@ function loanForm(l) {
     const p = +form.principal.value, r = +form.roi.value, per = form.period.value;
     const i = p * r / 100 / (per === 'year' ? 12 : 1);
     $('#pv', form).textContent = p && r ? `Interest on the full principal: ${rs(Math.round(i * 100))} ${per === 'once' ? 'once' : 'per month'}.` : 'Enter principal and ROI to preview interest.';
+    const monthDays = new Date(new Date().getFullYear(), new Date().getMonth()+1, 0).getDate();
+    const daily = i / monthDays;
+    $('#dailyInterestRatePreview', form).textContent = form.daily_interest_enabled.checked
+      ? `Estimated late interest: ${rs(Math.round(daily * 100))} per day (monthly interest ÷ ${monthDays} days). Actual accrual uses unpaid interest and the due month’s calendar days.`
+      : 'Daily late interest is disabled for this loan. Scheduled monthly interest still applies.';
   };
   form.oninput = preview; preview();
 }
@@ -472,6 +478,7 @@ async function loanPage(main, id) {
   <button class="btn alt" id="print">Print statement</button><button class="btn alt" id="edit">Edit</button><button class="btn danger" id="del">Delete</button></div>
   <div class="kpis">${kpi('Principal given', rs(l.principal), basis(l))}${kpi('Principal left', rs(l.outstanding), rs(l.principal_paid) + ' repaid')}
   ${kpi('Monthly interest now', rs(l.month_interest), l.outstanding ? `${l.roi}% on ${rs(l.method === 'flat' ? l.principal : l.outstanding)}` : 'Loan closed')}
+  ${kpi('Daily late interest', l.daily_interest_enabled === false || l.daily_interest_enabled === 0 || l.daily_interest_enabled === '0' ? 'Disabled' : rs(Math.round((l.daily_interest_rate || 0) * 100)) + ' / day', l.daily_interest_enabled === false || l.daily_interest_enabled === 0 || l.daily_interest_enabled === '0' ? 'Monthly interest only' : 'Current month estimate')}
   ${kpi('Revenue: interest received', rs(l.interest_paid), 'Principal is not counted', 'rev')}
   ${kpi('Billed, unpaid interest', rs(l.interest_due), 'Not revenue yet', 'due')}${kpi('Days overdue', l.dpd, l.overdue_amount ? rs(l.overdue_amount) + ' overdue' : 'Nothing overdue')}</div>
   <div class="card" style="margin-bottom:16px"><h2>Interest recovery against principal</h2>${row(`${rs(l.interest_paid)} of ${rs(l.principal)}`, l.cover_pct + '% covered')}${meter(l.cover_pct)}
