@@ -26,7 +26,7 @@ CREATE TABLE IF NOT EXISTS loans(
  collateral_type TEXT NOT NULL DEFAULT 'None', collateral_desc TEXT NOT NULL DEFAULT '',
  collateral_value INTEGER NOT NULL DEFAULT 0, guarantor_name TEXT NOT NULL DEFAULT '',
  guarantor_phone TEXT NOT NULL DEFAULT '', notes TEXT NOT NULL DEFAULT '',
- followup TEXT NOT NULL DEFAULT '', UNIQUE(user_id, code));
+ followup TEXT NOT NULL DEFAULT '', daily_interest_enabled INTEGER NOT NULL DEFAULT 1, UNIQUE(user_id, code));
 CREATE TABLE IF NOT EXISTS payments(
  id INTEGER PRIMARY KEY AUTOINCREMENT, loan_id INTEGER NOT NULL REFERENCES loans(id) ON DELETE CASCADE,
  date TEXT NOT NULL, amount INTEGER NOT NULL CHECK(amount > 0), kind TEXT NOT NULL,
@@ -122,6 +122,7 @@ function open() {
     if (usePg) {
       await pool.query(PG_SCHEMA);
       await pool.query("ALTER TABLE loans ADD COLUMN IF NOT EXISTS followup TEXT NOT NULL DEFAULT ''");
+      await pool.query("ALTER TABLE loans ADD COLUMN IF NOT EXISTS daily_interest_enabled INTEGER NOT NULL DEFAULT 1");
       await pool.query("ALTER TABLE daily_transactions ADD COLUMN IF NOT EXISTS bank_id BIGINT");
       await pool.query("ALTER TABLE daily_transactions ADD COLUMN IF NOT EXISTS category TEXT NOT NULL DEFAULT 'Others'");
       await pool.query("ALTER TABLE finance_banks ADD COLUMN IF NOT EXISTS saving_type TEXT NOT NULL DEFAULT ''");
@@ -132,7 +133,9 @@ function open() {
       await pool.query("CREATE TABLE IF NOT EXISTS login_challenges(token TEXT PRIMARY KEY,user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,expires BIGINT NOT NULL,attempts INTEGER NOT NULL DEFAULT 0)");
     } else {
       sqlite.exec(SQLITE_SCHEMA);
-      if (!sqlite.prepare('PRAGMA table_info(loans)').all().some(c => c.name === 'followup')) sqlite.exec("ALTER TABLE loans ADD COLUMN followup TEXT NOT NULL DEFAULT ''");
+      const loanCols = sqlite.prepare('PRAGMA table_info(loans)').all().map(c => c.name);
+      if (!loanCols.includes('followup')) sqlite.exec("ALTER TABLE loans ADD COLUMN followup TEXT NOT NULL DEFAULT ''");
+      if (!loanCols.includes('daily_interest_enabled')) sqlite.exec('ALTER TABLE loans ADD COLUMN daily_interest_enabled INTEGER NOT NULL DEFAULT 1');
       const dailyCols = sqlite.prepare('PRAGMA table_info(daily_transactions)').all().map(c => c.name);
       if (!dailyCols.includes('bank_id')) sqlite.exec('ALTER TABLE daily_transactions ADD COLUMN bank_id INTEGER');
       if (!dailyCols.includes('category')) sqlite.exec("ALTER TABLE daily_transactions ADD COLUMN category TEXT NOT NULL DEFAULT 'Others'");
