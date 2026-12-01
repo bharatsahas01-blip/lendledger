@@ -197,8 +197,9 @@ async function dashboard(uid) {
     const byLoan = items.map(([l, r]) => {
       // Evaluate through month-end so future scheduled charge dates in the current month
       // are included too; payments after that month are excluded from the expected figure.
-      const paymentsAtMonthEnd = (comparisonPaymentMap.get(l.id) || []).filter(p => p.date <= monthEnd);
-      const monthResult = evaluate(l, paymentsAtMonthEnd, monthEnd);
+      const paymentsAtMonthEnd = (comparisonPaymentMap.get(l.id) || []).filter(p => p.date <= monthEnd && p.date <= date);
+      const accrueThrough = monthEnd < date ? monthEnd : date;
+      const monthResult = evaluate(l, paymentsAtMonthEnd, monthEnd, accrueThrough);
       // Include carried unpaid interest and daily late accrual from earlier due dates.
       // Expected = interest collected during this month + all interest still unpaid
       // at month-end, so a missed prior month rolls into the current month's obligation.
