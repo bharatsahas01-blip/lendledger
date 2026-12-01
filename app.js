@@ -199,8 +199,12 @@ async function dashboard(uid) {
       // are included too; payments after that month are excluded from the expected figure.
       const paymentsAtMonthEnd = (comparisonPaymentMap.get(l.id) || []).filter(p => p.date <= monthEnd);
       const monthResult = evaluate(l, paymentsAtMonthEnd, monthEnd);
-      const expected = monthResult.charges.filter(c => c.due.slice(0, 7) === m.month).reduce((sum, c) => sum + c.amount, 0);
-      const collected = r.ledger.filter(p => p.date.slice(0, 7) === m.month).reduce((sum, p) => sum + p.to_interest, 0);
+      // Include carried unpaid interest and daily late accrual from earlier due dates.
+      // Expected = interest collected during this month + all interest still unpaid
+      // at month-end, so a missed prior month rolls into the current month's obligation.
+      const collected = monthResult.ledger.filter(p => p.date.slice(0, 7) === m.month).reduce((sum, p) => sum + p.to_interest, 0);
+      const unpaidAtMonthEnd = monthResult.charges.filter(c => c.due <= monthEnd).reduce((sum, c) => sum + c.unpaid, 0);
+      const expected = collected + unpaidAtMonthEnd;
       return { id: l.id, code: l.code, name: l.name, phone: l.phone, expected, collected, shortfall: Math.max(expected - collected, 0) };
     }).filter(x => x.expected > 0 || x.collected > 0);
     const expected = byLoan.reduce((sum, x) => sum + x.expected, 0);
