@@ -44,7 +44,14 @@ function evaluate(loan, payments, today, accrueThrough = today) {
   // Simple daily overdue interest on unpaid monthly interest: monthly charge / actual
   // calendar days in its due month. Accrued late interest does not itself compound.
   const accrueLate = (c, until) => {
-    if (loan.daily_interest_enabled === false || loan.daily_interest_enabled === 0 || loan.daily_interest_enabled === '0' || !c.baseUnpaid || !c.lateBase || !until || until <= c.lateLastDate) return;
+    if (!until || until <= c.lateLastDate) return;
+    if (loan.daily_interest_enabled === false || loan.daily_interest_enabled === 0 || loan.daily_interest_enabled === '0') {
+      // While disabled, move the accrual checkpoint forward so re-enabling later
+      // does not retroactively charge daily interest for the disabled interval.
+      c.lateLastDate = until;
+      return;
+    }
+    if (!c.baseUnpaid || !c.lateBase) return;
     const days = Math.max(0, daysBetween(c.lateLastDate, until));
     if (!days) return;
     const den = daysInDueMonth(c.due);
