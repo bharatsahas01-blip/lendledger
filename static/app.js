@@ -433,7 +433,7 @@ function loanForm(l) {
     $('#pv', form).textContent = p && r ? `Interest on the full principal: ${rs(Math.round(i * 100))} ${per === 'once' ? 'once' : 'per month'}.` : 'Enter principal and ROI to preview interest.';
     const monthDays = new Date(new Date().getFullYear(), new Date().getMonth()+1, 0).getDate();
     const daily = i / monthDays;
-    $('#dailyInterestRatePreview', form).textContent = form.daily_interest_enabled.checked
+    $('#dailyInterestRatePreview', form).textContent = $('input[type="checkbox"][name="daily_interest_enabled"]', form).checked
       ? `Estimated late interest: ${rs(Math.round(daily * 100))} per day (monthly interest ÷ ${monthDays} days). Actual accrual uses unpaid interest and the due month’s calendar days.`
       : 'Daily late interest is disabled for this loan. Scheduled monthly interest still applies.';
   };
