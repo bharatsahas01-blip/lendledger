@@ -112,8 +112,8 @@ const route = safely(async () => {
   const access = me.access || { dailyTransactions: true, finance: true };
   const pageAllowed = page !== 'daily-transactions' || access.dailyTransactions;
   const financeAllowed = page !== 'finance' || access.finance;
-  const current = ['borrowers', 'loan', 'activity', 'daily-transactions', 'finance', 'account', 'follow-ups'].includes(page) && pageAllowed && (page !== 'finance' || financeAllowed) ? page : 'overview';
-  const navItems = [['overview', 'Home'], ['borrowers', 'Borrowers'], ['follow-ups', 'Follow-ups'], ['daily-transactions', 'Transactions History'], ['finance', 'Cash & Banks'], ['activity', 'Activity'], ['account', 'Settings']]
+  const current = ['borrowers', 'lending', 'savings', 'loan', 'activity', 'daily-transactions', 'finance', 'account', 'follow-ups'].includes(page) && pageAllowed && (page !== 'finance' || financeAllowed) ? page : 'overview';
+  const navItems = [['overview', 'Home'], ['borrowers', 'Borrowers'], ['lending', 'Lending'], ['savings', 'Savings'], ['follow-ups', 'Follow-ups'], ['daily-transactions', 'Transactions History'], ['finance', 'Cash & Banks'], ['activity', 'Activity'], ['account', 'Settings']]
     .filter(([key]) => (key !== 'daily-transactions' || access.dailyTransactions) && (key !== 'finance' || access.finance));
   root.innerHTML = `<header class="bank-sidebar sfdc-global-header">
     <button type="button" class="mobile-menu-toggle" id="mobileNavToggle" aria-label="Open navigation" aria-expanded="false">☰</button>
@@ -184,6 +184,8 @@ const route = safely(async () => {
   count.textContent = alerts.length > 99 ? '99+' : String(alerts.length);
   count.hidden = alerts.length === 0;
   if (current === 'loan') return loanPage(main, id);
+  if (current === 'lending') return borrowers(main, 'lending');
+  if (current === 'savings') return borrowers(main, 'savings');
   if (current === 'daily-transactions') return dailyTransactions(main);
   if (current === 'finance') return financeOverview(main);
   if (current === 'activity') return activity(main);
@@ -295,11 +297,11 @@ function overview(main) {
     </section>
     <section class="central-money-widget">
       <div class="central-money-head"><div><div class="eyebrow">CENTRAL MONEY TRACKER</div><h2>Money dashboard</h2><p>Total principal given · allocation by purpose and bank</p></div><button class="btn" id="money-add-loan">＋ New loan</button></div>
-      <div class="central-money-total"><span>Total principal given</span><b>${rs(principal)}</b><small>All loan records, grouped by bank and purpose</small></div>
+      <div class="central-money-total"><span>Total money allocated</span><b>${rs(principal)}</b><small>Lending + savings + interest allocations, grouped by bank and purpose</small></div>
       <div class="central-money-grid">
-        <div><span>Interest</span><b>${rs(data.loans.filter(x=>(x.money_type||'Lend')==='Interest').reduce((a,x)=>a+x.principal,0))}</b></div>
-        <div><span>Lend</span><b>${rs(data.loans.filter(x=>(x.money_type||'Lend')==='Lend').reduce((a,x)=>a+x.principal,0))}</b></div>
-        <div><span>Saving</span><b>${rs(data.loans.filter(x=>(x.money_type||'Lend')==='Saving').reduce((a,x)=>a+x.principal,0))}</b></div>
+        <div><span>Interest allocation</span><b>${rs(data.loans.filter(x=>(x.money_type||'Lend')==='Interest').reduce((a,x)=>a+x.principal,0))}</b></div>
+        <div><span>Lending allocation</span><b>${rs(data.loans.filter(x=>(x.money_type||'Lend')==='Lend').reduce((a,x)=>a+x.principal,0))}</b></div>
+        <div><span>Savings allocation</span><b>${rs(data.loans.filter(x=>(x.money_type||'Lend')==='Saving').reduce((a,x)=>a+x.principal,0))}</b></div>
       </div>
       <div class="central-money-banks"><h3>Bank-wise principal</h3><div class="central-money-banklist">${['SBI','KOTAK','ICICI','AXIS','CASH'].map(bank=>{const total=data.loans.filter(x=>(x.bank_name||'CASH')===bank).reduce((a,x)=>a+x.principal,0);return '<div class="central-money-bank"><span>'+bank+'</span><b>'+rs(total)+'</b></div>';}).join('')}</div></div>
     </section>
@@ -389,15 +391,23 @@ function openPrintableReport(title, subtitle, tableHtml, summaryHtml = '') {
   win.document.close();
 }
 
-function borrowers(main) {
-  if (!data.loans.length) return emptyState(main);
-  main.innerHTML = `<div class="bar"><h1>Borrower tracker</h1><input id="q" type="search" placeholder="Search name, phone, loan ID" value="${esc(filter.q)}">
+function borrowers(main, mode = 'borrowers') {
+  const isLending = mode === 'lending', isSavings = mode === 'savings';
+  const title = isLending ? 'Lending tracker' : isSavings ? 'Savings tracker' : 'Borrower tracker';
+  const moneyType = isLending ? 'Lend' : isSavings ? 'Saving' : '';
+  const records = data.loans.filter(l => !moneyType || (l.money_type || 'Lend') === moneyType);
+  if (!records.length) {
+    main.innerHTML = `<div class="card empty"><h2>No ${isSavings ? 'savings' : isLending ? 'lending' : 'borrower'} records yet</h2><p>Add a record using New loan and choose Money purpose: ${isSavings ? 'Saving' : 'Lend'}.</p><button class="btn" id="add">+ Add ${isSavings ? 'saving' : 'lending'} record</button></div>`;
+    $('#add').onclick = () => loanForm(null, isSavings ? 'Saving' : 'Lend');
+    return;
+  }
+  main.innerHTML = `<div class="bar"><h1>${title}</h1><input id="q" type="search" placeholder="Search name, phone, loan ID" value="${esc(filter.q)}">
   <select id="st" aria-label="Status filter">${[['', 'All loans'], ['Overdue', 'Overdue'], ['Active', 'On time'], ['Closed', 'Closed']].map(([v, n]) => `<option value="${v}" ${v === filter.status ? 'selected' : ''}>${n}</option>`).join('')}</select>
-  <a class="btn alt" href="/api/export.csv">Export CSV</a><button class="btn alt" id="pdf">Export PDF</button><button class="btn" id="add">+ New loan</button></div><div class="table" id="list"></div>`;
+  <a class="btn alt" href="/api/export.csv">Export CSV</a><button class="btn alt" id="pdf">Export PDF</button><button class="btn" id="add">+ New ${isSavings ? 'saving' : isLending ? 'lending' : 'loan'}</button></div><div class="table" id="list"></div>`;
   const cols = [['code', 'Loan ID'], ['name', 'Name / Phone'], ['principal', 'Principal', 1], ['roi', 'ROI', 1], ['start', 'Start date'], ['followup', 'Next follow-up'], ['status', 'Overdue status'], ['dpd', 'Days overdue', 1], ['outstanding', 'Principal left', 1], ['cover_pct', 'Interest cover'], ['collateral_type', 'Collateral'], ['guarantor_name', 'Guarantor']];
   const draw = () => {
     const q = filter.q.toLowerCase();
-    const list = data.loans.filter(l => (!q || [l.name, l.phone, l.code, l.guarantor_name].join(' ').toLowerCase().includes(q)) && (!filter.status || l.status === filter.status || l.bucket === filter.status))
+    const list = records.filter(l => (!q || [l.name, l.phone, l.code, l.guarantor_name, l.bank_name].join(' ').toLowerCase().includes(q)) && (!filter.status || l.status === filter.status || l.bucket === filter.status))
       .sort((a, b) => { const x = a[filter.sort], y = b[filter.sort]; return filter.dir * (typeof x === 'number' ? x - y : String(x).localeCompare(String(y))); });
     $('#list').innerHTML = `<table><thead><tr>${cols.map(c => `<th data-sort="${c[0]}" class="${c[2] ? 'num' : ''}">${c[1]}${filter.sort === c[0] ? (filter.dir > 0 ? ' ▲' : ' ▼') : ''}</th>`).join('')}</tr></thead><tbody>${list.map(l => `<tr data-id="${l.id}">
     <td><a href="#loan/${l.id}">${l.code}</a></td><td><b>${esc(l.name)}</b><small>${esc(l.phone)}</small></td><td class="num">${rs(l.principal)}</td><td class="num"><b>${basis(l)}</b><small>${rs(roiChargeAmount(l))} interest / ${l.period === 'once' ? 'one-time' : 'per ' + l.period}</small></td><td>${dt(l.start)}</td><td>${l.followup && l.followup <= data.today && l.status !== 'Closed' ? `<span class="tag SMA-0">${dt(l.followup)}</span>` : dt(l.followup)}</td>
@@ -419,12 +429,12 @@ function borrowers(main) {
     const summary = '<span>Accounts: <b>'+reportLoans.length+'</b></span><span>Principal deployed: <b>'+rs(totalPrincipal)+'</b></span><span>Principal outstanding: <b>'+rs(totalOutstanding)+'</b></span><span>Overdue: <b>'+reportLoans.filter(l=>l.dpd>0).length+'</b></span>';
     openPrintableReport('Borrower portfolio report', 'Borrower and loan summary'+(filter.status?' · '+filter.status:'')+(filter.q?' · Search: '+filter.q:''), table, summary);
   };
-  $('#add').onclick = () => loanForm();
+  $('#add').onclick = () => loanForm(null, isSavings ? 'Saving' : isLending ? 'Lend' : 'Lend');
   draw();
 }
 const today = () => new Date(Date.now() + 5.5 * 36e5).toISOString().slice(0, 10);
-function loanForm(l) {
-  const v = l || {period: 'month', method: 'reducing', tenure: 12, start: today(), collateral_type: 'None', bank_name: 'CASH', money_type: 'Lend'};
+function loanForm(l, defaultType = 'Lend') {
+  const v = l || {period: 'month', method: 'reducing', tenure: 12, start: today(), collateral_type: 'None', bank_name: 'CASH', money_type: defaultType};
   const amt = x => x ? x / 100 : '';
   const input = (name, label, attrs = '', val = v[name]) => `<label>${label}<input name="${name}" value="${esc(val)}" ${attrs}></label>`;
   const select = (name, label, opts) => `<label>${label}<select name="${name}">${opts.map(([k, n]) => `<option value="${k}" ${v[name] === k ? 'selected' : ''}>${n}</option>`).join('')}</select></label>`;
