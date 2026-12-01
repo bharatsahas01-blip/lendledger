@@ -185,9 +185,21 @@ async function dashboard(uid) {
   }
   // Monthly scheduled interest vs actual interest allocated to payments in that month.
   // Include loan-level rows so the dashboard can drill into individual shortfalls.
+  const comparisonPayments = await all('SELECT p.* FROM payments p JOIN loans l ON l.id=p.loan_id WHERE l.user_id=? ORDER BY p.date,p.id', uid);
+  const comparisonPaymentMap = new Map();
+  for (const p of comparisonPayments) {
+    if (!comparisonPaymentMap.has(p.loan_id)) comparisonPaymentMap.set(p.loan_id, []);
+    comparisonPaymentMap.get(p.loan_id).push(p);
+  }
   const interestComparison = months.map(m => {
+    const [year, month] = m.month.split('-').map(Number);
+    const monthEnd = new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10);
     const byLoan = items.map(([l, r]) => {
-      const expected = r.charges.filter(c => c.due.slice(0, 7) === m.month).reduce((sum, c) => sum + c.amount, 0);
+      // Evaluate through month-end so future scheduled charge dates in the current month
+      // are included too; payments after that month are excluded from the expected figure.
+      const paymentsAtMonthEnd = (comparisonPaymentMap.get(l.id) || []).filter(p => p.date <= monthEnd);
+      const monthResult = evaluate(l, paymentsAtMonthEnd, monthEnd);
+      const expected = monthResult.charges.filter(c => c.due.slice(0, 7) === m.month).reduce((sum, c) => sum + c.amount, 0);
       const collected = r.ledger.filter(p => p.date.slice(0, 7) === m.month).reduce((sum, p) => sum + p.to_interest, 0);
       return { id: l.id, code: l.code, name: l.name, phone: l.phone, expected, collected, shortfall: Math.max(expected - collected, 0) };
     }).filter(x => x.expected > 0 || x.collected > 0);
