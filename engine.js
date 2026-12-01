@@ -37,6 +37,23 @@ function evaluate(loan, payments, today) {
   let outstanding = principal, credit = 0, cycle = 1, i = 0, chosen = 0; // chosen: early "Interest only" money
   const charges = [], ledger = [];
   const nextChargeDate = () => period === 'once' ? (cycle === 1 ? maturity : null) : addMonths(start, cycle);
+  const daysInDueMonth = due => {
+    const [y, m] = due.split('-').map(Number);
+    return new Date(Date.UTC(y, m, 0)).getUTCDate();
+  };
+  // Simple daily overdue interest on unpaid monthly interest: monthly charge / actual
+  // calendar days in its due month. Accrued late interest does not itself compound.
+  const accrueLate = (c, until) => {
+    if (!c.baseUnpaid || !c.lateBase || !until || until <= c.lateLastDate) return;
+    const days = Math.max(0, daysBetween(c.lateLastDate, until));
+    if (!days) return;
+    const den = daysInDueMonth(c.due);
+    const accrued = Math.floor((c.lateBase * days + Math.floor(den / 2)) / den);
+    c.lateCharged += accrued;
+    c.lateUnpaid += accrued;
+    c.unpaid = c.baseUnpaid + c.lateUnpaid;
+    c.lateLastDate = until;
+  };
 
   for (;;) {
     const cd = nextChargeDate();
@@ -48,13 +65,17 @@ function evaluate(loan, payments, today) {
       if (amount) {
         const used = Math.min(credit, amount);
         credit -= used;
-        charges.push({ due: cd, base, amount, unpaid: amount - used });
+        const baseUnpaid = amount - used;
+        charges.push({ due: cd, base, amount, unpaid: baseUnpaid, baseUnpaid,
+          lateBase: baseUnpaid, lateUnpaid: 0, lateCharged: 0, lateLastDate: cd });
       }
       cycle++;
       continue;
     }
     if (!p) break;
     i++;
+    // Bring all earlier unpaid interest forward to this payment date before allocating it.
+    for (const c of charges) if (c.due < p.date) accrueLate(c, p.date);
     const unpaid = sum(charges, 'unpaid');
     let toInt = 0, toPri = 0;
     if (p.kind === 'principal') toPri = p.amount;
@@ -71,7 +92,13 @@ function evaluate(loan, payments, today) {
     let rest = toInt;
     for (const c of charges) {
       const used = Math.min(c.unpaid, rest);
-      c.unpaid -= used;
+      // Allocate to accrued late interest first, then the original unpaid charge.
+      const lateUsed = Math.min(c.lateUnpaid, used);
+      c.lateUnpaid -= lateUsed;
+      const baseUsed = Math.min(c.baseUnpaid, used - lateUsed);
+      c.baseUnpaid -= baseUsed;
+      c.lateBase = c.baseUnpaid;
+      c.unpaid = c.baseUnpaid + c.lateUnpaid;
       rest -= used;
     }
     credit += rest; // interest paid in advance
@@ -87,9 +114,12 @@ function evaluate(loan, payments, today) {
     if (credit - chosen > limit) throw new LoanError('Payment is more than the amount payable on this loan.');
   }
 
+  // Accrue through the evaluation date for unpaid charges (no accrual after a future payment).
+  for (const c of charges) if (c.due < today) accrueLate(c, today);
   const interestPaid = sum(ledger, 'to_interest');
   const principalPaid = principal - outstanding;
   const interestDue = sum(charges, 'unpaid');
+  const lateInterestCharged = sum(charges, 'lateCharged');
   // A one-time charge still to come.
   const pendingOnce = period === 'once' && cycle === 1
     ? Math.max(charge(method === 'flat' ? principal : outstanding, roi, period) - credit, 0) : 0;
@@ -128,7 +158,7 @@ function evaluate(loan, payments, today) {
 
   return {
     maturity, outstanding, principal_paid: principalPaid, interest_paid: interestPaid,
-    interest_charged: sum(charges, 'amount'), interest_due: interestDue, advance_interest: credit,
+    interest_charged: sum(charges, 'amount') + lateInterestCharged, late_interest_charged: lateInterestCharged, interest_due: interestDue, advance_interest: credit,
     total_received: principalPaid + interestPaid, overdue_interest: overdueInterest,
     overdue_principal: overduePrincipal, overdue_amount: overdueInterest + overduePrincipal, dpd,
     bucket: closed ? 'Closed' : bucket(dpd), status: closed ? 'Closed' : dpd ? 'Overdue' : 'Active',
