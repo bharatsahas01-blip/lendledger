@@ -406,7 +406,30 @@ async function api(req, method, url, body, headers) {
     return { ok: true };
   }
   if (is('GET', '/api/money-allocations')) {
-    return await all('SELECT id,name,phone,amount,date,bank_name,money_type FROM money_allocations WHERE user_id=? ORDER BY date DESC,id DESC', uid);
+    return await all(`SELECT a.id,a.name,a.phone,a.amount,a.date,a.bank_name,a.money_type,
+      COALESCE((SELECT SUM(p.amount) FROM money_allocation_payments p WHERE p.user_id=a.user_id AND p.allocation_id=a.id),0) AS received,
+      a.amount-COALESCE((SELECT SUM(p.amount) FROM money_allocation_payments p WHERE p.user_id=a.user_id AND p.allocation_id=a.id),0) AS pending
+      FROM money_allocations a WHERE a.user_id=? ORDER BY a.date DESC,a.id DESC`, uid);
+  }
+  const allocationPaymentPrefix = '/api/money-allocations/';
+  if (url.startsWith(allocationPaymentPrefix) && url.endsWith('/payments')) {
+    const allocationId = Number(url.slice(allocationPaymentPrefix.length, -'/payments'.length));
+    if (!Number.isSafeInteger(allocationId) || allocationId < 1) throw bad('Invalid allocation ID.');
+    const allocation = await get('SELECT id,name,amount FROM money_allocations WHERE id=? AND user_id=?', allocationId, uid);
+    if (!allocation) throw new HttpError(404, 'Allocation not found.');
+    if (method === 'GET') return await all('SELECT id,amount,date FROM money_allocation_payments WHERE allocation_id=? AND user_id=? ORDER BY date DESC,id DESC', allocationId, uid);
+    if (method === 'POST') {
+      const date = day(body.date, 'Payment date');
+      const receivedRow = await get('SELECT COALESCE(SUM(amount),0) AS received FROM money_allocation_payments WHERE allocation_id=? AND user_id=?', allocationId, uid);
+      const pending = Number(allocation.amount) - Number(receivedRow.received || 0);
+      if (pending <= 0) throw bad('This allocation is already fully paid.');
+      const fullyPaid = body.fully_paid === true || body.fully_paid === 'true';
+      const amount = fullyPaid ? pending : money(body, 'amount', 'Payment amount');
+      if (amount > pending) throw bad('Payment cannot exceed the remaining balance of Rs ' + (pending/100).toFixed(2) + '.');
+      await run('INSERT INTO money_allocation_payments(user_id,allocation_id,amount,date) VALUES(?,?,?,?)', uid, allocationId, amount, date);
+      await log(uid, 'Lending allocation payment received', allocation.name + ' · Rs ' + (amount/100).toFixed(2));
+      return { ok:true, received:Number(receivedRow.received||0)+amount, pending:pending-amount };
+    }
   }
   if (is('POST', '/api/money-allocations')) {
     const name = text(body, 'name', 100, true, 'Name');
