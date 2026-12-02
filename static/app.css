@@ -1131,3 +1131,21 @@ body[data-theme="dark"] .empty{color:#a9bad1!important}
 .central-money-bank span{font-size:12px;color:#8092ad;font-weight:700}
 .central-money-bank b{font-size:16px;color:#18396f}
 @media(max-width:760px){.central-money-widget{padding:16px;margin:16px 0}.central-money-head{align-items:flex-start;flex-wrap:wrap}.central-money-head .btn{width:100%}.central-money-grid{grid-template-columns:1fr}.central-money-banklist{grid-template-columns:repeat(2,minmax(0,1fr))}.central-money-total b{font-size:27px}}
+
+
+/* Shared Lending / Savings allocation records */
+.allocation-list-card{padding:18px 20px;overflow:hidden}
+.allocation-list-summary{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:4px 0 16px;color:var(--muted,#7c8da8)}
+.allocation-list-summary strong{font-size:18px;color:var(--ink,#17396f)}
+.allocation-list-card .table{overflow-x:auto}
+.allocation-list-card table{min-width:700px;width:100%}
+.allocation-list-card td,.allocation-list-card th{white-space:nowrap}
+.allocation-delete{padding:7px 12px;font-size:12px}
+.central-money-banklist-detailed .central-money-bank{gap:9px}
+.central-money-banklist-detailed .central-money-bank b{font-size:18px;margin-bottom:2px}
+.central-money-banklist-detailed .central-money-bank small{font-size:11px;line-height:1.45;color:#7d8eaa;white-space:normal}
+@media(max-width:760px){
+ .allocation-list-card{padding:12px}
+ .allocation-list-summary{align-items:flex-start;flex-direction:column}
+ .central-money-banklist-detailed{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
