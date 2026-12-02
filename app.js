@@ -18,6 +18,8 @@ const db = open();
 const dbReady = db.init();
 
 const today = () => new Date(Date.now() + 5.5 * 36e5).toISOString().slice(0, 10); // India time
+// Bank cash ledger cutover: count actual receipts and daily transactions from this date onward.
+const BANK_LEDGER_START_DATE = '2026-12-02';
 const flag = (name, def = '0') => (process.env[name] ?? def) === '1';
 const now = () => Math.floor(Date.now() / 1000);
 const tokenHash = t => crypto.createHash('sha256').update(t).digest('hex');
@@ -455,9 +457,9 @@ async function api(req, method, url, body, headers) {
   if (is('GET', '/api/dashboard')) return await dashboard(uid);
   if (is('GET', '/api/finance-overview')) {
     const configured = await all('SELECT id,bank_name,saving_type,baseline_balance,total_disbursed,total_recovered FROM finance_banks WHERE user_id=? ORDER BY id', uid);
-    const daily = await all("SELECT id,date,name,phone,amount,type,COALESCE(NULLIF(bank_name,''),'CASH') AS bank_name,category,note FROM daily_transactions WHERE user_id=?", uid);
-    const borrowerPayments = await all("SELECT p.id,p.loan_id,p.date,p.amount,p.kind,COALESCE(NULLIF(p.bank_name,''),l.bank_name,'CASH') AS bank_name,l.name,l.code FROM payments p JOIN loans l ON l.id=p.loan_id WHERE l.user_id=?", uid);
-    const lenderPayments = await all("SELECT p.id,p.amount,p.date,COALESCE(NULLIF(p.bank_name,''),a.bank_name,'CASH') AS bank_name,a.name FROM money_allocation_payments p JOIN money_allocations a ON a.id=p.allocation_id AND a.user_id=p.user_id WHERE p.user_id=?", uid);
+    const daily = await all("SELECT id,date,name,phone,amount,type,COALESCE(NULLIF(bank_name,''),'CASH') AS bank_name,category,note FROM daily_transactions WHERE user_id=? AND date>=?", uid, BANK_LEDGER_START_DATE);
+    const borrowerPayments = await all("SELECT p.id,p.loan_id,p.date,p.amount,p.kind,COALESCE(NULLIF(p.bank_name,''),l.bank_name,'CASH') AS bank_name,l.name,l.code FROM payments p JOIN loans l ON l.id=p.loan_id WHERE l.user_id=? AND p.date>=?", uid, BANK_LEDGER_START_DATE);
+    const lenderPayments = await all("SELECT p.id,p.amount,p.date,COALESCE(NULLIF(p.bank_name,''),a.bank_name,'CASH') AS bank_name,a.name FROM money_allocation_payments p JOIN money_allocations a ON a.id=p.allocation_id AND a.user_id=p.user_id WHERE p.user_id=? AND p.date>=?", uid, BANK_LEDGER_START_DATE);
     const names = new Set(['SBI','KOTAK','ICICI','AXIS','CASH']);
     for(const x of configured)names.add(String(x.bank_name||'').trim().toUpperCase());
     const eventMap=new Map();
