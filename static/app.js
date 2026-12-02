@@ -509,14 +509,19 @@ async function allocationPaymentDialog(id) {
   kind.onchange=sync;sync();
 }
 function allocationForm(defaultType) {
-  modal('Add money allocation', `<div class="fields">
+  const form = modal('Add money allocation', `<div class="fields">
     <label>Name *<input name="name" required maxlength="100"></label>
     <label>Phone<input name="phone" type="tel" maxlength="20"></label>
     <label>Amount (₹) *<input name="amount" required type="number" min="1" step="0.01"></label>
     <label>Date *<input name="date" required type="date" value="${today()}" max="${today()}"></label>
     <label>Bank *<select name="bank_name">${['SBI','KOTAK','ICICI','AXIS','CASH'].map(x=>`<option value="${x}">${x}</option>`).join('')}</select></label>
-    <label>Money purpose *<select name="money_type">${[['Lend','Lend'],['Saving','Saving']].map(([v,n])=>`<option value="${v}" ${v===defaultType?'selected':''}>${n}</option>`).join('')}</select></label>
+    <label>Money purpose *<select name="money_type" id="allocation-money-type">${[['Lend','Lend'],['Saving','Saving']].map(([v,n])=>`<option value="${v}" ${v===defaultType?'selected':''}>${n}</option>`).join('')}</select></label>
+    <label id="allocation-transaction-type-wrap">Transaction type *<select name="transaction_type"><option value="debit">DR · Debit</option><option value="credit">CR · Credit</option></select></label>
     </div>`, 'Save allocation', async f => { await call('money-allocations','POST',f); dlg.close(); await route(); });
+  const purpose = $('#allocation-money-type',form), transactionType = $('#allocation-transaction-type-wrap',form);
+  const sync = () => { transactionType.hidden = purpose.value === 'Saving'; };
+  purpose.onchange = sync;
+  sync();
 }
 const today = () => new Date(Date.now() + 5.5 * 36e5).toISOString().slice(0, 10);
 function loanForm(l, defaultType = 'Lend') {
