@@ -51,7 +51,12 @@ CREATE TABLE IF NOT EXISTS finance_inflows(
  investment INTEGER NOT NULL DEFAULT 0, savings INTEGER NOT NULL DEFAULT 0, personal INTEGER NOT NULL DEFAULT 0, note TEXT NOT NULL DEFAULT '');
 CREATE INDEX IF NOT EXISTS ix_daily_tx_user_date ON daily_transactions(user_id,date,id);
 CREATE INDEX IF NOT EXISTS ix_loans_user ON loans(user_id);
-CREATE INDEX IF NOT EXISTS ix_pay_loan ON payments(loan_id);`;
+CREATE INDEX IF NOT EXISTS ix_pay_loan ON payments(loan_id);
+CREATE TABLE IF NOT EXISTS money_allocations(
+ id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+ name TEXT NOT NULL, phone TEXT NOT NULL DEFAULT '', amount INTEGER NOT NULL CHECK(amount > 0),
+ date TEXT NOT NULL, bank_name TEXT NOT NULL, money_type TEXT NOT NULL CHECK(money_type IN ('Lend','Saving')));
+CREATE INDEX IF NOT EXISTS ix_money_allocations_user ON money_allocations(user_id,date,id);`;
 
 const PG_SCHEMA = `
 CREATE TABLE IF NOT EXISTS users(
@@ -96,7 +101,12 @@ CREATE TABLE IF NOT EXISTS finance_inflows(
  investment BIGINT NOT NULL DEFAULT 0, savings BIGINT NOT NULL DEFAULT 0, personal BIGINT NOT NULL DEFAULT 0, note TEXT NOT NULL DEFAULT '');
 CREATE INDEX IF NOT EXISTS ix_daily_tx_user_date ON daily_transactions(user_id,date,id);
 CREATE INDEX IF NOT EXISTS ix_loans_user ON loans(user_id);
-CREATE INDEX IF NOT EXISTS ix_pay_loan ON payments(loan_id);`;
+CREATE INDEX IF NOT EXISTS ix_pay_loan ON payments(loan_id);
+CREATE TABLE IF NOT EXISTS money_allocations(
+ id BIGSERIAL PRIMARY KEY, user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+ name TEXT NOT NULL, phone TEXT NOT NULL DEFAULT '', amount BIGINT NOT NULL CHECK(amount > 0),
+ date TEXT NOT NULL, bank_name TEXT NOT NULL, money_type TEXT NOT NULL CHECK(money_type IN ('Lend','Saving')));
+CREATE INDEX IF NOT EXISTS ix_money_allocations_user ON money_allocations(user_id,date,id);`;
 
 function open() {
   // On Render, never fall back to a local file: records saved there would be lost.
