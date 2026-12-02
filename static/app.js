@@ -124,12 +124,8 @@ async function start() {
 const route = safely(async () => {
   if (!me) return;
   const [page, id] = location.hash.slice(1).split('/');
-  const access = me.access || { dailyTransactions: true, finance: true };
-  const pageAllowed = page !== 'daily-transactions' || access.dailyTransactions;
-  const financeAllowed = page !== 'finance' || access.finance;
-  const current = ['borrowers', 'lending', 'loan', 'activity', 'daily-transactions', 'account', 'follow-ups'].includes(page) && pageAllowed ? page : 'overview';
-  const navItems = [['overview', 'Home'], ['borrowers', 'Borrowers'], ['lending', 'Lending'], ['follow-ups', 'Follow-ups'], ['daily-transactions', 'Transactions History'], ['activity', 'Activity'], ['account', 'Settings']]
-    .filter(([key]) => (key !== 'daily-transactions' || access.dailyTransactions) && (key !== 'finance' || access.finance));
+  const current = ['borrowers', 'lending', 'loan', 'activity', 'daily-transactions', 'finance', 'account', 'follow-ups'].includes(page) ? page : 'overview';
+  const navItems = [['overview', 'Home'], ['borrowers', 'Borrowers'], ['lending', 'Lending'], ['follow-ups', 'Follow-ups'], ['daily-transactions', 'Transactions History'], ['finance', 'Cash & Banks'], ['activity', 'Activity'], ['account', 'Settings']];
   root.innerHTML = `<header class="bank-sidebar sfdc-global-header">
     <button type="button" class="mobile-menu-toggle" id="mobileNavToggle" aria-label="Open navigation" aria-expanded="false">☰</button>
     <div class="sfdc-brand"><span class="sfdc-cloud-mark" aria-hidden="true">LL</span><span class="sfdc-brand-text"><b>LendLedger</b><small>LENDING CRM</small></span></div>
