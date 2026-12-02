@@ -179,13 +179,14 @@ const route = safely(async () => {
   $('#out').onclick = safely(async () => { await call('logout', 'POST'); me = data = null; filter.q = filter.status = ''; await showAuth(); });
   const main = $('main');
   data = await call('dashboard');
+  data.allocations = await call('money-allocations');
   const alerts = followupAlerts(data.loans, data.today);
   const count = $('#notificationCount');
   count.textContent = alerts.length > 99 ? '99+' : String(alerts.length);
   count.hidden = alerts.length === 0;
   if (current === 'loan') return loanPage(main, id);
-  if (current === 'lending') return borrowers(main, 'lending');
-  if (current === 'savings') return borrowers(main, 'savings');
+  if (current === 'lending') return allocationPage(main, 'Lend');
+  if (current === 'savings') return allocationPage(main, 'Saving');
   if (current === 'daily-transactions') return dailyTransactions(main);
   if (current === 'finance') return financeOverview(main);
   if (current === 'activity') return activity(main);
@@ -296,14 +297,14 @@ function overview(main) {
       <div class="hero-decoration" aria-hidden="true"><span></span><span></span><span></span></div>
     </section>
     <section class="central-money-widget">
-      <div class="central-money-head"><div><div class="eyebrow">CENTRAL MONEY TRACKER</div><h2>Money dashboard</h2><p>Total principal given · allocation by purpose and bank</p></div><button class="btn" id="money-add-loan">＋ New loan</button></div>
-      <div class="central-money-total"><span>Total money allocated</span><b>${rs(principal)}</b><small>Lending + savings + interest allocations, grouped by bank and purpose</small></div>
+      <div class="central-money-head"><div><div class="eyebrow">CENTRAL MONEY TRACKER</div><h2>Money dashboard</h2><p>Central allocation by bank and purpose</p></div><button class="btn" id="money-add-loan">＋ Add allocation</button></div>
+      <div class="central-money-total"><span>Total money allocated</span><b>${rs(principal + (data.allocations||[]).reduce((sum,x)=>sum+x.amount,0))}</b><small>Interest given through loans + lending + savings records</small></div>
       <div class="central-money-grid">
-        <div><span>Interest allocation</span><b>${rs(data.loans.filter(x=>(x.money_type||'Lend')==='Interest').reduce((a,x)=>a+x.principal,0))}</b></div>
-        <div><span>Lending allocation</span><b>${rs(data.loans.filter(x=>(x.money_type||'Lend')==='Lend').reduce((a,x)=>a+x.principal,0))}</b></div>
-        <div><span>Savings allocation</span><b>${rs(data.loans.filter(x=>(x.money_type||'Lend')==='Saving').reduce((a,x)=>a+x.principal,0))}</b></div>
+        <div><span>Interest allocation</span><b>${rs(data.loans.filter(x=>(x.money_type||'Interest')==='Interest').reduce((a,x)=>a+x.principal,0))}</b></div>
+        <div><span>Lending allocation</span><b>${rs(data.loans.filter(x=>(x.money_type||'Interest')==='Lend').reduce((a,x)=>a+x.principal,0)+(data.allocations||[]).filter(x=>x.money_type==='Lend').reduce((a,x)=>a+x.amount,0))}</b></div>
+        <div><span>Savings allocation</span><b>${rs(data.loans.filter(x=>(x.money_type||'Interest')==='Saving').reduce((a,x)=>a+x.principal,0)+(data.allocations||[]).filter(x=>x.money_type==='Saving').reduce((a,x)=>a+x.amount,0))}</b></div>
       </div>
-      <div class="central-money-banks"><h3>Bank-wise principal</h3><div class="central-money-banklist">${['SBI','KOTAK','ICICI','AXIS','CASH'].map(bank=>{const total=data.loans.filter(x=>(x.bank_name||'CASH')===bank).reduce((a,x)=>a+x.principal,0);return '<div class="central-money-bank"><span>'+bank+'</span><b>'+rs(total)+'</b></div>';}).join('')}</div></div>
+      <div class="central-money-banks"><h3>Bank-wise allocation</h3><div class="central-money-banklist central-money-banklist-detailed">${['SBI','KOTAK','ICICI','AXIS','CASH'].map(bank=>{const rows=(data.allocations||[]).filter(x=>String(x.bank_name||'CASH').toUpperCase()===bank);const loans=data.loans.filter(x=>String(x.bank_name||'CASH').toUpperCase()===bank);const sum=(type)=>rows.filter(x=>x.money_type===type).reduce((a,x)=>a+x.amount,0)+loans.filter(x=>(x.money_type||'Interest')===type).reduce((a,x)=>a+x.principal,0);const saving=sum('Saving'),lend=sum('Lend'),interest=sum('Interest');return '<div class="central-money-bank"><span>'+bank+'</span><b>'+rs(saving+lend+interest)+'</b><small>Savings · '+rs(saving)+'</small><small>Lend · '+rs(lend)+'</small><small>Interest · '+rs(interest)+'</small></div>';}).join('')}</div></div>
     </section>
     <div class="section-heading"><div><h2>At a glance</h2><p>Key portfolio indicators</p></div><span class="section-chip">LIVE SUMMARY</span></div>
     <div class="bank-metrics">
@@ -360,7 +361,7 @@ function overview(main) {
   $('#add').onclick = () => loanForm();
   $('#hero-add').onclick = () => loanForm();
   $('#quick-tx').onclick = () => { location.hash = 'daily-transactions'; };
-  $('#money-add-loan').onclick = () => loanForm();
+  $('#money-add-loan').onclick = () => allocationForm('Lend');
 }
 
 function openPrintableReport(title, subtitle, tableHtml, summaryHtml = '') {
@@ -432,16 +433,41 @@ function borrowers(main, mode = 'borrowers') {
   $('#add').onclick = () => loanForm(null, isSavings ? 'Saving' : isLending ? 'Lend' : 'Lend');
   draw();
 }
+function allocationPage(main, type) {
+  const title = type === 'Saving' ? 'Savings' : 'Lending';
+  const rows = (data.allocations || []).filter(x => x.money_type === type);
+  main.innerHTML = `<div class="bar"><h1>${title}</h1><input id="allocation-q" type="search" placeholder="Search name, phone, bank" /><button class="btn" id="allocation-add">＋ Add ${type === 'Saving' ? 'saving' : 'lending'} record</button></div>
+    <div class="card allocation-list-card"><div class="allocation-list-summary"><b>${rows.length} records</b><strong>${rs(rows.reduce((sum,x)=>sum+x.amount,0))} total</strong></div><div class="table" id="allocation-list"></div></div>`;
+  const draw = () => {
+    const q = $('#allocation-q').value.trim().toLowerCase();
+    const list = rows.filter(x => [x.name,x.phone,x.bank_name].join(' ').toLowerCase().includes(q));
+    $('#allocation-list').innerHTML = list.length ? `<table><thead><tr><th>Name</th><th>Phone</th><th class="num">Amount</th><th>Date</th><th>Bank</th><th>Type</th><th></th></tr></thead><tbody>${list.map(x=>`<tr><td><b>${esc(x.name)}</b></td><td>${esc(x.phone||'—')}</td><td class="num">${rs(x.amount)}</td><td>${dt(x.date)}</td><td>${esc(x.bank_name)}</td><td>${esc(x.money_type)}</td><td><button class="btn alt allocation-delete" data-id="${x.id}">Delete</button></td></tr>`).join('')}</tbody></table>` : '<div class="panel-empty">No records yet. Add your first allocation.</div>';
+    $('.allocation-delete', $('#allocation-list')).forEach(btn => btn.onclick = safely(async () => { await call('money-allocations/'+btn.dataset.id,'DELETE'); await route(); }));
+  };
+  $('#allocation-q').oninput = draw;
+  $('#allocation-add').onclick = () => allocationForm(type);
+  draw();
+}
+function allocationForm(defaultType) {
+  modal('Add money allocation', `<div class="fields">
+    <label>Name *<input name="name" required maxlength="100"></label>
+    <label>Phone<input name="phone" type="tel" maxlength="20"></label>
+    <label>Amount (₹) *<input name="amount" required type="number" min="1" step="0.01"></label>
+    <label>Date *<input name="date" required type="date" value="${today()}" max="${today()}"></label>
+    <label>Bank *<select name="bank_name">${['SBI','KOTAK','ICICI','AXIS','CASH'].map(x=>`<option value="${x}">${x}</option>`).join('')}</select></label>
+    <label>Money purpose *<select name="money_type">${[['Lend','Lend'],['Saving','Saving']].map(([v,n])=>`<option value="${v}" ${v===defaultType?'selected':''}>${n}</option>`).join('')}</select></label>
+    </div>`, 'Save allocation', async f => { await call('money-allocations','POST',f); dlg.close(); await route(); });
+}
 const today = () => new Date(Date.now() + 5.5 * 36e5).toISOString().slice(0, 10);
 function loanForm(l, defaultType = 'Lend') {
-  const v = l || {period: 'month', method: 'reducing', tenure: 12, start: today(), collateral_type: 'None', bank_name: 'CASH', money_type: defaultType};
+  const v = l || {period: 'month', method: 'reducing', tenure: 12, start: today(), collateral_type: 'None', bank_name: 'CASH', money_type: 'Interest'};
   const amt = x => x ? x / 100 : '';
   const input = (name, label, attrs = '', val = v[name]) => `<label>${label}<input name="${name}" value="${esc(val)}" ${attrs}></label>`;
   const select = (name, label, opts) => `<label>${label}<select name="${name}">${opts.map(([k, n]) => `<option value="${k}" ${v[name] === k ? 'selected' : ''}>${n}</option>`).join('')}</select></label>`;
   const form = modal(l ? 'Edit ' + l.code : 'New loan', `<div class="fields">
   ${input('name', 'Borrower name *', 'required maxlength="100"')}${input('phone', 'Phone *', 'required type="tel"')}
   ${input('principal', 'Principal given (₹) *', 'required type="number" min="1" step="0.01"', amt(v.principal))}${input('roi', v.period === 'month' ? 'ROI (% per month) *' : v.period === 'year' ? 'ROI (% per year) *' : 'ROI (% one-time) *', 'required type="number" min="0" max="200" step="0.01"')}
-  ${select('bank_name', 'Bank account *', ['SBI','KOTAK','ICICI','AXIS','CASH'].map(x => [x, x]))}${select('money_type', 'Money purpose *', ['Interest','Lend','Saving'].map(x => [x, x]))}
+  ${select('bank_name', 'Bank account *', ['SBI','KOTAK','ICICI','AXIS','CASH'].map(x => [x, x]))}${select('money_type', 'Money purpose *', [['Interest', 'Interest']])}
   ${input('start', 'Start date *', `required type="date" max="${today()}"`)}${input('followup', 'Follow-up date (manual)', 'type="date"')}
   ${select('collateral_type', 'Collateral', ['None', 'Gold', 'Property', 'Vehicle', 'Document', 'Cheque', 'Other'].map(x => [x, x]))}
   ${input('guarantor_name', 'Guarantor name', 'maxlength="100"')}${input('guarantor_phone', 'Guarantor phone', 'type="tel"')}
