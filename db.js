@@ -31,7 +31,7 @@ CREATE TABLE IF NOT EXISTS loans(
 CREATE TABLE IF NOT EXISTS payments(
  id INTEGER PRIMARY KEY AUTOINCREMENT, loan_id INTEGER NOT NULL REFERENCES loans(id) ON DELETE CASCADE,
  date TEXT NOT NULL, amount INTEGER NOT NULL CHECK(amount > 0), kind TEXT NOT NULL,
- mode TEXT NOT NULL DEFAULT 'Cash', note TEXT NOT NULL DEFAULT '');
+ mode TEXT NOT NULL DEFAULT 'Cash', bank_name TEXT NOT NULL DEFAULT '', note TEXT NOT NULL DEFAULT '');
 CREATE TABLE IF NOT EXISTS audit(
  id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
  at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, action TEXT NOT NULL, detail TEXT NOT NULL);
@@ -60,7 +60,7 @@ CREATE INDEX IF NOT EXISTS ix_money_allocations_user ON money_allocations(user_i
 CREATE TABLE IF NOT EXISTS money_allocation_payments(
  id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
  allocation_id INTEGER NOT NULL REFERENCES money_allocations(id) ON DELETE CASCADE,
- amount INTEGER NOT NULL CHECK(amount > 0), date TEXT NOT NULL);
+ amount INTEGER NOT NULL CHECK(amount > 0), date TEXT NOT NULL, bank_name TEXT NOT NULL DEFAULT '');
 CREATE INDEX IF NOT EXISTS ix_money_allocation_payments_alloc ON money_allocation_payments(user_id,allocation_id,date,id);`;
 
 const PG_SCHEMA = `
@@ -86,7 +86,7 @@ CREATE TABLE IF NOT EXISTS loans(
 CREATE TABLE IF NOT EXISTS payments(
  id BIGSERIAL PRIMARY KEY, loan_id BIGINT NOT NULL REFERENCES loans(id) ON DELETE CASCADE,
  date TEXT NOT NULL, amount BIGINT NOT NULL CHECK(amount > 0), kind TEXT NOT NULL,
- mode TEXT NOT NULL DEFAULT 'Cash', note TEXT NOT NULL DEFAULT '');
+ mode TEXT NOT NULL DEFAULT 'Cash', bank_name TEXT NOT NULL DEFAULT '', note TEXT NOT NULL DEFAULT '');
 CREATE TABLE IF NOT EXISTS audit(
  id BIGSERIAL PRIMARY KEY, user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
  at TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP::text), action TEXT NOT NULL, detail TEXT NOT NULL);
@@ -115,7 +115,7 @@ CREATE INDEX IF NOT EXISTS ix_money_allocations_user ON money_allocations(user_i
 CREATE TABLE IF NOT EXISTS money_allocation_payments(
  id BIGSERIAL PRIMARY KEY, user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
  allocation_id BIGINT NOT NULL REFERENCES money_allocations(id) ON DELETE CASCADE,
- amount BIGINT NOT NULL CHECK(amount > 0), date TEXT NOT NULL);
+ amount BIGINT NOT NULL CHECK(amount > 0), date TEXT NOT NULL, bank_name TEXT NOT NULL DEFAULT '');
 CREATE INDEX IF NOT EXISTS ix_money_allocation_payments_alloc ON money_allocation_payments(user_id,allocation_id,date,id);`;
 
 function open() {
@@ -147,6 +147,8 @@ function open() {
       await pool.query("ALTER TABLE loans ADD COLUMN IF NOT EXISTS daily_interest_enabled INTEGER NOT NULL DEFAULT 1");
       await pool.query("ALTER TABLE loans ADD COLUMN IF NOT EXISTS bank_name TEXT NOT NULL DEFAULT 'CASH'");
       await pool.query("ALTER TABLE loans ADD COLUMN IF NOT EXISTS money_type TEXT NOT NULL DEFAULT 'Lend'");
+      await pool.query("ALTER TABLE payments ADD COLUMN IF NOT EXISTS bank_name TEXT NOT NULL DEFAULT ''");
+      await pool.query("ALTER TABLE money_allocation_payments ADD COLUMN IF NOT EXISTS bank_name TEXT NOT NULL DEFAULT ''");
       await pool.query("ALTER TABLE daily_transactions ADD COLUMN IF NOT EXISTS bank_id BIGINT");
       await pool.query("ALTER TABLE daily_transactions ADD COLUMN IF NOT EXISTS category TEXT NOT NULL DEFAULT 'Others'");
       await pool.query("ALTER TABLE daily_transactions ADD COLUMN IF NOT EXISTS bank_name TEXT NOT NULL DEFAULT ''");
@@ -169,6 +171,10 @@ function open() {
       if (!dailyCols.includes('category')) sqlite.exec("ALTER TABLE daily_transactions ADD COLUMN category TEXT NOT NULL DEFAULT 'Others'");
       if (!dailyCols.includes('bank_name')) sqlite.exec("ALTER TABLE daily_transactions ADD COLUMN bank_name TEXT NOT NULL DEFAULT ''");
       if (!dailyCols.includes('baseline_balance')) sqlite.exec('ALTER TABLE daily_transactions ADD COLUMN baseline_balance INTEGER NOT NULL DEFAULT 0');
+      const paymentCols = sqlite.prepare('PRAGMA table_info(payments)').all().map(c => c.name);
+      if (!paymentCols.includes('bank_name')) sqlite.exec("ALTER TABLE payments ADD COLUMN bank_name TEXT NOT NULL DEFAULT ''");
+      const allocationPaymentCols = sqlite.prepare('PRAGMA table_info(money_allocation_payments)').all().map(c => c.name);
+      if (!allocationPaymentCols.includes('bank_name')) sqlite.exec("ALTER TABLE money_allocation_payments ADD COLUMN bank_name TEXT NOT NULL DEFAULT ''");
       const bankCols = sqlite.prepare('PRAGMA table_info(finance_banks)').all().map(c => c.name);
       if (!bankCols.includes('saving_type')) sqlite.exec("ALTER TABLE finance_banks ADD COLUMN saving_type TEXT NOT NULL DEFAULT ''");
       const userCols = sqlite.prepare('PRAGMA table_info(users)').all().map(c => c.name);
