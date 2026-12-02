@@ -456,19 +456,18 @@ async function api(req, method, url, body, headers) {
   if (is('GET', '/api/finance-overview')) {
     const configured = await all('SELECT id,bank_name,saving_type,baseline_balance,total_disbursed,total_recovered FROM finance_banks WHERE user_id=? ORDER BY id', uid);
     const daily = await all("SELECT id,date,name,phone,amount,type,COALESCE(NULLIF(bank_name,''),'CASH') AS bank_name,category,note FROM daily_transactions WHERE user_id=?", uid);
-    const loans = await all('SELECT id,code,name,principal,start,bank_name FROM loans WHERE user_id=?', uid);
     const borrowerPayments = await all("SELECT p.id,p.loan_id,p.date,p.amount,p.kind,COALESCE(NULLIF(p.bank_name,''),l.bank_name,'CASH') AS bank_name,l.name,l.code FROM payments p JOIN loans l ON l.id=p.loan_id WHERE l.user_id=?", uid);
-    const allocations = await all('SELECT id,name,phone,amount,date,bank_name,money_type FROM money_allocations WHERE user_id=?', uid);
     const lenderPayments = await all("SELECT p.id,p.amount,p.date,COALESCE(NULLIF(p.bank_name,''),a.bank_name,'CASH') AS bank_name,a.name FROM money_allocation_payments p JOIN money_allocations a ON a.id=p.allocation_id AND a.user_id=p.user_id WHERE p.user_id=?", uid);
     const names = new Set(['SBI','KOTAK','ICICI','AXIS','CASH']);
     for(const x of configured)names.add(String(x.bank_name||'').trim().toUpperCase());
     const eventMap=new Map();
     const pushEvent=(bank,event)=>{const key=String(bank||'CASH').trim().toUpperCase();if(!eventMap.has(key))eventMap.set(key,[]);eventMap.get(key).push(event);names.add(key);};
     for(const x of daily)pushEvent(x.bank_name,{date:x.date,amount:x.type==='credit'?Number(x.amount):-Number(x.amount),label:(x.type==='credit'?'CR':'DR')+' · '+(x.category||'Other')+' · '+x.name,detail:x.note||'',source:'Daily transaction'});
-    for(const x of loans)pushEvent(x.bank_name,{date:x.start,amount:-Number(x.principal),label:'Principal disbursed · '+x.code+' · '+x.name,detail:'Loan given',source:'New loan'});
-    for(const x of borrowerPayments)pushEvent(x.bank_name,{date:x.date,amount:Number(x.amount),label:(x.kind==='interest'?'Interest received':'Principal received')+' · '+x.name+' · '+x.code,detail:'Borrower payment',source:'Record payment'});
-    for(const x of allocations)pushEvent(x.bank_name,{date:x.date,amount:-Number(x.amount),label:(x.money_type||'Lend')+' allocation · '+x.name,detail:'Money allocated',source:'Lending'});
-    for(const x of lenderPayments)pushEvent(x.bank_name,{date:x.date,amount:Number(x.amount),label:'Lender recovery · '+x.name,detail:'Payment received',source:'Record lender payment'});
+    // Bank balance changes only when money is actually received or entered as a daily CR/DR.
+    // New loan disbursements and lender allocations are pending/outgoing commitments,
+    // so they must not automatically change the bank balance.
+    for(const x of borrowerPayments)pushEvent(x.bank_name,{date:x.date,amount:Number(x.amount),label:(x.kind==='interest'?'Interest received':'Principal received')+' · '+x.name+' · '+x.code,detail:'Borrower payment',source:'Borrowers · Record payment'});
+    for(const x of lenderPayments)pushEvent(x.bank_name,{date:x.date,amount:Number(x.amount),label:'Lender recovery · '+x.name,detail:'Lender payment received',source:'Ledger · Record payment'});
     const priority=['SBI','KOTAK','ICICI','AXIS','CASH'];
     const accounts=[...names].filter(Boolean).sort((a,b)=>{const ai=priority.indexOf(a),bi=priority.indexOf(b);return (ai<0?99:ai)-(bi<0?99:bi)||a.localeCompare(b)}).map(bank_name=>{
       const bankRows=configured.filter(x=>String(x.bank_name||'').trim().toUpperCase()===bank_name);
