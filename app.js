@@ -415,7 +415,7 @@ async function api(req, method, url, body, headers) {
   if (url.startsWith(allocationPaymentPrefix) && url.endsWith('/payments')) {
     const allocationId = Number(url.slice(allocationPaymentPrefix.length, -'/payments'.length));
     if (!Number.isSafeInteger(allocationId) || allocationId < 1) throw bad('Invalid allocation ID.');
-    const allocation = await get('SELECT id,name,amount FROM money_allocations WHERE id=? AND user_id=?', allocationId, uid);
+    const allocation = await get('SELECT id,name,amount,bank_name FROM money_allocations WHERE id=? AND user_id=?', allocationId, uid);
     if (!allocation) throw new HttpError(404, 'Allocation not found.');
     if (method === 'GET') return await all('SELECT id,amount,date FROM money_allocation_payments WHERE allocation_id=? AND user_id=? ORDER BY date DESC,id DESC', allocationId, uid);
     if (method === 'POST') {
@@ -426,7 +426,8 @@ async function api(req, method, url, body, headers) {
       const fullyPaid = body.fully_paid === true || body.fully_paid === 'true';
       const amount = fullyPaid ? pending : money(body, 'amount', 'Payment amount');
       if (amount > pending) throw bad('Payment cannot exceed the remaining balance of Rs ' + (pending/100).toFixed(2) + '.');
-      await run('INSERT INTO money_allocation_payments(user_id,allocation_id,amount,date) VALUES(?,?,?,?)', uid, allocationId, amount, date);
+      const bank_name = body.bank_name === undefined ? allocation.bank_name : choice(body, 'bank_name', ['SBI','KOTAK','ICICI','AXIS','CASH']);
+      await run('INSERT INTO money_allocation_payments(user_id,allocation_id,amount,date,bank_name) VALUES(?,?,?,?,?)', uid, allocationId, amount, date, bank_name);
       await log(uid, 'Lending allocation payment received', allocation.name + ' · Rs ' + (amount/100).toFixed(2));
       return { ok:true, received:Number(receivedRow.received||0)+amount, pending:pending-amount };
     }
@@ -453,24 +454,42 @@ async function api(req, method, url, body, headers) {
   }
   if (is('GET', '/api/dashboard')) return await dashboard(uid);
   if (is('GET', '/api/finance-overview')) {
-    const banks = await all(`SELECT b.id,b.bank_name,b.saving_type,b.baseline_balance,
-      COALESCE((SELECT SUM(t.amount) FROM daily_transactions t WHERE t.user_id=b.user_id AND t.bank_id=b.id AND t.type='debit'),0) AS total_disbursed,
-      COALESCE((SELECT SUM(t.amount) FROM daily_transactions t WHERE t.user_id=b.user_id AND t.bank_id=b.id AND t.type='credit'),0) AS total_recovered,
-      b.baseline_balance + COALESCE((SELECT SUM(CASE WHEN t.type='credit' THEN t.amount ELSE -t.amount END) FROM daily_transactions t WHERE t.user_id=b.user_id AND t.bank_id=b.id),0) AS live_balance
-      FROM finance_banks b WHERE b.user_id=? ORDER BY b.id`, uid);
+    const configured = await all('SELECT id,bank_name,saving_type,baseline_balance,total_disbursed,total_recovered FROM finance_banks WHERE user_id=? ORDER BY id', uid);
+    const daily = await all("SELECT id,date,name,phone,amount,type,COALESCE(NULLIF(bank_name,''),'CASH') AS bank_name,category,note FROM daily_transactions WHERE user_id=?", uid);
+    const loans = await all('SELECT id,code,name,principal,start,bank_name FROM loans WHERE user_id=?', uid);
+    const borrowerPayments = await all("SELECT p.id,p.loan_id,p.date,p.amount,p.kind,COALESCE(NULLIF(p.bank_name,''),l.bank_name,'CASH') AS bank_name,l.name,l.code FROM payments p JOIN loans l ON l.id=p.loan_id WHERE l.user_id=?", uid);
+    const allocations = await all('SELECT id,name,phone,amount,date,bank_name,money_type FROM money_allocations WHERE user_id=?', uid);
+    const lenderPayments = await all("SELECT p.id,p.amount,p.date,COALESCE(NULLIF(p.bank_name,''),a.bank_name,'CASH') AS bank_name,a.name FROM money_allocation_payments p JOIN money_allocations a ON a.id=p.allocation_id AND a.user_id=p.user_id WHERE p.user_id=?", uid);
+    const names = new Set(['SBI','KOTAK','ICICI','AXIS','CASH']);
+    for(const x of configured)names.add(String(x.bank_name||'').trim().toUpperCase());
+    const eventMap=new Map();
+    const pushEvent=(bank,event)=>{const key=String(bank||'CASH').trim().toUpperCase();if(!eventMap.has(key))eventMap.set(key,[]);eventMap.get(key).push(event);names.add(key);};
+    for(const x of daily)pushEvent(x.bank_name,{date:x.date,amount:x.type==='credit'?Number(x.amount):-Number(x.amount),label:(x.type==='credit'?'CR':'DR')+' · '+(x.category||'Other')+' · '+x.name,detail:x.note||'',source:'Daily transaction'});
+    for(const x of loans)pushEvent(x.bank_name,{date:x.start,amount:-Number(x.principal),label:'Principal disbursed · '+x.code+' · '+x.name,detail:'Loan given',source:'New loan'});
+    for(const x of borrowerPayments)pushEvent(x.bank_name,{date:x.date,amount:Number(x.amount),label:(x.kind==='interest'?'Interest received':'Principal received')+' · '+x.name+' · '+x.code,detail:'Borrower payment',source:'Record payment'});
+    for(const x of allocations)pushEvent(x.bank_name,{date:x.date,amount:-Number(x.amount),label:(x.money_type||'Lend')+' allocation · '+x.name,detail:'Money allocated',source:'Lending'});
+    for(const x of lenderPayments)pushEvent(x.bank_name,{date:x.date,amount:Number(x.amount),label:'Lender recovery · '+x.name,detail:'Payment received',source:'Record lender payment'});
+    const priority=['SBI','KOTAK','ICICI','AXIS','CASH'];
+    const accounts=[...names].filter(Boolean).sort((a,b)=>{const ai=priority.indexOf(a),bi=priority.indexOf(b);return (ai<0?99:ai)-(bi<0?99:bi)||a.localeCompare(b)}).map(bank_name=>{
+      const bankRows=configured.filter(x=>String(x.bank_name||'').trim().toUpperCase()===bank_name);
+      const baselineRow=bankRows.find(x=>!String(x.saving_type||'').trim())||bankRows[0];
+      const baseline_balance=Number(baselineRow?.baseline_balance||0);
+      const transactions=(eventMap.get(bank_name)||[]).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+      const live_balance=baseline_balance+transactions.reduce((sum,x)=>sum+Number(x.amount||0),0);
+      return {bank_name,baseline_balance,live_balance,transactions};
+    });
+    const banks=configured.map(b=>({...b,live_balance:accounts.find(x=>x.bank_name===String(b.bank_name||'').trim().toUpperCase())?.live_balance??Number(b.baseline_balance||0)}));
     const inflows = await all('SELECT id,date,source,amount,lend,interest,expenses,investment,savings,personal,note FROM finance_inflows WHERE user_id=? ORDER BY date DESC,id DESC', uid);
-    return { banks, inflows };
+    return { banks, inflows, accounts };
   }
   if (is('POST', '/api/finance/banks')) {
-    const bank_name = text(body, 'bank_name', 80, true, 'Bank name');
+    const bank_name = choice(body, 'bank_name', ['SBI','KOTAK','ICICI','AXIS','CASH']);
     const saving_type = text(body, 'saving_type', 60);
     const baseline = money(body, 'baseline_balance', 'Baseline balance', 0);
-    const disbursed = money(body, 'total_disbursed', 'Total disbursed', 0);
-    const recovered = money(body, 'total_recovered', 'Total recovered', 0);
     const existing = await get('SELECT id FROM finance_banks WHERE user_id=? AND LOWER(bank_name)=LOWER(?) AND LOWER(saving_type)=LOWER(?)', uid, bank_name, saving_type);
-    if (existing) throw bad('This bank and saving type already exist. Choose the existing account or use a different saving type.');
-    const result = await run('INSERT INTO finance_banks(user_id,bank_name,saving_type,baseline_balance,total_disbursed,total_recovered) VALUES(?,?,?,?,?,?) RETURNING id', uid, bank_name, saving_type, baseline, disbursed, recovered);
-    await log(uid, 'Bank / saving account added', bank_name + (saving_type ? ' · ' + saving_type : ''));
+    if(existing){await run('UPDATE finance_banks SET baseline_balance=? WHERE id=? AND user_id=?',baseline,existing.id,uid);await log(uid,'Bank baseline updated',bank_name+' · Rs '+(baseline/100).toFixed(2));return {id:Number(existing.id),updated:true};}
+    const result = await run('INSERT INTO finance_banks(user_id,bank_name,saving_type,baseline_balance,total_disbursed,total_recovered) VALUES(?,?,?,?,0,0) RETURNING id', uid, bank_name, saving_type, baseline);
+    await log(uid, 'Bank account added', bank_name+' · baseline Rs '+(baseline/100).toFixed(2));
     return { id: Number(result.lastInsertRowid) };
   }
   if (is('POST', '/api/finance/inflows')) {
@@ -516,12 +535,11 @@ async function api(req, method, url, body, headers) {
     const name = text(body, 'name', 100, true, 'Name');
     const phoneValue = phone(body, 'phone', 'Phone', false);
     const bankName = text(body, 'bank_name', 80, true, 'Bank name or type');
-    const baselineBalance = money(body, 'baseline_balance', 'Baseline balance', 0);
     const amount = money(body, 'amount', 'Amount');
     const type = choice(body, 'type', ['credit', 'debit']);
     const category = choice(body, 'category', ['Food & Dining','Travel','Groceries','Bills & Utilities','Shopping','Medical','Rent','Salary / Income','Business','Transfer','Other']);
     const note = text(body, 'note', 200);
-    const result = await run('INSERT INTO daily_transactions(user_id,date,name,phone,amount,type,bank_id,bank_name,baseline_balance,category,note) VALUES(?,?,?,?,?,?,?,?,?,?,?) RETURNING id', uid, date, name, phoneValue, amount, type, null, bankName, baselineBalance, category, note);
+    const result = await run('INSERT INTO daily_transactions(user_id,date,name,phone,amount,type,bank_id,bank_name,baseline_balance,category,note) VALUES(?,?,?,?,?,?,?,?,?,?,?) RETURNING id', uid, date, name, phoneValue, amount, type, null, bankName, 0, category, note);
     await log(uid, 'Daily transaction added', type.toUpperCase() + ' Rs ' + (amount / 100).toFixed(2) + ' · ' + name + ' · ' + bankName + ' · ' + date);
     return { id: Number(result.lastInsertRowid) };
   }
@@ -604,11 +622,12 @@ async function api(req, method, url, body, headers) {
         throw bad(`Collect interest of Rs ${(required / 100).toFixed(2)} before taking principal on this date.`);
       }
       const mode = text(body, 'mode', 30) || 'Cash', note = text(body, 'note', 200);
+      const bank_name = body.bank_name === undefined ? loan.bank_name : choice(body, 'bank_name', ['SBI','KOTAK','ICICI','AXIS','CASH']);
       const ids = [];
       // Interest is saved first, then principal.
       for (const [kind, amount] of [['interest', interest], ['principal', principal]]) {
         if (!amount) continue;
-        const r = await run('INSERT INTO payments(loan_id,date,amount,kind,mode,note) VALUES(?,?,?,?,?,?) RETURNING id', lid, d, amount, kind, mode, note);
+        const r = await run('INSERT INTO payments(loan_id,date,amount,kind,mode,bank_name,note) VALUES(?,?,?,?,?,?,?) RETURNING id', lid, d, amount, kind, mode, bank_name, note);
         ids.push(Number(r.lastInsertRowid));
         await log(uid, `Payment added (${kind})`, describe({ amount, date: d }));
       }
