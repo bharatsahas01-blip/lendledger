@@ -112,8 +112,8 @@ const route = safely(async () => {
   const access = me.access || { dailyTransactions: true, finance: true };
   const pageAllowed = page !== 'daily-transactions' || access.dailyTransactions;
   const financeAllowed = page !== 'finance' || access.finance;
-  const current = ['borrowers', 'lending', 'loan', 'activity', 'daily-transactions', 'finance', 'account', 'follow-ups'].includes(page) && pageAllowed && (page !== 'finance' || financeAllowed) ? page : 'overview';
-  const navItems = [['overview', 'Home'], ['borrowers', 'Borrowers'], ['lending', 'Lending'], ['follow-ups', 'Follow-ups'], ['daily-transactions', 'Transactions History'], ['finance', 'Cash & Banks'], ['activity', 'Activity'], ['account', 'Settings']]
+  const current = ['borrowers', 'lending', 'loan', 'activity', 'daily-transactions', 'account', 'follow-ups'].includes(page) && pageAllowed ? page : 'overview';
+  const navItems = [['overview', 'Home'], ['borrowers', 'Borrowers'], ['lending', 'Lending'], ['follow-ups', 'Follow-ups'], ['daily-transactions', 'Transactions History'], ['activity', 'Activity'], ['account', 'Settings']]
     .filter(([key]) => (key !== 'daily-transactions' || access.dailyTransactions) && (key !== 'finance' || access.finance));
   root.innerHTML = `<header class="bank-sidebar sfdc-global-header">
     <button type="button" class="mobile-menu-toggle" id="mobileNavToggle" aria-label="Open navigation" aria-expanded="false">☰</button>
@@ -566,51 +566,34 @@ function atTime(v) {
   return new Date(/[+-]\d\d(:\d\d)?$/.test(s) ? s.replace(/([+-]\d\d)$/, '$1:00') : s + 'Z');
 }
 async function dailyTransactions(main) {
-  const isSrinvasRole = me?.access?.dailyTransactions === true && me?.access?.finance === false;
   const records = await call('daily-transactions');
-  const banks = isSrinvasRole ? [] : ((await call('finance-overview')).banks || []);
-  const credits = records.filter(x => x.type === 'credit');
-  const debits = records.filter(x => x.type === 'debit');
-  const creditTotal = credits.reduce((s,x) => s + Number(x.amount||0), 0);
-  const debitTotal = debits.reduce((s,x) => s + Number(x.amount||0), 0);
-  // Select the actual saved account by ID. Bank name + saving type text matching
-  // was brittle (case/spacing differences could reject an account that already exists).
-  const bankOptions = '<option value="">Select bank / saving account</option>' + banks
-    .slice().sort((a,b)=>(String(a.bank_name)+' '+String(a.saving_type||'')).localeCompare(String(b.bank_name)+' '+String(b.saving_type||'')))
-    .map(b=>'<option value="'+String(b.id)+'">'+esc(b.bank_name+(b.saving_type?' · '+b.saving_type:' · Cash'))+'</option>').join('');
-  const categories = ['Interest Payment','Principal Repayment','Commercial Loan','Bills','Saving','Others'];
-  main.innerHTML = '<div class="bar"><h1>Daily transactions <small>Cash-in / cash-out by bank</small></h1><button class="btn alt" id="dailyPdf">Export PDF</button></div>' +
-    '<div class="kpis">' + kpi('Total credit', rs(creditTotal), credits.length + ' entries', 'rev') + kpi('Total debit', rs(debitTotal), debits.length + ' entries', 'due') + '</div>' +
-    '<div class="card" style="margin-bottom:16px"><h2>Add transaction</h2>' +
-    (!isSrinvasRole && !banks.length ? '<p class="hint">Add a bank or cash account in Cash & Banks first to enable transaction mapping.</p>' : '')+
-    '<form id="dailyForm" class="fields"><div class="err" hidden></div>' +
-    '<label>Date<input name="date" type="date" value="' + today() + '" required max="' + today() + '"></label>' +
-    '<label>Name<input name="name" maxlength="100" required></label>' +
-    '<label>Phone<input name="phone" type="tel" maxlength="20"></label>' +
-    (isSrinvasRole ? '<input type="hidden" name="bank_id" value="">' : '<label>Bank / saving account<select name="bank_id" id="txBankAccount" required '+(banks.length?'':'disabled')+'>'+bankOptions+'</select></label>') +
+  const credits = records.filter(x => x.type === 'credit'), debits = records.filter(x => x.type === 'debit');
+  const creditTotal = credits.reduce((s,x)=>s+Number(x.amount||0),0), debitTotal = debits.reduce((s,x)=>s+Number(x.amount||0),0);
+  const averageAmount = records.length ? records.reduce((s,x)=>s+Number(x.amount||0),0)/records.length : 0;
+  const categories = ['Food & Dining','Travel','Groceries','Bills & Utilities','Shopping','Medical','Rent','Salary / Income','Business','Transfer','Other'];
+  main.innerHTML = '<div class="bar"><h1>Daily transactions <small>Daily cashflow ledger</small></h1><button class="btn alt" id="dailyPdf">Export PDF</button></div>' +
+    '<div class="kpis">' + kpi('Total credit · CR',rs(creditTotal),credits.length+' entries','rev') + kpi('Total debit · DR',rs(debitTotal),debits.length+' entries','due') + kpi('Average transaction',rs(averageAmount),records.length+' transactions') + '</div>' +
+    '<div class="card" style="margin-bottom:16px"><h2>Add daily transaction</h2><form id="dailyForm" class="fields"><div class="err" hidden></div>' +
+    '<label>Date<input name="date" type="date" value="'+today()+'" required max="'+today()+'"></label>' +
+    '<label>Name<input name="name" maxlength="100" required></label><label>Phone<input name="phone" type="tel" maxlength="20"></label>' +
+    '<label>Bank name / type<input name="bank_name" maxlength="80" placeholder="SBI, KOTAK, ICICI, CASH…" required></label>' +
+    '<label>Baseline balance (₹)<input name="baseline_balance" type="number" min="0" step="0.01" value="0" required></label>' +
     '<label>Amount (₹)<input name="amount" type="number" min="0.01" step="0.01" required></label>' +
     '<label>Type<select name="type" required><option value="credit">CR · Credit</option><option value="debit">DR · Debit</option></select></label>' +
     '<label>Category<select name="category" required>'+categories.map(x=>'<option value="'+esc(x)+'">'+esc(x)+'</option>').join('')+'</select></label>' +
-    '<label class="wide">Note<input name="note" maxlength="200"></label><div class="wide"><button class="btn" '+(isSrinvasRole || banks.length?'':'disabled')+'>Save transaction</button></div></form></div>' +
-    '<div class="card"><h2>Transaction history</h2><div class="table"><table><thead><tr><th>Date</th><th>Name / Phone</th>' + (isSrinvasRole ? '' : '<th>Bank / Saving</th>') + '<th>Category</th><th>Type</th><th class="num">Amount</th><th>Note</th><th class="no-print"></th></tr></thead><tbody>' +
-    (records.map(x => '<tr><td>' + dt(x.date) + '</td><td><b>' + esc(x.name) + '</b><small>' + (esc(x.phone) || '—') + '</small></td>' + (isSrinvasRole ? '' : '<td>'+esc(x.bank_name||'—')+(x.saving_type?' · '+esc(x.saving_type):'')+'</td>') + '<td>'+esc(x.category||'Others')+'</td><td><span class="tag ' + (x.type === 'credit' ? 'Current' : 'SMA-2') + '">' + (x.type === 'credit' ? 'CR' : 'DR') + '</span></td><td class="num"><b>' + (x.type === 'credit' ? '+' : '−') + rs(x.amount) + '</b></td><td>' + (esc(x.note) || '—') + '</td><td class="no-print"><button class="btn danger small" data-tx="' + x.id + '">Delete</button></td></tr>').join('') || '<tr><td colspan="'+(isSrinvasRole?7:8)+'">No transactions yet. Add your first entry above.</td></tr>') +
+    '<label class="wide">Note<input name="note" maxlength="200" placeholder="Optional details"></label><div class="wide"><button class="btn">Save transaction</button></div></form></div>' +
+    '<div class="card"><h2>Transaction history</h2><div class="table scroll"><table><thead><tr><th>Date</th><th>Name / Phone</th><th>Bank name / type</th><th class="num">Baseline balance</th><th>Category</th><th>Type</th><th class="num">Amount</th><th>Note</th><th class="no-print"></th></tr></thead><tbody>' +
+    (records.map(x=>'<tr><td>'+dt(x.date)+'</td><td><b>'+esc(x.name)+'</b><small>'+(esc(x.phone)||'—')+'</small></td><td>'+esc(x.bank_name||'—')+(x.saving_type?' · '+esc(x.saving_type):'')+'</td><td class="num">'+rs(x.baseline_balance||0)+'</td><td>'+esc(x.category||'Other')+'</td><td><span class="tag '+(x.type==='credit'?'Current':'SMA-2')+'">'+(x.type==='credit'?'CR':'DR')+'</span></td><td class="num"><b>'+(x.type==='credit'?'+':'−')+rs(x.amount)+'</b></td><td>'+(esc(x.note)||'—')+'</td><td class="no-print"><button class="btn danger small" data-tx="'+x.id+'">Delete</button></td></tr>').join('')||'<tr><td colspan="9">No daily transactions yet. Add your first entry above.</td></tr>')+
     '</tbody></table></div></div>';
-  $('#dailyPdf').onclick = () => {
-    const headers = isSrinvasRole ? ['Date','Name','Phone','Category','Type','Amount','Note'] : ['Date','Name','Phone','Bank','Saving Type','Category','Type','Amount','Note'];
-    const rows = records.map(x => (isSrinvasRole ? [dt(x.date),x.name,x.phone,x.category,x.type === 'credit' ? 'CR' : 'DR',rs(x.amount),x.note] : [dt(x.date),x.name,x.phone,x.bank_name,x.saving_type,x.category,x.type === 'credit' ? 'CR' : 'DR',rs(x.amount),x.note]).map(v => '<td>'+esc(v == null || v === '' ? '—' : String(v))+'</td>').join(''));
-    const table = '<table><thead><tr>'+headers.map(h=>'<th>'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r+'</tr>').join('')+'</tbody><tfoot><tr><td colspan="5">TOTAL · '+records.length+' entries</td><td>CR / DR</td><td class="num">'+rs(creditTotal)+' / '+rs(debitTotal)+'</td><td></td></tr></tfoot></table>';
-    const summary = '<span>Total credit: <b>'+rs(creditTotal)+'</b></span><span>Total debit: <b>'+rs(debitTotal)+'</b></span><span>Net: <b>'+rs(creditTotal-debitTotal)+'</b></span><span>Entries: <b>'+records.length+'</b></span>';
-    openPrintableReport('Daily transactions report', 'Bank-mapped cash-in / cash-out ledger', table, summary);
+  $('#dailyPdf').onclick=()=>{
+    const headers=['Date','Name','Phone','Bank name / type','Baseline balance','Category','Type','Amount','Note'];
+    const rows=records.map(x=>[dt(x.date),x.name,x.phone,x.bank_name||x.saving_type,rs(x.baseline_balance||0),x.category,x.type==='credit'?'CR':'DR',rs(x.amount),x.note].map(v=>'<td>'+esc(v==null||v===''?'—':String(v))+'</td>').join(''));
+    const table='<table><thead><tr>'+headers.map(h=>'<th>'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r+'</tr>').join('')+'</tbody><tfoot><tr><td colspan="6">TOTAL · '+records.length+' entries</td><td>CR / DR</td><td class="num">'+rs(creditTotal)+' / '+rs(debitTotal)+'</td><td></td></tr></tfoot></table>';
+    const summary='<span>Total credit (CR): <b>'+rs(creditTotal)+'</b></span><span>Total debit (DR): <b>'+rs(debitTotal)+'</b></span><span>Net: <b>'+rs(creditTotal-debitTotal)+'</b></span><span>Average transaction: <b>'+rs(averageAmount)+'</b></span>';
+    openPrintableReport('Daily transactions report','Daily cashflow ledger',table,summary);
   };
-  submit($('#dailyForm'), async v => {
-    if (!isSrinvasRole) {
-      const hit = banks.find(b => String(b.id) === String(v.bank_id));
-      if (!hit) throw new Error('Select an existing bank / saving account from the list. To create a new account, add it once in Cash & Banks.');
-      v.bank_id = String(hit.id);
-    } else v.bank_id = '';
-    await call('daily-transactions', 'POST', v); toast('Transaction saved'); await dailyTransactions(main);
-  });
-  document.querySelectorAll('[data-tx]').forEach(b => b.onclick = safely(async () => { if (confirm('Delete this transaction?')) { await call('daily-transactions/' + b.dataset.tx, 'DELETE'); await dailyTransactions(main); toast('Transaction deleted'); } }));
+  submit($('#dailyForm'),async v=>{await call('daily-transactions','POST',v);toast('Transaction saved');await dailyTransactions(main);});
+  document.querySelectorAll('[data-tx]').forEach(b=>b.onclick=safely(async()=>{if(confirm('Delete this transaction?')){await call('daily-transactions/'+b.dataset.tx,'DELETE');await dailyTransactions(main);toast('Transaction deleted');}}));
 }
 async function financeOverview(main) {
   const records = await call('finance-overview');
