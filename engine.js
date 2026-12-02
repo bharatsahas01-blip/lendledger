@@ -169,9 +169,11 @@ function evaluate(loan, payments, today, accrueThrough = today) {
 
   // Interest on the principal left now, and what must be collected to close the loan today.
   const monthInterest = outstanding > 0 ? charge(method === 'flat' ? principal : outstanding, roi, period) : 0;
-  const billedToday = charges.some(c => c.due === today);
-  const currentUnbilled = period === 'once' ? pendingOnce
-    : billedToday ? 0 : Math.max(monthInterest - credit, 0);
+  // Do not demand the next monthly cycle early when a borrower closes a loan.
+  // Monthly/yearly interest becomes payable only on its anniversary and is already
+  // represented in interestDue when that date has arrived. One-time loans retain
+  // their maturity charge through pendingOnce.
+  const currentUnbilled = period === 'once' ? pendingOnce : 0;
 
   // Dues that have fallen due so far (today included), for collection efficiency.
   const due = charges.filter(c => c.due <= today);
