@@ -612,8 +612,8 @@ async function dailyTransactions(main) {
     const summary='<span>Total credit (CR): <b>'+rs(creditTotal)+'</b></span><span>Total debit (DR): <b>'+rs(debitTotal)+'</b></span><span>Net: <b>'+rs(creditTotal-debitTotal)+'</b></span><span>Average transaction: <b>'+rs(averageAmount)+'</b></span>';
     openPrintableReport('Daily transactions report','Daily cashflow ledger',table,summary);
   };
-  submit($('#dailyForm'),async v=>{await call('daily-transactions','POST',v);toast('Transaction saved');await dailyTransactions(main);});
-  document.querySelectorAll('[data-tx]').forEach(b=>b.onclick=safely(async()=>{if(confirm('Delete this transaction?')){await call('daily-transactions/'+b.dataset.tx,'DELETE');await dailyTransactions(main);toast('Transaction deleted');}}));
+  submit($('#dailyForm'),async v=>{await call('daily-transactions','POST',v);toast('Transaction saved');await route();});
+  document.querySelectorAll('[data-tx]').forEach(b=>b.onclick=safely(async()=>{if(confirm('Delete this transaction?')){await call('daily-transactions/'+b.dataset.tx,'DELETE');await route();toast('Transaction deleted');}}));
 }
 function bankAccountDialog(bankName) {
   const account=(data.bankOverview?.accounts||[]).find(x=>x.bank_name===bankName);
