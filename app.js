@@ -409,16 +409,17 @@ async function api(req, method, url, body, headers) {
   }
   if (is('GET', '/api/money-allocations')) {
     return await all(`SELECT a.id,a.name,a.phone,a.amount,a.date,a.bank_name,a.money_type,
-      COALESCE((SELECT SUM(p.amount) FROM money_allocation_payments p WHERE p.user_id=a.user_id AND p.allocation_id=a.id),0) AS received,
-      a.amount-COALESCE((SELECT SUM(p.amount) FROM money_allocation_payments p WHERE p.user_id=a.user_id AND p.allocation_id=a.id),0) AS pending
+      CASE WHEN a.money_type='Lend' THEN COALESCE((SELECT SUM(p.amount) FROM money_allocation_payments p WHERE p.user_id=a.user_id AND p.allocation_id=a.id),0) ELSE 0 END AS received,
+      CASE WHEN a.money_type='Lend' THEN a.amount-COALESCE((SELECT SUM(p.amount) FROM money_allocation_payments p WHERE p.user_id=a.user_id AND p.allocation_id=a.id),0) ELSE 0 END AS pending
       FROM money_allocations a WHERE a.user_id=? ORDER BY a.date DESC,a.id DESC`, uid);
   }
   const allocationPaymentPrefix = '/api/money-allocations/';
   if (url.startsWith(allocationPaymentPrefix) && url.endsWith('/payments')) {
     const allocationId = Number(url.slice(allocationPaymentPrefix.length, -'/payments'.length));
     if (!Number.isSafeInteger(allocationId) || allocationId < 1) throw bad('Invalid allocation ID.');
-    const allocation = await get('SELECT id,name,amount,bank_name FROM money_allocations WHERE id=? AND user_id=?', allocationId, uid);
+    const allocation = await get('SELECT id,name,amount,bank_name,money_type FROM money_allocations WHERE id=? AND user_id=?', allocationId, uid);
     if (!allocation) throw new HttpError(404, 'Allocation not found.');
+    if (allocation.money_type !== 'Lend' && method === 'POST') throw bad('Savings allocations are investments and do not accept recovery payments.');
     if (method === 'GET') return await all('SELECT id,amount,date FROM money_allocation_payments WHERE allocation_id=? AND user_id=? ORDER BY date DESC,id DESC', allocationId, uid);
     if (method === 'POST') {
       const date = day(body.date, 'Payment date');
@@ -463,7 +464,7 @@ async function api(req, method, url, body, headers) {
     const newLoans = await all("SELECT id,code,name,principal,start AS date,COALESCE(NULLIF(bank_name,''),'CASH') AS bank_name,money_type FROM loans WHERE user_id=? AND start>=?", uid, BANK_LEDGER_START_DATE);
     const newAllocations = await all("SELECT id,name,amount,date,COALESCE(NULLIF(bank_name,''),'CASH') AS bank_name,money_type FROM money_allocations WHERE user_id=? AND date>=?", uid, BANK_LEDGER_START_DATE);
     const borrowerPayments = await all("SELECT p.id,p.loan_id,p.date,p.amount,p.kind,COALESCE(NULLIF(p.bank_name,''),l.bank_name,'CASH') AS bank_name,l.name,l.code FROM payments p JOIN loans l ON l.id=p.loan_id WHERE l.user_id=? AND p.date>=?", uid, BANK_LEDGER_START_DATE);
-    const lenderPayments = await all("SELECT p.id,p.amount,p.date,COALESCE(NULLIF(p.bank_name,''),a.bank_name,'CASH') AS bank_name,a.name FROM money_allocation_payments p JOIN money_allocations a ON a.id=p.allocation_id AND a.user_id=p.user_id WHERE p.user_id=? AND p.date>=?", uid, BANK_LEDGER_START_DATE);
+    const lenderPayments = await all("SELECT p.id,p.amount,p.date,COALESCE(NULLIF(p.bank_name,''),a.bank_name,'CASH') AS bank_name,a.name FROM money_allocation_payments p JOIN money_allocations a ON a.id=p.allocation_id AND a.user_id=p.user_id WHERE p.user_id=? AND p.date>=? AND a.money_type='Lend'", uid, BANK_LEDGER_START_DATE);
     const names = new Set(['SBI','KOTAK','ICICI','AXIS','CASH']);
     for(const x of configured)names.add(String(x.bank_name||'').trim().toUpperCase());
     const eventMap=new Map();
