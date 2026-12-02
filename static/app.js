@@ -64,6 +64,16 @@ async function call(path, method = 'GET', body) {
 }
 const safely = fn => async (...a) => { try { await fn(...a); } catch (e) { toast(e.message); } };
 
+// Bank-card people are rendered in the hover/focus details panel. Delegate
+// clicks because those buttons are recreated whenever the dashboard renders.
+document.addEventListener('click', event => {
+  const button = event.target && event.target.closest ? event.target.closest('.bank-person-pay') : null;
+  if (!button) return;
+  event.preventDefault();
+  event.stopPropagation();
+  safely(async () => allocationPaymentDialog(Number(button.dataset.allocationId)))();
+});
+
 async function showAuth(signup = false) {
   const cfg = await (await fetch('/api/config')).json();
   root.innerHTML = `<div class="auth"><form id="auth"><div class="logo"><span class="brand-mark" aria-hidden="true">LL</span><span class="brand-copy">Lend<span>Ledger</span></span><small>PRIVATE LENDING</small></div>
