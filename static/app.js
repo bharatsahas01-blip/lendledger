@@ -67,11 +67,16 @@ const safely = fn => async (...a) => { try { await fn(...a); } catch (e) { toast
 // Bank-card people are rendered in the hover/focus details panel. Delegate
 // clicks because those buttons are recreated whenever the dashboard renders.
 document.addEventListener('click', event => {
-  const button = event.target && event.target.closest ? event.target.closest('.bank-person-pay') : null;
-  if (!button) return;
+  const target = event.target && event.target.closest ? event.target.closest('.allocation-person-pay,.bank-person-pay,.allocation-delete') : null;
+  if (!target) return;
   event.preventDefault();
   event.stopPropagation();
-  safely(async () => allocationPaymentDialog(Number(button.dataset.allocationId)))();
+  if (target.classList.contains('allocation-delete')) {
+    safely(async () => { await call('money-allocations/'+target.dataset.id,'DELETE'); await route(); })();
+    return;
+  }
+  const id = target.dataset.id || target.dataset.allocationId;
+  safely(async () => allocationPaymentDialog(Number(id)))();
 });
 
 async function showAuth(signup = false) {
@@ -451,8 +456,7 @@ function allocationPage(main, type) {
     const q = $('#allocation-q').value.trim().toLowerCase();
     const list = rows.filter(x => [x.name,x.phone,x.bank_name].join(' ').toLowerCase().includes(q));
     $('#allocation-list').innerHTML = list.length ? `<table><thead><tr><th>Name</th><th>Phone</th><th class="num">Allocated</th>${type==='Lend'?'<th class="num">Received</th><th class="num">Pending</th>':''}<th>Date</th><th>Bank</th><th>Type</th><th></th></tr></thead><tbody>${list.map(x=>`<tr><td><b>${type==='Lend'?'<button type="button" class="allocation-person-pay" data-id="'+x.id+'">'+esc(x.name)+'</button>':esc(x.name)}</b></td><td>${esc(x.phone||'—')}</td><td class="num">${rs(x.amount)}</td>${type==='Lend'?'<td class="num">'+rs(Number(x.received||0))+'</td><td class="num">'+rs(Number(x.pending??x.amount))+'</td>':''}<td>${dt(x.date)}</td><td>${esc(x.bank_name)}</td><td>${esc(x.money_type)}</td><td><button class="btn alt allocation-delete" data-id="${x.id}">Delete</button></td></tr>`).join('')}</tbody></table>` : '<div class="panel-empty">No records yet. Add your first allocation.</div>';
-    $('.allocation-delete', $('#allocation-list')).forEach(btn => btn.onclick = safely(async () => { await call('money-allocations/'+btn.dataset.id,'DELETE'); await route(); }));
-    $('.allocation-person-pay', $('#allocation-list')).forEach(btn => btn.onclick = safely(async () => allocationPaymentDialog(Number(btn.dataset.id))));
+    // Delegated handlers below support every dynamically rendered row.
   };
   $('#allocation-q').oninput = draw;
   $('#allocation-add').onclick = () => allocationForm(type);
