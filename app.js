@@ -500,7 +500,7 @@ async function api(req, method, url, body, headers) {
   }
   if (is('GET', '/api/activity')) return await all('SELECT at,action,detail FROM audit WHERE user_id=? ORDER BY id DESC LIMIT 100', uid);
   if (is('GET', '/api/daily-transactions')) {
-    return await all('SELECT t.id,t.date,t.name,t.phone,t.amount,t.type,t.bank_id,t.category,t.note,b.bank_name,b.saving_type FROM daily_transactions t LEFT JOIN finance_banks b ON b.id=t.bank_id AND b.user_id=t.user_id WHERE t.user_id=? ORDER BY t.date DESC,t.id DESC', uid);
+    return await all("SELECT t.id,t.date,t.name,t.phone,t.amount,t.type,t.bank_id,COALESCE(NULLIF(t.bank_name,''),b.bank_name,'') AS bank_name,COALESCE(t.baseline_balance,0) AS baseline_balance,t.category,t.note,b.saving_type FROM daily_transactions t LEFT JOIN finance_banks b ON b.id=t.bank_id AND b.user_id=t.user_id WHERE t.user_id=? ORDER BY t.date DESC,t.id DESC", uid);
   }
   if (is('POST', '/api/daily-transactions/bank')) {
     const txId = Number(body.transaction_id), bankId = Number(body.bank_id);
@@ -515,14 +515,14 @@ async function api(req, method, url, body, headers) {
     const date = day(body.date, 'Transaction date');
     const name = text(body, 'name', 100, true, 'Name');
     const phoneValue = phone(body, 'phone', 'Phone', false);
+    const bankName = text(body, 'bank_name', 80, true, 'Bank name or type');
+    const baselineBalance = money(body, 'baseline_balance', 'Baseline balance', 0);
     const amount = money(body, 'amount', 'Amount');
     const type = choice(body, 'type', ['credit', 'debit']);
-    const bankId = Number(body.bank_id);
-    if (!Number.isSafeInteger(bankId) || bankId < 1 || !await get('SELECT id FROM finance_banks WHERE id=? AND user_id=?', bankId, uid)) throw bad('Select a bank or cash account.');
-    const category = choice(body, 'category', ['Interest Payment','Principal Repayment','Commercial Loan','Bills','Saving','Others']);
+    const category = choice(body, 'category', ['Food & Dining','Travel','Groceries','Bills & Utilities','Shopping','Medical','Rent','Salary / Income','Business','Transfer','Other']);
     const note = text(body, 'note', 200);
-    const result = await run('INSERT INTO daily_transactions(user_id,date,name,phone,amount,type,bank_id,category,note) VALUES(?,?,?,?,?,?,?,?,?) RETURNING id', uid, date, name, phoneValue, amount, type, bankId, category, note);
-    await log(uid, 'Daily transaction added', type.toUpperCase() + ' Rs ' + (amount / 100).toFixed(2) + ' · ' + name + ' · ' + date);
+    const result = await run('INSERT INTO daily_transactions(user_id,date,name,phone,amount,type,bank_id,bank_name,baseline_balance,category,note) VALUES(?,?,?,?,?,?,?,?,?,?,?) RETURNING id', uid, date, name, phoneValue, amount, type, null, bankName, baselineBalance, category, note);
+    await log(uid, 'Daily transaction added', type.toUpperCase() + ' Rs ' + (amount / 100).toFixed(2) + ' · ' + name + ' · ' + bankName + ' · ' + date);
     return { id: Number(result.lastInsertRowid) };
   }
   const tx = /^\/api\/daily-transactions\/(\d{1,12})$/.exec(url);
