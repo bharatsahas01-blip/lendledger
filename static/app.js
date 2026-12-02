@@ -112,8 +112,8 @@ const route = safely(async () => {
   const access = me.access || { dailyTransactions: true, finance: true };
   const pageAllowed = page !== 'daily-transactions' || access.dailyTransactions;
   const financeAllowed = page !== 'finance' || access.finance;
-  const current = ['borrowers', 'lending', 'savings', 'loan', 'activity', 'daily-transactions', 'finance', 'account', 'follow-ups'].includes(page) && pageAllowed && (page !== 'finance' || financeAllowed) ? page : 'overview';
-  const navItems = [['overview', 'Home'], ['borrowers', 'Borrowers'], ['lending', 'Lending'], ['savings', 'Savings'], ['follow-ups', 'Follow-ups'], ['daily-transactions', 'Transactions History'], ['finance', 'Cash & Banks'], ['activity', 'Activity'], ['account', 'Settings']]
+  const current = ['borrowers', 'lending', 'loan', 'activity', 'daily-transactions', 'finance', 'account', 'follow-ups'].includes(page) && pageAllowed && (page !== 'finance' || financeAllowed) ? page : 'overview';
+  const navItems = [['overview', 'Home'], ['borrowers', 'Borrowers'], ['lending', 'Lending'], ['follow-ups', 'Follow-ups'], ['daily-transactions', 'Transactions History'], ['finance', 'Cash & Banks'], ['activity', 'Activity'], ['account', 'Settings']]
     .filter(([key]) => (key !== 'daily-transactions' || access.dailyTransactions) && (key !== 'finance' || access.finance));
   root.innerHTML = `<header class="bank-sidebar sfdc-global-header">
     <button type="button" class="mobile-menu-toggle" id="mobileNavToggle" aria-label="Open navigation" aria-expanded="false">☰</button>
@@ -186,7 +186,6 @@ const route = safely(async () => {
   count.hidden = alerts.length === 0;
   if (current === 'loan') return loanPage(main, id);
   if (current === 'lending') return allocationPage(main, 'Lend');
-  if (current === 'savings') return allocationPage(main, 'Saving');
   if (current === 'daily-transactions') return dailyTransactions(main);
   if (current === 'finance') return financeOverview(main);
   if (current === 'activity') return activity(main);
@@ -304,7 +303,7 @@ function overview(main) {
         <div><span>Lending allocation</span><b>${rs(data.loans.filter(x=>(x.money_type||'Interest')==='Lend').reduce((a,x)=>a+x.principal,0)+(data.allocations||[]).filter(x=>x.money_type==='Lend').reduce((a,x)=>a+x.amount,0))}</b></div>
         <div><span>Savings allocation</span><b>${rs(data.loans.filter(x=>(x.money_type||'Interest')==='Saving').reduce((a,x)=>a+x.principal,0)+(data.allocations||[]).filter(x=>x.money_type==='Saving').reduce((a,x)=>a+x.amount,0))}</b></div>
       </div>
-      <div class="central-money-banks"><h3>Bank-wise allocation</h3><div class="central-money-banklist central-money-banklist-detailed">${['SBI','KOTAK','ICICI','AXIS','CASH'].map(bank=>{const rows=(data.allocations||[]).filter(x=>String(x.bank_name||'CASH').toUpperCase()===bank);const loans=data.loans.filter(x=>String(x.bank_name||'CASH').toUpperCase()===bank);const sum=(type)=>rows.filter(x=>x.money_type===type).reduce((a,x)=>a+x.amount,0)+loans.filter(x=>(x.money_type||'Interest')===type).reduce((a,x)=>a+x.principal,0);const saving=sum('Saving'),lend=sum('Lend'),interest=sum('Interest');return '<div class="central-money-bank"><span>'+bank+'</span><b>'+rs(saving+lend+interest)+'</b><small>Savings · '+rs(saving)+'</small><small>Lend · '+rs(lend)+'</small><small>Interest · '+rs(interest)+'</small></div>';}).join('')}</div></div>
+      <div class="central-money-banks"><h3>Bank-wise allocation</h3><div class="central-money-banklist central-money-banklist-detailed">${['SBI','KOTAK','ICICI','AXIS','CASH'].map(bank=>{const rows=(data.allocations||[]).filter(x=>String(x.bank_name||'CASH').toUpperCase()===bank);const loans=data.loans.filter(x=>String(x.bank_name||'CASH').toUpperCase()===bank);const sum=(type)=>rows.filter(x=>x.money_type===type).reduce((a,x)=>a+x.amount,0)+loans.filter(x=>(x.money_type||'Interest')===type).reduce((a,x)=>a+x.principal,0);const saving=sum('Saving'),lend=sum('Lend'),interest=sum('Interest');return (()=>{const people=[...rows.map(x=>({name:x.name,phone:x.phone,amount:x.amount,type:x.money_type})),...loans.map(x=>({name:x.name,phone:x.phone,amount:x.principal,type:x.money_type||'Interest'}))];const details=people.length?people.map(p=>'<div class="bank-hover-person"><div><b>'+esc(p.name||'Unnamed')+'</b><small>'+esc(p.phone||'')+' · '+esc(p.type)+'</small></div><strong>'+rs(p.amount)+'</strong></div>').join(''):'<p class="bank-hover-empty">No people or allocations recorded for this bank yet.</p>';return '<div class="central-money-bank" tabindex="0" aria-label="'+bank+' bank allocation details"><span>'+bank+'</span><b>'+rs(saving+lend+interest)+'</b><small>Savings · '+rs(saving)+'</small><small>Lend · '+rs(lend)+'</small><small>Interest · '+rs(interest)+'</small><div class="bank-hover-details"><strong>'+bank+' · People and allocations</strong>'+details+'</div></div>';})();}).join('')}</div></div>
     </section>
     <div class="section-heading"><div><h2>At a glance</h2><p>Key portfolio indicators</p></div><span class="section-chip">LIVE SUMMARY</span></div>
     <div class="bank-metrics">
