@@ -396,7 +396,7 @@ async function api(req, method, url, body, headers) {
     return { ok: true };
   }
   if (is('GET', '/api/money-allocations')) {
-    return await all(`SELECT a.id,a.name,a.phone,a.amount,a.date,a.bank_name,a.money_type,
+    return await all(`SELECT a.id,a.name,a.phone,a.amount,a.date,a.bank_name,a.money_type,a.transaction_type,
       CASE WHEN a.money_type='Lend' THEN COALESCE((SELECT SUM(p.amount) FROM money_allocation_payments p WHERE p.user_id=a.user_id AND p.allocation_id=a.id),0) ELSE 0 END AS received,
       CASE WHEN a.money_type='Lend' THEN a.amount-COALESCE((SELECT SUM(p.amount) FROM money_allocation_payments p WHERE p.user_id=a.user_id AND p.allocation_id=a.id),0) ELSE 0 END AS pending
       FROM money_allocations a WHERE a.user_id=? ORDER BY a.date DESC,a.id DESC`, uid);
@@ -430,7 +430,8 @@ async function api(req, method, url, body, headers) {
     const date = day(body.date, 'Date');
     const bank_name = choice(body, 'bank_name', ['SBI','KOTAK','ICICI','AXIS','CASH']);
     const money_type = choice(body, 'money_type', ['Lend','Saving']);
-    const result = await run('INSERT INTO money_allocations(user_id,name,phone,amount,date,bank_name,money_type) VALUES(?,?,?,?,?,?,?) RETURNING id', uid, name, phoneValue, amount, date, bank_name, money_type);
+    const transaction_type = money_type === 'Lend' ? choice(body, 'transaction_type', ['credit','debit']) : 'debit';
+    const result = await run('INSERT INTO money_allocations(user_id,name,phone,amount,date,bank_name,money_type,transaction_type) VALUES(?,?,?,?,?,?,?,?) RETURNING id', uid, name, phoneValue, amount, date, bank_name, money_type, transaction_type);
     await log(uid, 'Money allocation added', name + ' · ' + money_type + ' · ' + bank_name + ' · Rs ' + (amount / 100).toFixed(2));
     return { id: Number(result.lastInsertRowid) };
   }
@@ -450,7 +451,7 @@ async function api(req, method, url, body, headers) {
     // Only records dated on/after the bank-ledger cutover are included. This intentionally
     // leaves every older loan/allocation out of the opening bank balance.
     const newLoans = await all("SELECT id,code,name,principal,start AS date,COALESCE(NULLIF(bank_name,''),'CASH') AS bank_name,money_type FROM loans WHERE user_id=? AND start>=?", uid, BANK_LEDGER_START_DATE);
-    const newAllocations = await all("SELECT id,name,amount,date,COALESCE(NULLIF(bank_name,''),'CASH') AS bank_name,money_type FROM money_allocations WHERE user_id=? AND date>=?", uid, BANK_LEDGER_START_DATE);
+    const newAllocations = await all("SELECT id,name,amount,date,COALESCE(NULLIF(bank_name,''),'CASH') AS bank_name,money_type,transaction_type FROM money_allocations WHERE user_id=? AND date>=?", uid, BANK_LEDGER_START_DATE);
     const borrowerPayments = await all("SELECT p.id,p.loan_id,p.date,p.amount,p.kind,COALESCE(NULLIF(p.bank_name,''),l.bank_name,'CASH') AS bank_name,l.name,l.code FROM payments p JOIN loans l ON l.id=p.loan_id WHERE l.user_id=? AND p.date>=?", uid, BANK_LEDGER_START_DATE);
     const lenderPayments = await all("SELECT p.id,p.amount,p.date,COALESCE(NULLIF(p.bank_name,''),a.bank_name,'CASH') AS bank_name,a.name FROM money_allocation_payments p JOIN money_allocations a ON a.id=p.allocation_id AND a.user_id=p.user_id WHERE p.user_id=? AND p.date>=? AND a.money_type='Lend'", uid, BANK_LEDGER_START_DATE);
     const names = new Set(['SBI','KOTAK','ICICI','AXIS','CASH']);
@@ -461,7 +462,7 @@ async function api(req, method, url, body, headers) {
     // New records dated on/after the cutover are also mapped as bank outflows:
     // loan principal and lender/savings allocations are money deployed from that bank.
     for(const x of newLoans)pushEvent(x.bank_name,{date:x.date,amount:-Number(x.principal),label:'Loan given · '+x.name+' · '+x.code,detail:'New borrower record',source:'Borrowers · New record'});
-    for(const x of newAllocations)pushEvent(x.bank_name,{date:x.date,amount:-Number(x.amount),label:(x.money_type==='Saving'?'Savings allocation':'Lending allocation')+' · '+x.name,detail:'New ledger allocation',source:'Ledger · New record'});
+    for(const x of newAllocations) if(x.money_type==='Lend') pushEvent(x.bank_name,{date:x.date,amount:(x.transaction_type==='credit'?1:-1)*Number(x.amount),label:(x.transaction_type==='credit'?'Lending CR':'Lending DR')+' · '+x.name,detail:'Lending cash transaction',source:'Ledger · New record'});
     for(const x of borrowerPayments)pushEvent(x.bank_name,{date:x.date,amount:Number(x.amount),label:(x.kind==='interest'?'Interest received':'Principal received')+' · '+x.name+' · '+x.code,detail:'Borrower payment',source:'Borrowers · Record payment'});
     for(const x of lenderPayments)pushEvent(x.bank_name,{date:x.date,amount:Number(x.amount),label:'Lender recovery · '+x.name,detail:'Lender payment received',source:'Ledger · Record payment'});
     const priority=['SBI','KOTAK','ICICI','AXIS','CASH'];
