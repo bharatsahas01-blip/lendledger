@@ -56,7 +56,12 @@ CREATE TABLE IF NOT EXISTS money_allocations(
  id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
  name TEXT NOT NULL, phone TEXT NOT NULL DEFAULT '', amount INTEGER NOT NULL CHECK(amount > 0),
  date TEXT NOT NULL, bank_name TEXT NOT NULL, money_type TEXT NOT NULL CHECK(money_type IN ('Lend','Saving')));
-CREATE INDEX IF NOT EXISTS ix_money_allocations_user ON money_allocations(user_id,date,id);`;
+CREATE INDEX IF NOT EXISTS ix_money_allocations_user ON money_allocations(user_id,date,id);
+CREATE TABLE IF NOT EXISTS money_allocation_payments(
+ id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+ allocation_id INTEGER NOT NULL REFERENCES money_allocations(id) ON DELETE CASCADE,
+ amount INTEGER NOT NULL CHECK(amount > 0), date TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS ix_money_allocation_payments_alloc ON money_allocation_payments(user_id,allocation_id,date,id);`;
 
 const PG_SCHEMA = `
 CREATE TABLE IF NOT EXISTS users(
@@ -106,7 +111,12 @@ CREATE TABLE IF NOT EXISTS money_allocations(
  id BIGSERIAL PRIMARY KEY, user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
  name TEXT NOT NULL, phone TEXT NOT NULL DEFAULT '', amount BIGINT NOT NULL CHECK(amount > 0),
  date TEXT NOT NULL, bank_name TEXT NOT NULL, money_type TEXT NOT NULL CHECK(money_type IN ('Lend','Saving')));
-CREATE INDEX IF NOT EXISTS ix_money_allocations_user ON money_allocations(user_id,date,id);`;
+CREATE INDEX IF NOT EXISTS ix_money_allocations_user ON money_allocations(user_id,date,id);
+CREATE TABLE IF NOT EXISTS money_allocation_payments(
+ id BIGSERIAL PRIMARY KEY, user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+ allocation_id BIGINT NOT NULL REFERENCES money_allocations(id) ON DELETE CASCADE,
+ amount BIGINT NOT NULL CHECK(amount > 0), date TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS ix_money_allocation_payments_alloc ON money_allocation_payments(user_id,allocation_id,date,id);`;
 
 function open() {
   // On Render, never fall back to a local file: records saved there would be lost.
