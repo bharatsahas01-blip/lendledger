@@ -267,7 +267,7 @@ function followUps(main) {
   $('#followup-add').onclick = () => loanForm();
 }
 function overview(main) {
-  if (!data.loans.length) return emptyState(main);
+  if (!data.loans.length && !(data.allocations || []).length) return emptyState(main);
   const t = data.totals, max = Math.max(1, ...data.buckets.map(b => b.outstanding));
   const late = data.loans.filter(l => l.dpd > 0).sort((a, b) => b.dpd - a.dpd);
   const soon = data.loans.filter(l => l.status !== 'Closed' && l.followup && (new Date(l.followup) - new Date(data.today)) <= 7 * 864e5).sort((a, b) => a.followup.localeCompare(b.followup));
