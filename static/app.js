@@ -325,7 +325,7 @@ function overview(main) {
       <div class="central-money-head"><div><div class="eyebrow">LIVE CASH POSITION</div><h2>Bank accounts</h2><p>Baseline plus recorded inflows and outflows · select a bank for its ledger</p></div><a class="btn alt" href="#finance">Set bank baselines</a></div>
       <div class="bank-account-cards">${(data.bankOverview?.accounts||[]).map(b=>'<button type="button" class="bank-account-card" data-bank-account="'+esc(b.bank_name)+'"><span>'+esc(b.bank_name)+'</span><b>'+rs(b.live_balance)+'</b><small>Baseline '+rs(b.baseline_balance)+'</small><em>View transactions →</em></button>').join('')}</div>
     </section>
-    <div class="section-headingg"><div><h2>At a glance</h2><p>Key portfolio indicators</p></div><span class="section-chip">LIVE SUMMARY</span></div>
+    <div class="section-heading"><div><h2>At a glance</h2><p>Key portfolio indicators</p></div><span class="section-chip">LIVE SUMMARY</span></div>
     <div class="bank-metrics">
       <div class="metric-card"><div class="metric-top"><span class="metric-icon teal">↗</span><span class="metric-label">Interest received this month</span></div><b>${rs(data.months[data.months.length-1].interest)}</b><small>${change(data.months[data.months.length-1].interest, data.months[data.months.length-2].interest)} vs last month</small></div>
       
