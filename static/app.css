@@ -1182,3 +1182,20 @@ body[data-theme="dark"] .empty{color:#a9bad1!important}
 .allocation-payment-history>p{color:var(--muted);font-size:12px}
 #allocation-payment-amount-wrap[hidden]{display:none!important}
 @media(max-width:760px){.bank-hover-details{overflow:auto}.bank-person-pay{max-width:100%;overflow-wrap:anywhere}}
+
+/* Centralized live bank account cards */
+.bank-accounts-widget{background:var(--card,#fff);border:1px solid var(--line,#dce6f5);border-radius:22px;padding:22px;margin:18px 0;box-shadow:0 12px 32px rgba(22,57,111,.06)}
+.bank-account-cards{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-top:16px}
+.bank-account-card{display:flex;flex-direction:column;align-items:flex-start;gap:9px;text-align:left;padding:16px;border:1px solid var(--line,#dce6f5);border-radius:16px;background:var(--surface,#fff);cursor:pointer;color:var(--ink,#17396f);min-width:0}
+.bank-account-card:hover,.bank-account-card:focus-visible{border-color:#91b7f0;box-shadow:0 8px 24px rgba(20,83,170,.12);outline:none;transform:translateY(-1px)}
+.bank-account-card span{font-size:12px;font-weight:700;color:var(--muted,#7c8da8)}
+.bank-account-card b{font-size:21px;overflow-wrap:anywhere}
+.bank-account-card small{font-size:11px;color:var(--muted,#7c8da8)}
+.bank-account-card em{font-style:normal;font-size:11px;color:var(--brand,#1464e8);margin-top:3px}
+.bank-ledger-table{max-height:300px;overflow:auto;border:1px solid var(--line);border-radius:10px;margin-top:14px}
+.bank-ledger-table table{width:100%;min-width:480px;border-collapse:collapse}
+.bank-ledger-table td,.bank-ledger-table th{padding:10px 12px;border-bottom:1px solid var(--line);font-size:12px;text-align:left}
+.bank-ledger-table td small{display:block;color:var(--muted);margin-top:3px}
+.bank-credit{color:var(--good,#008f68);font-weight:700}.bank-debit{color:var(--danger,#dc4555);font-weight:700}
+@media(max-width:1000px){.bank-account-cards{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:760px){.bank-account-cards{grid-template-columns:repeat(2,minmax(0,1fr))}.bank-accounts-widget{padding:14px;margin:14px 0}.bank-account-card{padding:12px}.bank-account-card b{font-size:17px}}
