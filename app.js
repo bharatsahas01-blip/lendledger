@@ -405,6 +405,29 @@ async function api(req, method, url, body, headers) {
     await log(uid, 'Password changed', '');
     return { ok: true };
   }
+  if (is('GET', '/api/money-allocations')) {
+    return await all('SELECT id,name,phone,amount,date,bank_name,money_type FROM money_allocations WHERE user_id=? ORDER BY date DESC,id DESC', uid);
+  }
+  if (is('POST', '/api/money-allocations')) {
+    const name = text(body, 'name', 100, true, 'Name');
+    const phoneValue = phone(body, 'phone', 'Phone', false);
+    const amount = money(body, 'amount', 'Amount');
+    const date = day(body.date, 'Date');
+    const bank_name = choice(body, 'bank_name', ['SBI','KOTAK','ICICI','AXIS','CASH']);
+    const money_type = choice(body, 'money_type', ['Lend','Saving']);
+    const result = await run('INSERT INTO money_allocations(user_id,name,phone,amount,date,bank_name,money_type) VALUES(?,?,?,?,?,?,?) RETURNING id', uid, name, phoneValue, amount, date, bank_name, money_type);
+    await log(uid, 'Money allocation added', name + ' · ' + money_type + ' · ' + bank_name + ' · Rs ' + (amount / 100).toFixed(2));
+    return { id: Number(result.lastInsertRowid) };
+  }
+  const allocationDeletePrefix = '/api/money-allocations/';
+  if (method === 'DELETE' && url.startsWith(allocationDeletePrefix)) {
+    const allocationId = Number(url.slice(allocationDeletePrefix.length));
+    if (!Number.isSafeInteger(allocationId) || allocationId < 1) throw bad('Invalid allocation ID.');
+    const result = await run('DELETE FROM money_allocations WHERE id=? AND user_id=?', allocationId, uid);
+    if (!result.rowCount) throw new HttpError(404, 'Allocation not found.');
+    await log(uid, 'Money allocation deleted', String(allocationId));
+    return { ok: true };
+  }
   if (is('GET', '/api/dashboard')) return await dashboard(uid);
   if (is('GET', '/api/finance-overview')) {
     const banks = await all(`SELECT b.id,b.bank_name,b.saving_type,b.baseline_balance,
