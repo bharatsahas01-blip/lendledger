@@ -1168,3 +1168,17 @@ body[data-theme="dark"] .empty{color:#a9bad1!important}
 .bank-hover-person>strong{font-size:12px;white-space:nowrap;color:#18396f}
 .bank-hover-empty{font-size:11px;color:#8092ad;margin:0}
 @media(max-width:760px){.bank-hover-details{position:fixed;left:12px;right:12px;top:auto;bottom:12px;width:auto;max-width:none;max-height:45vh}}
+
+
+/* Lender payment interactions and received/allocated summaries */
+.bank-person-pay,.allocation-person-pay{appearance:none;border:0;background:transparent;color:var(--brand);font:inherit;font-weight:700;text-align:left;padding:0;cursor:pointer;text-decoration:underline;text-decoration-color:transparent;text-underline-offset:3px}
+.bank-person-pay:hover,.bank-person-pay:focus-visible,.allocation-person-pay:hover,.allocation-person-pay:focus-visible{text-decoration-color:currentColor;outline:none}
+.bank-collected-summary{font-weight:700;color:var(--good)!important;border-top:1px solid var(--line);padding-top:8px;margin-top:4px}
+.payment-balance-line{margin:0 0 16px;padding:12px 14px;background:var(--bg);border:1px solid var(--line);border-radius:10px;color:var(--muted)}
+.payment-balance-line b{color:var(--ink);white-space:nowrap}
+.allocation-payment-history{margin-top:16px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;max-height:180px;overflow:auto}
+.allocation-payment-history>strong{display:block;margin-bottom:8px}
+.allocation-payment-history>div{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-top:1px solid var(--line)}
+.allocation-payment-history>p{color:var(--muted);font-size:12px}
+#allocation-payment-amount-wrap[hidden]{display:none!important}
+@media(max-width:760px){.bank-hover-details{overflow:auto}.bank-person-pay{max-width:100%;overflow-wrap:anywhere}}
