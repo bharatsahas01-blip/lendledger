@@ -453,21 +453,45 @@ function borrowers(main, mode = 'borrowers') {
   $('#add').onclick = () => loanForm(null, isSavings ? 'Saving' : isLending ? 'Lend' : 'Lend');
   draw();
 }
-function allocationPage(main, type) {
-  const title = type === 'Saving' ? 'Savings' : 'Lending';
-  const rows = (data.allocations || []).filter(x => x.money_type === type);
-  main.innerHTML = `<div class="bar"><h1>${title}</h1><input id="allocation-q" type="search" placeholder="Search name, phone, bank" /><button class="btn" id="allocation-add">＋ Add ${type === 'Saving' ? 'saving' : 'lending'} record</button></div>
-    <div class="card allocation-list-card"><div class="allocation-list-summary"><b>${rows.length} records</b><strong>${rs(rows.reduce((sum,x)=>sum+x.amount,0))} allocated · ${rs(rows.reduce((sum,x)=>sum+Number(x.received||0),0))} received</strong></div><div class="table" id="allocation-list"></div></div>`;
+function allocationPage(main) {
+  const rows = data.allocations || [];
+  const lendRows = rows.filter(x => x.money_type === 'Lend');
+  const savingRows = rows.filter(x => x.money_type === 'Saving');
+  const lendAllocated = lendRows.reduce((sum,x)=>sum+Number(x.amount||0),0);
+  const lendReceived = lendRows.reduce((sum,x)=>sum+Number(x.received||0),0);
+  const lendPending = lendRows.reduce((sum,x)=>sum+Number(x.pending||0),0);
+  const savingsTotal = savingRows.reduce((sum,x)=>sum+Number(x.amount||0),0);
+  main.innerHTML = '<div class="bar"><h1>Lending <small>Lending recovery and savings allocations</small></h1><input id="allocation-q" type="search" placeholder="Search name, phone, bank" /><button class="btn" id="allocation-add">＋ Add record</button></div>' +
+    '<div class="kpis">' +
+    kpi('Lend allocated',rs(lendAllocated),lendRows.length+' lending records') +
+    kpi('Lend received',rs(lendReceived),'Actual recovery received','rev') +
+    kpi('Lend pending',rs(lendPending),'Outstanding recovery','due') +
+    kpi('Savings invested',rs(savingsTotal),savingRows.length+' savings records') +
+    '</div>' +
+    '<div class="card allocation-list-card"><div class="allocation-list-summary"><b>' + rows.length + ' records</b><strong>Lend: ' + rs(lendAllocated) + ' allocated · ' + rs(lendReceived) + ' received · Savings: ' + rs(savingsTotal) + '</strong></div><div class="table" id="allocation-list"></div></div>';
   const draw = () => {
     const q = $('#allocation-q').value.trim().toLowerCase();
-    const list = rows.filter(x => [x.name,x.phone,x.bank_name].join(' ').toLowerCase().includes(q));
-    $('#allocation-list').innerHTML = list.length ? `<table><thead><tr><th>Name</th><th>Phone</th><th class="num">Allocated</th>${type==='Lend'?'<th class="num">Received</th><th class="num">Pending</th>':''}<th>Date</th><th>Bank</th><th>Type</th><th></th></tr></thead><tbody>${list.map(x=>`<tr><td><b>${type==='Lend'?'<button type="button" class="allocation-person-pay" data-id="'+x.id+'">'+esc(x.name)+'</button>':esc(x.name)}</b></td><td>${esc(x.phone||'—')}</td><td class="num">${rs(x.amount)}</td>${type==='Lend'?'<td class="num">'+rs(Number(x.received||0))+'</td><td class="num">'+rs(Number(x.pending??x.amount))+'</td>':''}<td>${dt(x.date)}</td><td>${esc(x.bank_name)}</td><td>${esc(x.money_type)}</td><td><button class="btn alt allocation-delete" data-id="${x.id}">Delete</button></td></tr>`).join('')}</tbody></table>` : '<div class="panel-empty">No records yet. Add your first allocation.</div>';
-    // Delegated handlers below support every dynamically rendered row.
+    const list = rows.filter(x => [x.name,x.phone,x.bank_name,x.money_type].join(' ').toLowerCase().includes(q));
+    $('#allocation-list').innerHTML = list.length ? '<table><thead><tr><th>Name</th><th>Phone</th><th class="num">Lend allocation</th><th class="num">Received</th><th class="num">Pending</th><th class="num">Savings</th><th>Date</th><th>Bank</th><th>Type</th><th></th></tr></thead><tbody>' +
+      list.map(x => {
+        const isLend = x.money_type === 'Lend';
+        return '<tr><td><b>' + (isLend ? '<button type="button" class="allocation-person-pay" data-id="' + x.id + '">' + esc(x.name) + '</button>' : esc(x.name)) + '</b></td>' +
+          '<td>' + esc(x.phone || '—') + '</td>' +
+          '<td class="num">' + (isLend ? rs(x.amount) : '—') + '</td>' +
+          '<td class="num">' + (isLend ? rs(Number(x.received||0)) : '—') + '</td>' +
+          '<td class="num">' + (isLend ? rs(Number(x.pending||0)) : '—') + '</td>' +
+          '<td class="num">' + (!isLend ? rs(x.amount) : '—') + '</td>' +
+          '<td>' + dt(x.date) + '</td><td>' + esc(x.bank_name) + '</td>' +
+          '<td><span class="tag ' + (isLend ? 'Current' : 'SMA-0') + '">' + (isLend ? 'Lend' : 'Savings') + '</span></td>' +
+          '<td><button class="btn alt allocation-delete" data-id="' + x.id + '">Delete</button></td></tr>';
+      }).join('') + '</tbody><tfoot><tr><td colspan="2">Total</td><td class="num">' + rs(lendAllocated) + '</td><td class="num">' + rs(lendReceived) + '</td><td class="num">' + rs(lendPending) + '</td><td class="num">' + rs(savingsTotal) + '</td><td colspan="4"></td></tr></tfoot></table>' :
+      '<div class="panel-empty">No lending or savings records yet. Add your first record.</div>';
   };
   $('#allocation-q').oninput = draw;
-  $('#allocation-add').onclick = () => allocationForm(type);
+  $('#allocation-add').onclick = () => allocationForm('Lend');
   draw();
 }
+
 async function allocationPaymentDialog(id) {
   const allocation=(data.allocations||[]).find(x=>Number(x.id)===id);
   if(!allocation)throw new Error('Allocation not found. Refresh and try again.');
