@@ -1243,3 +1243,132 @@ tbody tr:nth-child(even) td{background:#fcfbfe}tbody tr:hover td{background:#f7f
 }
 @media(max-width:899px){.sfdc-nav.bank-nav a.on{background:#7659c5;color:#fff}.sfdc-nav.bank-nav a.on svg{stroke:#fff}.sfdc-nav.bank-nav{background:#fff}}
 @media(max-width:600px){.central-money-widget,.bank-accounts-widget{padding:14px}.bank-page-head h1{font-size:23px}}
+
+
+/* LendLedger — enterprise fintech visual refinement.
+   Presentation-only overrides. Do not attach behavior or alter data styles. */
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;450;500;600;700&display=swap');
+
+:root{
+  --bg:#f4f6f9;
+  --card:#ffffff;
+  --ink:#182536;
+  --muted:#718096;
+  --line:#e3e8ef;
+  --brand:#243b53;
+  --accent:#397f83;
+  --good:#16836d;
+  --warn:#b7791f;
+  --bad:#c34f5c;
+  --shadow:0 1px 2px rgba(16,30,48,.035),0 8px 24px rgba(16,30,48,.045);
+}
+html,body,button,input,select,textarea{
+  font-family:"IBM Plex Mono",monospace!important;
+  font-feature-settings:"tnum" 1,"zero" 1;
+}
+body{background:var(--bg);color:var(--ink);font-size:13px;line-height:1.55;letter-spacing:-.025em}
+h1,h2,h3,h4,b,strong,th{letter-spacing:-.045em}
+.bank-page-head{border-bottom:1px solid #e2e7ee;padding-bottom:18px;margin-bottom:22px}
+.bank-page-head h1{font-size:23px;font-weight:600;color:#1e3044;letter-spacing:-.07em}
+.page-subtitle{font-size:11px;color:#7b8797}
+.eyebrow{font-size:9px;letter-spacing:.12em;color:#397f83;font-weight:600}
+.card,.table,.metric-card,.bank-panel,.central-money-widget,.bank-accounts-widget,
+.interest-collection-widget,.followup-list-card,.followup-all-card{
+  background:#fff;border:1px solid #e5eaf0;border-radius:11px;
+  box-shadow:var(--shadow);
+}
+.card{padding:18px}
+.card h2,.panel-heading h3,.section-heading h2{color:#23364a;font-size:13px;font-weight:600}
+.metric-card,.bank-panel{border-radius:11px}
+.metric-card{padding:17px}
+.metric-label,.metric-card>small{font-size:10px;color:#8290a0;letter-spacing:0}
+.metric-card>b{font-size:22px;font-weight:600;color:#20354b;letter-spacing:-.075em}
+.metric-icon{border-radius:8px}
+.metric-icon.teal{background:#e8f3f1;color:#397f83}
+.metric-icon.blue{background:#edf2f7;color:#526f8b}
+.metric-icon.amber{background:#f8f1e6;color:#a77a35}
+.metric-icon.violet{background:#f0eef8;color:#7769a8}
+.btn,.bank-head-actions .btn{
+  min-height:36px;border-radius:7px;background:#315f68;border:1px solid #315f68;
+  box-shadow:none;font-size:11px;font-weight:600;letter-spacing:-.035em;padding:8px 13px
+}
+.btn:hover{filter:brightness(1.06);transform:translateY(-1px)}
+.btn.alt,.bank-head-actions .btn.alt{background:#fff;color:#315f68;border:1px solid #d5e0e3;box-shadow:none}
+.btn.danger{background:#fff;color:#b84b58;border:1px solid #ead5d9;box-shadow:none}
+input,select,textarea{min-height:37px;border:1px solid #dce3eb;border-radius:7px;background:#fff;color:#26384a;font-size:11px;padding:9px 11px}
+input::placeholder,textarea::placeholder{color:#9aa5b2}
+input:focus,select:focus,textarea:focus{border-color:#6b9b9d;box-shadow:0 0 0 3px rgba(57,127,131,.12);outline:0}
+:focus-visible{outline:2px solid #5b9294;outline-offset:2px}
+th{background:#f7f9fb;color:#788697;font-size:9px;font-weight:600;letter-spacing:.045em;border-bottom:1px solid #e6ebf0}
+td{font-size:11px;color:#3d4d60;border-bottom:1px solid #edf0f4}
+tbody tr:nth-child(even) td{background:#fbfcfd}
+tbody tr:hover td{background:#f3f8f8!important}
+td a{color:#34777c}
+.tag{border-radius:5px;font-size:9px;padding:4px 7px;font-weight:600}
+.kpi,.metric-card{border-radius:11px}
+.kpi b{font-weight:600;letter-spacing:-.075em}
+.kpi:before{background:#397f83}
+.kpi.rev:before{background:#16836d}
+.kpi.due:before{background:#c34f5c}
+.central-money-widget,.bank-accounts-widget{padding:20px}
+.central-money-head h2{color:#20354b;font-size:15px;font-weight:600}
+.central-money-total{background:linear-gradient(120deg,#203b50,#315f68);border-radius:10px}
+.central-money-total b{font-size:29px;font-weight:600;letter-spacing:-.075em}
+.central-money-grid>div{background:#f7f9fb;border:1px solid #e9eef3;border-radius:9px}
+.central-money-grid b{font-size:19px;color:#29475b;font-weight:600}
+.bank-account-card{border:1px solid #e5eaf0;border-radius:10px;background:#fff;transition:border-color .15s ease,box-shadow .15s ease}
+.bank-account-card:hover,.bank-account-card:focus-visible{border-color:#9bbabb;box-shadow:0 7px 18px rgba(38,79,85,.08);transform:translateY(-1px)}
+.bank-account-card span,.bank-account-card small{color:#7b8998;font-size:10px}
+.bank-account-card b{font-size:18px;color:#23394d;font-weight:600;letter-spacing:-.07em}
+.bank-account-card em{color:#397f83;font-size:10px}
+.interest-collection-widget{border-radius:11px}
+.interest-collection-heading b{color:#263b4f}
+.interest-collection-numbers b{font-size:18px;color:#253b50}
+.interest-collection-progress{background:#edf1f4;border-radius:20px}
+.interest-collection-progress i,.meter i{background:linear-gradient(90deg,#6a9c9c,#397f83)}
+.followup-status{background:#edf3f3;color:#39777a}
+.followup-status.overdue{background:#fbecee;color:#b94755}
+.followup-status.today{background:#f8f1e5;color:#9a6b24}
+.bank-hover-details{border:1px solid #e0e7ed;border-radius:10px;box-shadow:0 14px 34px rgba(20,39,57,.16)}
+.bank-hover-details>strong,.bank-hover-person b{color:#28475b}
+.panel-empty{background:#fafbfd;border-color:#e4eaf0;border-radius:8px;color:#8794a2}
+.auth{background:radial-gradient(circle at 12% 8%,#496e7a 0,transparent 32%),linear-gradient(135deg,#182f43,#315f68)}
+.auth form{border-radius:12px;box-shadow:0 18px 48px rgba(9,24,38,.2)}
+.auth .btn{border-radius:7px}
+#toast{background:#203b50;border-radius:7px}
+dialog{border-radius:12px;box-shadow:0 22px 70px rgba(16,30,48,.22)}
+dialog form{padding:24px}
+.preview{background:#f1f6f6;border:1px solid #dfeaea;border-radius:8px;color:#315f68}
+
+/* Existing desktop sidebar/header geometry retained; only visual treatment refined. */
+@media screen and (min-width:900px){
+ header.bank-sidebar.sfdc-global-header{
+  background:#fff;color:#31465a;border-bottom:1px solid #e4e9ef;
+  box-shadow:0 2px 12px rgba(22,39,56,.035)
+ }
+ .sfdc-global-search{background:#f7f9fb;border-color:#e7ebf0;border-radius:8px;height:38px}
+ .sfdc-context{color:#8a96a4}
+ .sfdc-user-circle{background:#edf3f3;color:#315f68}
+ .sfdc-user-name{color:#30465b}
+ .sfdc-signout{background:#f8fafb;color:#496a78;border-color:#e5ebef;border-radius:7px}
+ .sfdc-nav-bar{background:#fff;border-right:1px solid #e5eaf0;box-shadow:3px 0 16px rgba(22,39,56,.025)}
+ .sfdc-nav.bank-nav:before{color:#243b53;font-size:18px;letter-spacing:-.08em}
+ .sfdc-nav.bank-nav a{color:#758393;border-radius:7px;font-size:11px;min-height:41px}
+ .sfdc-nav.bank-nav a svg{stroke:#8794a2}
+ .sfdc-nav.bank-nav a:hover{background:#f3f7f7;color:#315f68}
+ .sfdc-nav.bank-nav a.on{background:#eaf2f2;color:#285f65;box-shadow:inset 2px 0 #397f83}
+ .sfdc-nav.bank-nav a.on svg{stroke:#397f83}
+ .sfdc-nav-meta{border-color:#e6ebef;border-radius:7px;color:#7a8997}
+ main{padding:28px 32px 42px}
+}
+@media(max-width:899px){
+ .sfdc-nav.bank-nav{background:#fff;border-top:1px solid #e5eaf0}
+ .sfdc-nav.bank-nav a.on{background:#eaf2f2;color:#285f65}
+ .sfdc-nav.bank-nav a.on svg{stroke:#397f83}
+}
+@media(max-width:600px){
+ .bank-page-head h1{font-size:20px}
+ .card{padding:14px}
+ .central-money-widget,.bank-accounts-widget{padding:14px}
+ .metric-card>b{font-size:19px}
+}
