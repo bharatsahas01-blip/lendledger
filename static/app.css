@@ -1,3 +1,4 @@
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;450;500;600;700&display=swap');
 :root{--bg:#f3f5f9;--card:#fff;--ink:#101a33;--muted:#5d6881;--line:#e2e7f0;--brand:#12306b;--accent:#e87722;
 --good:#127a4b;--warn:#a86200;--bad:#c0262d}
 *{box-sizing:border-box;margin:0}body{font:14px/1.5 system-ui,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink)}
@@ -1247,7 +1248,6 @@ tbody tr:nth-child(even) td{background:#fcfbfe}tbody tr:hover td{background:#f7f
 
 /* LendLedger — enterprise fintech visual refinement.
    Presentation-only overrides. Do not attach behavior or alter data styles. */
-@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;450;500;600;700&display=swap');
 
 :root{
   --bg:#f4f6f9;
