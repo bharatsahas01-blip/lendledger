@@ -209,7 +209,8 @@ async function dashboard(uid) {
       // Expected = interest collected during this month + all interest still unpaid
       // at month-end, so a missed prior month rolls into the current month's obligation.
       const collected = monthResult.ledger.filter(p => p.date.slice(0, 7) === m.month).reduce((sum, p) => sum + p.to_interest, 0);
-      const unpaidAtMonthEnd = monthResult.charges.filter(c => c.due <= monthEnd).reduce((sum, c) => sum + c.unpaid, 0);
+      const dueCutoff = monthEnd < date ? monthEnd : date;
+      const unpaidAtMonthEnd = monthResult.charges.filter(c => c.due <= dueCutoff).reduce((sum, c) => sum + c.unpaid, 0);
       const expected = collected + unpaidAtMonthEnd;
       return { id: l.id, code: l.code, name: l.name, phone: l.phone, expected, collected, shortfall: Math.max(expected - collected, 0) };
     }).filter(x => x.expected > 0 || x.collected > 0);
