@@ -46,8 +46,15 @@ function evaluate(loan, payments, today, accrueThrough = today) {
   const accrueLate = (c, until) => {
     if (!until || until <= c.lateLastDate) return;
     if (loan.daily_interest_enabled === false || loan.daily_interest_enabled === 0 || loan.daily_interest_enabled === '0') {
-      // While disabled, move the accrual checkpoint forward so re-enabling later
-      // does not retroactively charge daily interest for the disabled interval.
+      // Exception mode means monthly interest only. Waive any unpaid daily
+      // overdue interest already accrued, while preserving the billed monthly
+      // interest balance and any daily interest that was already paid.
+      c.unpaid = Math.max(0, c.unpaid - c.lateUnpaid);
+      c.lateUnpaid = 0;
+      c.lateBase = 0;
+      c.dailyActive = false;
+      // Move the checkpoint forward so re-enabling later never back-charges
+      // the period during which daily overdue interest was disabled.
       c.lateLastDate = until;
       return;
     }
