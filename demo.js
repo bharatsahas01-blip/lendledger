@@ -19,6 +19,7 @@ function build(today) {
   return rows.map(([name, principal, roi, period, method, ago, tenure, paid, each, col, value], n) => {
     const start = addMonths(base, -ago), g = n % 2 === 0;
     const loan = { name, phone: `90000 0000${n}`, principal, roi, period, method, start, tenure,
+      bank_name: ['SBI', 'KOTAK', 'ICICI', 'AXIS', 'CASH'][n % 5], money_type: 'Interest',
       collateral_type: col, collateral_value: value, collateral_desc: col === 'None' ? '' : 'Sample ' + col.toLowerCase(),
       guarantor_name: g ? `Sample Guarantor ${n + 1}` : '', guarantor_phone: g ? `80000 0000${n}` : '', notes: MARK,
       followup: new Date(Date.parse(today) + (n - 2) * 864e5).toISOString().slice(0, 10) };
