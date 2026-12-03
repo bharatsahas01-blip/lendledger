@@ -341,11 +341,12 @@ function overview(main) {
         <span class="interest-collection-percent">${selectedInterestMonth.collection_pct.toFixed(1)}% collected <span class="account-chevron">›</span></span>
       </button>
       <div class="interest-collection-detail" id="interestCollectionDetail" hidden>
-        <div class="interest-collection-detail-head"><div><h3>Monthly interest shortfall</h3><p>Borrowers who paid less than the interest expected for the selected month</p></div>
+        <div class="interest-collection-detail-head"><div><h3 id="interestListTitle"></h3><p id="interestListNote"></p></div>
           <label>Month <select id="interestCollectionMonth">${interestMonths.slice().reverse().map(m=>'<option value="'+m.month+'" '+(m.month===selectedInterestMonth.month?'selected':'')+'>'+esc(monthName(m.month))+'</option>').join('')}</select></label>
         </div>
         <div class="interest-collection-detail-summary" id="interestCollectionTotals"></div>
-        <div class="table scroll"><table><thead><tr><th>Borrower</th><th>Loan ID</th><th class="num">Expected</th><th class="num">Collected</th><th class="num">Pending</th></tr></thead><tbody id="interestCollectionRows"></tbody></table></div>
+        <div class="interest-tabs" role="group" aria-label="Borrower list"><button type="button" data-interest-view="pending"></button><button type="button" data-interest-view="paid"></button></div>
+        <div class="table scroll"><table><thead><tr><th>Borrower</th><th>Loan ID</th><th class="num">Expected</th><th class="num">Collected</th><th class="num">Pending</th><th>Status</th></tr></thead><tbody id="interestCollectionRows"></tbody></table></div>
       </div>
     </section>
     <div class="section-heading"><div><h2>Portfolio insights</h2><p>Collections, repayments and risk distribution</p></div></div>
@@ -363,11 +364,25 @@ function overview(main) {
   const interestToggle = $('#interestCollectionToggle');
   const interestDetail = $('#interestCollectionDetail');
   const interestMonthSelect = $('#interestCollectionMonth');
+  let interestView = 'pending';
   const renderInterestShortfall = monthKey => {
     const m = interestMonths.find(x => x.month === monthKey) || selectedInterestMonth;
     $('#interestCollectionTotals').innerHTML = '<span>Expected <b>'+rs(m.expected)+'</b></span><span>Collected <b>'+rs(m.collected)+'</b></span><span>Pending <b>'+rs(m.pending)+'</b></span><span>Collection <b>'+Number(m.collection_pct||0).toFixed(1)+'%</b></span>';
-    const offenders = (m.loans||[]).filter(x => x.expected > x.collected).sort((a,b)=>b.shortfall-a.shortfall || a.name.localeCompare(b.name));
-    $('#interestCollectionRows').innerHTML = offenders.map(x=>'<tr><td><a href="#loan/'+x.id+'"><b>'+esc(x.name)+'</b></a><small>'+esc(x.phone||'')+'</small></td><td>'+esc(x.code)+'</td><td class="num">'+rs(x.expected)+'</td><td class="num">'+rs(x.collected)+'</td><td class="num"><b class="interest-shortfall">'+rs(x.shortfall)+'</b></td></tr>').join('') || '<tr><td colspan="5" class="interest-no-offenders">No borrowers are below expected interest for this month.</td></tr>';
+    const loans = m.loans || [];
+    const lists = {
+      pending: loans.filter(x => x.expected > x.collected).sort((a,b)=>b.shortfall-a.shortfall || a.name.localeCompare(b.name)),
+      paid: loans.filter(x => x.collected > 0).sort((a,b)=>b.collected-a.collected || a.name.localeCompare(b.name))
+    };
+    const paidView = interestView === 'paid';
+    $('#interestListTitle').textContent = paidView ? 'Who has paid' : 'Monthly interest shortfall';
+    $('#interestListNote').textContent = paidView ? 'Borrowers who paid any interest in the selected month, in full or in part' : 'Borrowers who paid less than the interest expected for the selected month';
+    document.querySelectorAll('[data-interest-view]').forEach(b => {
+      const view = b.dataset.interestView;
+      b.textContent = (view === 'paid' ? 'Paid' : 'Pending') + ' (' + lists[view].length + ')';
+      b.setAttribute('aria-pressed', String(view === interestView));
+    });
+    const status = x => x.expected <= x.collected ? ['Current','Paid in full'] : x.collected > 0 ? ['SMA-0','Part paid'] : ['SMA-2','Not paid'];
+    $('#interestCollectionRows').innerHTML = lists[interestView].map(x=>'<tr><td><a href="#loan/'+x.id+'"><b>'+esc(x.name)+'</b></a><small>'+esc(x.phone||'')+'</small></td><td>'+esc(x.code)+'</td><td class="num">'+rs(x.expected)+'</td><td class="num">'+rs(x.collected)+'</td><td class="num">'+(x.shortfall > 0 ? '<b class="interest-shortfall">'+rs(x.shortfall)+'</b>' : rs(0))+'</td><td><span class="tag '+status(x)[0]+'">'+status(x)[1]+'</span></td></tr>').join('') || '<tr><td colspan="6" class="interest-no-offenders">'+(paidView ? 'No interest has been collected for this month yet.' : 'No borrowers are below expected interest for this month.')+'</td></tr>';
   };
   interestToggle.onclick = () => {
     const open = interestDetail.hidden;
@@ -377,6 +392,7 @@ function overview(main) {
     if(open) renderInterestShortfall(interestMonthSelect.value);
   };
   interestMonthSelect.onchange = () => renderInterestShortfall(interestMonthSelect.value);
+  document.querySelectorAll('[data-interest-view]').forEach(b => b.onclick = () => { interestView = b.dataset.interestView; renderInterestShortfall(interestMonthSelect.value); });
   $('#add').onclick = () => loanForm();
   $('#hero-add').onclick = () => loanForm();
   $('#quick-tx').onclick = () => { location.hash = 'daily-transactions'; };

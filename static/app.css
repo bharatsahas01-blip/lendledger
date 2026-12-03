@@ -230,6 +230,9 @@ main>.central-money-widget{margin-top:14px}
 .interest-collection-detail-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:12px}
 .interest-collection-detail-head label{min-width:180px}
 .interest-collection-detail-summary{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+.interest-tabs{display:inline-flex;gap:2px;margin-bottom:12px;padding:3px;border:1px solid var(--line);border-radius:8px;background:var(--soft)}
+.interest-tabs button{min-width:110px;padding:7px 14px;border:0;border-radius:6px;background:transparent;color:var(--muted);font-size:13px;font-weight:600}
+.interest-tabs button[aria-pressed="true"]{background:var(--brand);color:var(--brand-ink)}
 .interest-collection-detail-summary span{padding:7px 13px;border-radius:4px;background:var(--soft);font-size:12.5px}
 .interest-no-offenders{text-align:center;color:var(--muted);white-space:normal}
 
