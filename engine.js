@@ -50,6 +50,7 @@ function evaluate(loan, payments, today, accrueThrough = today) {
       // overdue interest already accrued, while preserving the billed monthly
       // interest balance and any daily interest that was already paid.
       c.unpaid = Math.max(0, c.unpaid - c.lateUnpaid);
+      c.lateCharged = Math.max(0, c.lateCharged - c.lateUnpaid);
       c.lateUnpaid = 0;
       c.lateBase = 0;
       c.dailyActive = false;
