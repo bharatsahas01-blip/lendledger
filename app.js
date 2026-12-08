@@ -495,7 +495,7 @@ async function api(req, method, url, body, headers) {
   if (is('GET', '/api/dashboard')) return await dashboard(uid);
   if (is('GET', '/api/finance-overview')) {
     const configured = await all('SELECT id,bank_name,saving_type,baseline_balance,total_disbursed,total_recovered FROM finance_banks WHERE user_id=? ORDER BY id', uid);
-    const daily = await all("SELECT id,date,name,phone,amount,type,COALESCE(NULLIF(bank_name,''),'CASH') AS bank_name,category,note FROM daily_transactions WHERE user_id=? AND date>=?", uid, BANK_LEDGER_START_DATE);
+    const daily = await all("SELECT id,date,name,phone,amount,type,COALESCE(NULLIF(bank_name,''),'CASH') AS bank_name,category,note FROM daily_transactions WHERE user_id=? AND date>=? ORDER BY date DESC,id DESC", uid, BANK_LEDGER_START_DATE);
     // Only records dated on/after the bank-ledger cutover are included. This intentionally
     // leaves every older loan/allocation out of the opening bank balance.
     const newLoans = await all("SELECT id,code,name,principal,start AS date,COALESCE(NULLIF(bank_name,''),'CASH') AS bank_name,money_type FROM loans WHERE user_id=? AND start>=?", uid, BANK_LEDGER_START_DATE);
@@ -506,7 +506,7 @@ async function api(req, method, url, body, headers) {
     for(const x of configured)names.add(String(x.bank_name||'').trim().toUpperCase());
     const eventMap=new Map();
     const pushEvent=(bank,event)=>{const key=String(bank||'CASH').trim().toUpperCase();if(!eventMap.has(key))eventMap.set(key,[]);eventMap.get(key).push(event);names.add(key);};
-    for(const x of daily)pushEvent(x.bank_name,{date:x.date,amount:x.type==='credit'?Number(x.amount):-Number(x.amount),label:(x.type==='credit'?'CR':'DR')+' · '+(x.category||'Other')+' · '+x.name,detail:x.note||'',source:'Daily transaction'});
+    for(const x of daily)pushEvent(x.bank_name,{id:Number(x.id),date:x.date,amount:x.type==='credit'?Number(x.amount):-Number(x.amount),label:(x.type==='credit'?'CR':'DR')+' · '+(x.category||'Other')+' · '+x.name,detail:x.note||'',source:'Daily transaction'});
     // Cash position includes actual daily cash movements and payments received only.
     // New loans and portfolio allocations are displayed separately in the allocation dashboard.
     for(const x of borrowerPayments)pushEvent(x.bank_name,{date:x.date,amount:Number(x.amount),label:(x.kind==='interest'?'Interest received':'Principal received')+' · '+x.name+' · '+x.code,detail:'Borrower payment',source:'Borrowers · Record payment'});
@@ -516,7 +516,7 @@ async function api(req, method, url, body, headers) {
       const bankRows=configured.filter(x=>String(x.bank_name||'').trim().toUpperCase()===bank_name);
       const baselineRow=bankRows.find(x=>!String(x.saving_type||'').trim())||bankRows[0];
       const baseline_balance=Number(baselineRow?.baseline_balance||0);
-      const transactions=(eventMap.get(bank_name)||[]).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+      const transactions=(eventMap.get(bank_name)||[]).sort((a,b)=>String(b.date).localeCompare(String(a.date))||Number(b.id||0)-Number(a.id||0));
       const live_balance=baseline_balance+transactions.reduce((sum,x)=>sum+Number(x.amount||0),0);
       return {bank_name,baseline_balance,live_balance,transactions};
     });
