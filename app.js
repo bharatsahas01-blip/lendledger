@@ -178,7 +178,7 @@ async function allLoans(uid) {
   }
   return (await all('SELECT * FROM loans WHERE user_id=? ORDER BY id DESC', uid)).map(l => [l, compute(l, pays.get(l.id) || [])]);
 }
-const log = async (uid, action, detail) => run('INSERT INTO audit(user_id,action,detail) VALUES(?,?,?)', uid, action, detail);
+const log = async (uid, action, detail) => run('INSERT INTO audit(user_id,at,action,detail) VALUES(?,?,?,?)', uid, new Date().toISOString(), action, detail);
 async function insertLoan(uid, data) {
   await run('UPDATE users SET loan_seq=loan_seq+1 WHERE id=?', uid);
   const code = 'LN-' + String((await get('SELECT loan_seq FROM users WHERE id=?', uid)).loan_seq).padStart(4, '0');
@@ -559,7 +559,7 @@ async function api(req, method, url, body, headers) {
     await log(uid, 'Cash inflow deleted', financeInflow[1]);
     return { ok: true };
   }
-  if (is('GET', '/api/activity')) return await all('SELECT at,action,detail FROM audit WHERE user_id=? ORDER BY id DESC LIMIT 100', uid);
+  if (is('GET', '/api/activity')) return await all('SELECT at,action,detail FROM audit WHERE user_id=? ORDER BY at DESC,id DESC LIMIT 250', uid);
   if (is('GET', '/api/daily-transactions')) {
     return await all("SELECT t.id,t.date,t.name,t.phone,t.amount,t.type,t.bank_id,COALESCE(NULLIF(t.bank_name,''),b.bank_name,'') AS bank_name,COALESCE(t.baseline_balance,0) AS baseline_balance,t.category,t.note,b.saving_type FROM daily_transactions t LEFT JOIN finance_banks b ON b.id=t.bank_id AND b.user_id=t.user_id WHERE t.user_id=? ORDER BY t.date DESC,t.id DESC", uid);
   }
