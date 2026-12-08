@@ -475,7 +475,9 @@ function allocationPage(main) {
     '</tbody></table></div></section>';
   const draw = () => {
     const q = $('#allocation-q').value.trim().toLowerCase();
-    const list = rows.filter(x => [x.name,x.phone,x.bank_name,x.money_type].join(' ').toLowerCase().includes(q));
+    // Fully recovered Lend entries leave the active list; their payments remain in Payment history.
+    const list = rows.filter(x => (x.money_type !== 'Lend' || Number(x.pending ?? Math.max(0, Number(x.amount||0)-Number(x.received||0))) > 0)
+      && [x.name,x.phone,x.bank_name,x.money_type].join(' ').toLowerCase().includes(q));
     $('#allocation-list').innerHTML = list.length ? '<table><thead><tr><th>Name</th><th>Phone</th><th class="num">Lend allocation</th><th class="num">Received</th><th class="num">Pending</th><th class="num">Savings</th><th>Date</th><th>Bank</th><th>Type</th><th></th></tr></thead><tbody>' +
       list.map(x => {
         const isLend = x.money_type === 'Lend';
@@ -489,7 +491,7 @@ function allocationPage(main) {
           '<td><span class="tag ' + (isLend ? 'Current' : 'SMA-0') + '">' + (isLend ? 'Lend' : 'Savings') + '</span></td>' +
           '<td><button class="btn alt allocation-delete" data-id="' + x.id + '">Delete</button></td></tr>';
       }).join('') + '</tbody><tfoot><tr><td colspan="2">Total</td><td class="num">' + rs(lendAllocated) + '</td><td class="num">' + rs(lendReceived) + '</td><td class="num">' + rs(lendPending) + '</td><td class="num">' + rs(savingsTotal) + '</td><td colspan="4"></td></tr></tfoot></table>' :
-      '<div class="panel-empty">No lending or savings records yet. Add your first record.</div>';
+      '<div class="panel-empty">No active lending or savings records. Fully paid lending records remain in Payment history.</div>';
   };
   $('#allocation-q').oninput = draw;
   $('#allocation-add').onclick = () => allocationForm('Lend');
