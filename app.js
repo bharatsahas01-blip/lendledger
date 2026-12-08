@@ -435,6 +435,18 @@ async function api(req, method, url, body, headers) {
       WHERE p.user_id=? AND a.money_type='Lend'
       ORDER BY p.date DESC,p.id DESC`, uid);
   }
+  if (method === 'DELETE' && url.startsWith('/api/money-allocation-payments/')) {
+    const paymentId = Number(url.slice('/api/money-allocation-payments/'.length));
+    if (!Number.isSafeInteger(paymentId) || paymentId < 1) throw bad('Invalid payment ID.');
+    const payment = await get(`SELECT p.id,p.amount,p.date,a.name
+      FROM money_allocation_payments p
+      JOIN money_allocations a ON a.id=p.allocation_id AND a.user_id=p.user_id
+      WHERE p.id=? AND p.user_id=? AND a.money_type='Lend'`, paymentId, uid);
+    if (!payment) throw new HttpError(404, 'Lending payment not found.');
+    await run('DELETE FROM money_allocation_payments WHERE id=? AND user_id=?', paymentId, uid);
+    await log(uid, 'Lending recovery payment deleted', payment.name + ' · Rs ' + (Number(payment.amount)/100).toFixed(2) + ' · ' + payment.date);
+    return { ok:true };
+  }
   const allocationPaymentPrefix = '/api/money-allocations/';
   if (url.startsWith(allocationPaymentPrefix) && url.endsWith('/payments')) {
     const allocationId = Number(url.slice(allocationPaymentPrefix.length, -'/payments'.length));
