@@ -715,7 +715,7 @@ async function eodPage(main) {
   const byType = t => loans.filter(l => (l.money_type || 'Interest') === t).reduce((a, l) => a + left(l), 0);
   const principalDue = byType('Interest');
   const savings = allocs.filter(x => x.money_type === 'Saving').reduce((a, x) => a + Number(x.amount || 0), 0) + byType('Saving');
-  const lendDue = allocs.filter(x => x.money_type === 'Lend').reduce((a, x) => a + (x.transaction_type === 'debit' ? -1 : 1) * Math.max(0, Number(x.pending ?? x.amount)), 0) + byType('Lend');
+  const lendDue = allocs.filter(x => x.money_type === 'Lend').reduce((a, x) => a + Math.max(0, Number(x.pending ?? x.amount)), 0) + byType('Lend');
   const order = ['SBI', 'AXIS', 'KOTAK', 'ICICI', 'CASH'];
   const banks = [...accounts].sort((a, b) => (order.indexOf(a.bank_name) < 0 ? 99 : order.indexOf(a.bank_name)) - (order.indexOf(b.bank_name) < 0 ? 99 : order.indexOf(b.bank_name)));
   const totalLive = banks.reduce((a, b) => a + Number(b.live_balance || 0), 0);
