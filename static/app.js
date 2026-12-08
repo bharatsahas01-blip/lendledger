@@ -733,13 +733,12 @@ async function eodPage(main) {
       <button type="button" class="metric-card eod-detail-card" id="eodPrincipalCard"><span class="metric-label">Principal yet to receive</span><b>${rs(principalDue)}</b><small>Outstanding on interest loans</small></button>
       <button type="button" class="metric-card eod-detail-card" id="eodLendCard"><span class="metric-label">Lend amount due</span><b>${rs(lendDue)}</b><small>Click to see who paid and who has pending dues</small></button>
       <button type="button" class="metric-card eod-detail-card" id="eodSavingsCard"><span class="metric-label">Savings</span><b>${rs(savings)}</b><small>Click to see each savings / RD investment</small></button>
-      <button type="button" class="metric-card eod-detail-card" id="eodBankCard"><span class="metric-label">Total live bank balance</span><b>${rs(totalLive)}</b><small>Click to choose a bank and view CR / DR</small></button>
     </div>
-    <div class="card eod-banks"><div class="finance-section-head"><div><h2>Live balance by bank</h2><p class="hint">Enter the real closing balance from your bank app and save. The live balance will match it and keep updating from today's entries.</p></div></div>
-      <div class="table"><table><thead><tr><th>Bank</th><th class="num"><button type="button" class="bank-person-pay" id="eodBaselinePicker">Baseline · choose bank</button></th><th class="num">Activity</th><th class="num">Live balance</th><th>Today's closing balance (₹)</th><th></th></tr></thead><tbody>
-      ${banks.map(b => '<tr><td><b>' + esc(b.bank_name) + '</b></td><td class="num">' + rs(Number(b.baseline_balance || 0)) + '</td><td class="num">' + rs(Number(b.live_balance || 0) - Number(b.baseline_balance || 0)) + '</td><td class="num"><b>' + rs(Number(b.live_balance || 0)) + '</b></td><td><input type="number" step="0.01" data-eod-input="' + esc(b.bank_name) + '" value="' + (Number(b.live_balance || 0) / 100).toFixed(2) + '" aria-label="Closing balance for ' + esc(b.bank_name) + '"></td><td><button type="button" class="btn small" data-eod-save="' + esc(b.bank_name) + '">Update</button></td></tr>').join('')}
-      </tbody><tfoot><tr><td>Total</td><td class="num">${rs(banks.reduce((a, b) => a + Number(b.baseline_balance || 0), 0))}</td><td class="num">${rs(banks.reduce((a, b) => a + Number(b.live_balance || 0) - Number(b.baseline_balance || 0), 0))}</td><td class="num">${rs(totalLive)}</td><td colspan="2"></td></tr></tfoot></table></div>
-      <p class="hint" style="margin-top:10px">Live balance = baseline + activity. Activity is every transaction below plus loan and lending payments received since 02 Dec 2026. <button type="button" class="bank-person-pay" id="eodResetBaselines">Reset all baselines to ₹0</button></p></div>
+    <div class="card eod-banks"><div class="finance-section-head eod-bank-heading"><div><h2>Live balance by bank</h2><p class="hint">Balances update automatically from recorded credits, debits and payments received. Baselines remain at ₹0.</p></div><button type="button" class="metric-card eod-total-mini" id="eodBankCard"><span class="metric-label">Total live bank balance</span><b>${rs(totalLive)}</b><small>Click to view bank CR / DR</small></button></div>
+      <div class="table"><table><thead><tr><th>Bank</th><th class="num"><button type="button" class="bank-person-pay" id="eodBaselinePicker">Baseline · choose bank</button></th><th class="num">Activity</th><th class="num">Live balance</th></tr></thead><tbody>
+      ${banks.map(b => '<tr><td><b>' + esc(b.bank_name) + '</b></td><td class="num">' + rs(Number(b.baseline_balance || 0)) + '</td><td class="num">' + rs(Number(b.live_balance || 0) - Number(b.baseline_balance || 0)) + '</td><td class="num"><b>' + rs(Number(b.live_balance || 0)) + '</b></td></tr>').join('')}
+      </tbody><tfoot><tr><td>Total</td><td class="num">${rs(banks.reduce((a, b) => a + Number(b.baseline_balance || 0), 0))}</td><td class="num">${rs(banks.reduce((a, b) => a + Number(b.live_balance || 0) - Number(b.baseline_balance || 0), 0))}</td><td class="num">${rs(totalLive)}</td></tr></tfoot></table></div>
+      <p class="hint" style="margin-top:10px">Live balance = ₹0 baseline + recorded credits/debits + payments received. <button type="button" class="bank-person-pay" id="eodResetBaselines">Reset all baselines to ₹0</button></p></div>
     <div class="card eod-tx" style="margin-top:18px"><h2>Add transaction</h2><p class="hint" style="margin-bottom:6px">Credit adds to the selected bank, debit takes from it. Entries dated before 02 Dec 2026 do not change bank balances.</p>
       <form id="eodTxForm" class="fields"><div class="err wide" hidden></div>
         <label>Name<input name="name" maxlength="100" required></label>
@@ -773,18 +772,7 @@ async function eodPage(main) {
     for (const b of banks) await call('finance/banks', 'POST', {bank_name: b.bank_name, saving_type: '', baseline_balance: '0'});
     toast('All baselines set to ₹0'); await route();
   });
-  main.querySelectorAll('[data-eod-save]').forEach(btn => btn.onclick = safely(async () => {
-    const name = btn.dataset.eodSave, acct = banks.find(b => b.bank_name === name);
-    const typed = main.querySelector('[data-eod-input="' + name + '"]').value;
-    const target = Math.round(Number(typed) * 100);
-    if (typed === '' || !Number.isFinite(target)) throw new Error('Enter a valid balance for ' + name + '.');
-    const moved = Number(acct.live_balance || 0) - Number(acct.baseline_balance || 0);
-    const baseline = target - moved;
-    if (baseline < 0) throw new Error(name + ': this balance is lower than the transactions recorded since the baseline. Check the entries or enter a higher balance.');
-    await call('finance/banks', 'POST', {bank_name: name, saving_type: '', baseline_balance: (baseline / 100).toFixed(2)});
-    toast(name + ' balance updated');
-    await route();
-  }));
+
 }
 
 async function financeOverview(main) {
