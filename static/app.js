@@ -639,7 +639,8 @@ function atTime(v) {
   return new Date(/[+-]\d\d(:\d\d)?$/.test(s) ? s.replace(/([+-]\d\d)$/, '$1:00') : s + 'Z');
 }
 async function dailyTransactions(main) {
-  const records = await call('daily-transactions');
+  const [records, bankOverview] = await Promise.all([call('daily-transactions'), call('finance-overview')]);
+  const bankAccounts = bankOverview.accounts || [];
   const credits = records.filter(x => x.type === 'credit'), debits = records.filter(x => x.type === 'debit');
   const creditTotal = credits.reduce((s,x)=>s+Number(x.amount||0),0), debitTotal = debits.reduce((s,x)=>s+Number(x.amount||0),0);
   const averageAmount = records.length ? records.reduce((s,x)=>s+Number(x.amount||0),0)/records.length : 0;
@@ -649,7 +650,8 @@ async function dailyTransactions(main) {
     '<div class="card" style="margin-bottom:16px"><h2>Add daily transaction</h2><form id="dailyForm" class="fields"><div class="err" hidden></div>' +
     '<label>Date<input name="date" type="date" value="'+today()+'" required max="'+today()+'"></label>' +
     '<label>Name<input name="name" maxlength="100" required></label><label>Phone<input name="phone" type="tel" maxlength="20"></label>' +
-    '<label>Bank name / type<select name="bank_name" required>'+['SBI','KOTAK','ICICI','AXIS','CASH'].map(x=>'<option value="'+x+'">'+x+'</option>').join('')+'</select></label>' +
+    '<label>Bank name / type<select name="bank_name" id="daily-bank-select" required>'+['SBI','KOTAK','ICICI','AXIS','CASH'].map(x=>'<option value="'+x+'">'+x+'</option>').join('')+'</select></label>' +
+    '<label>Current bank balance (₹)<input id="daily-current-balance" type="text" value="'+rs(bankAccounts.find(x=>x.bank_name==='SBI')?.live_balance||0)+'" readonly aria-readonly="true"></label>' +
     '<label>Amount (₹)<input name="amount" type="number" min="0.01" step="0.01" required></label>' +
     '<label>Type<select name="type" required><option value="credit">CR · Credit</option><option value="debit">DR · Debit</option></select></label>' +
     '<label>Category<select name="category" required>'+categories.map(x=>'<option value="'+esc(x)+'">'+esc(x)+'</option>').join('')+'</select></label>' +
@@ -664,6 +666,10 @@ async function dailyTransactions(main) {
     const summary='<span>Total credit (CR): <b>'+rs(creditTotal)+'</b></span><span>Total debit (DR): <b>'+rs(debitTotal)+'</b></span><span>Net: <b>'+rs(creditTotal-debitTotal)+'</b></span><span>Average transaction: <b>'+rs(averageAmount)+'</b></span>';
     openPrintableReport('Daily transactions report','Daily cashflow ledger',table,summary);
   };
+  const bankSelect=$('#daily-bank-select'), currentBalance=$('#daily-current-balance');
+  const updateCurrentBalance=()=>{const account=bankAccounts.find(x=>x.bank_name===bankSelect.value);currentBalance.value=rs(Number(account?.live_balance||0));};
+  bankSelect.addEventListener('change',updateCurrentBalance);
+  updateCurrentBalance();
   submit($('#dailyForm'),async v=>{await call('daily-transactions','POST',v);toast('Transaction saved');await route();});
   document.querySelectorAll('[data-tx]').forEach(b=>b.onclick=safely(async()=>{if(confirm('Delete this transaction?')){await call('daily-transactions/'+b.dataset.tx,'DELETE');await route();toast('Transaction deleted');}}));
 }
