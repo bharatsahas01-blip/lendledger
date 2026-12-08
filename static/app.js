@@ -730,11 +730,12 @@ async function eodPage(main) {
   const totalPosition = principalDue + savings + lendDue + totalLive;
   main.innerHTML = `
     <div class="bank-page-head"><div><div class="eyebrow">END OF DAY</div><h1>EOD summary</h1><p class="page-subtitle">${dt(data.today)} · what you are owed, what is saved, and what is in each bank</p></div></div>
+    <div class="eod-total-position-wrap"><button type="button" class="metric-card eod-total-kpi" id="eodTotalPositionCard"><span class="metric-label">Total balance</span><b>${rs(totalPosition)}</b><small>Principal + Savings + Lend + Live bank balance</small></button></div>
     <div class="kpis eod-action-kpis">
       <button type="button" class="metric-card eod-detail-card" id="eodPrincipalCard"><span class="metric-label">Principal yet to receive</span><b>${rs(principalDue)}</b><small>Outstanding on interest loans</small></button>
       <button type="button" class="metric-card eod-detail-card" id="eodLendCard"><span class="metric-label">Lend amount due</span><b>${rs(lendDue)}</b><small>Click to see who paid and who has pending dues</small></button>
       <button type="button" class="metric-card eod-detail-card" id="eodSavingsCard"><span class="metric-label">Savings</span><b>${rs(savings)}</b><small>Click to see each savings / RD investment</small></button>
-      <button type="button" class="metric-card eod-total-kpi" id="eodTotalPositionCard"><span class="metric-label">Total balance</span><b>${rs(totalPosition)}</b><small>Principal + Savings + Lend + Live bank balance</small></button>
+      <button type="button" class="metric-card eod-detail-card" id="eodBankCard"><span class="metric-label">Live bank balance</span><b>${rs(totalLive)}</b><small>Click to choose a bank and view credit, debit & last 10 transactions</small></button>
     </div>
     <div class="card eod-banks"><div class="finance-section-head eod-bank-heading"><div><h2>Live balance by bank</h2><p class="hint">Balances update automatically from recorded credits, debits and payments received. Baselines remain at ₹0.</p></div></div>
       <div class="table"><table><thead><tr><th>Bank</th><th class="num"><button type="button" class="bank-person-pay" id="eodBaselinePicker">Baseline · choose bank</button></th><th class="num">Activity</th><th class="num">Live balance</th></tr></thead><tbody>
