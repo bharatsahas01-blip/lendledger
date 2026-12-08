@@ -28,9 +28,13 @@ const followupAlerts = (loans = [], today = '') => {
   const dayMs = 86400000, base = Date.parse(today + 'T00:00:00Z');
   return loans.filter(l => l.status !== 'Closed' && l.next_date).map(l => {
     const days = Math.round((Date.parse(l.next_date + 'T00:00:00Z') - base) / dayMs);
+    const overdue = Number(l.overdue_amount || 0);
+    const nextDue = Number(l.next_amount || 0);
+    // Early interest payments can cover the next cycle in full. Hide reminders
+    // when there is no overdue interest and no remaining amount for the next due date.
+    if (overdue <= 0 && nextDue <= 0) return null;
     let kind = '', label = '';
-    if (Number(l.overdue_amount || 0) > 0) { kind = 'overdue'; label = 'Interest overdue'; }
-    else if (days < 0) { kind = 'overdue'; label = 'Interest due'; }
+    if (overdue > 0) { kind = 'overdue'; label = 'Interest overdue'; }
     else if (days === 0) { kind = 'today'; label = 'Interest due today'; }
     else if (days === 1) { kind = 'tomorrow'; label = 'Interest due tomorrow'; }
     else if (days === 2) { kind = 'two-days'; label = 'Interest due in 2 days'; }
@@ -559,7 +563,7 @@ function paymentForm(l) {
   const dailyEnabled = !(l.daily_interest_enabled === false || l.daily_interest_enabled === 0 || l.daily_interest_enabled === '0');
   const form = modal('Record payment · ' + l.code, `<p>Principal left <b>${rs(l.outstanding)}</b> · monthly interest <b>${rs(l.month_interest)}</b> · billed unpaid <b>${rs(l.interest_due)}</b></p><div class="fields">
     <label class="wide">Daily overdue interest exception<select name="daily_interest_enabled" id="paymentDailyInterestMode"><option value="1" ${dailyEnabled ? 'selected' : ''}>Apply daily overdue interest</option><option value="0" ${!dailyEnabled ? 'selected' : ''}>Exception — monthly interest only (daily interest ₹0)</option></select></label>
-    <label>Interest received (₹) *<input name="interest" type="number" min="0" step="0.01" required></label>
+    <label>Interest received (₹) *<input name="interest" type="number" min="0" step="0.01" value="${(Number(l.interest_due || 0) / 100).toFixed(2)}" required></label>
     <label>Principal received (₹)<input name="principal" type="number" min="0" step="0.01" placeholder="0"></label>
     <label>Date<input name="date" type="date" value="${today()}" min="${l.start}" max="${today()}" required></label>
     <label>Mode<select name="mode"><option>Cash</option><option>UPI</option><option>Bank transfer</option><option>Cheque</option></select></label><label>Bank name *<select name="bank_name">${['SBI','KOTAK','ICICI','AXIS','CASH'].map(x=>'<option value="'+x+'" '+(x===(l.bank_name||'CASH')?'selected':'')+'>'+x+'</option>').join('')}</select></label><label class="wide">Note<input name="note" maxlength="200"></label></div>
