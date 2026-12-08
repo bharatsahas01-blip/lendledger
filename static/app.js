@@ -125,7 +125,7 @@ const route = safely(async () => {
   if (!me) return;
   const [page, id] = location.hash.slice(1).split('/');
   const current = ['borrowers', 'lending', 'loan', 'activity', 'daily-transactions', 'finance', 'account', 'follow-ups'].includes(page) ? page : 'overview';
-  const navItems = [['overview', 'Home'], ['borrowers', 'Borrowers'], ['lending', 'Lending'], ['follow-ups', 'Follow-ups'], ['daily-transactions', 'Transactions History'], ['finance', 'Cash & Banks'], ['activity', 'Activity'], ['account', 'Settings']];
+  const navItems = [['overview', 'Home'], ['borrowers', 'Borrowers'], ['lending', 'Lending'], ['follow-ups', 'Follow-ups'], ['activity', 'Activity'], ['account', 'Settings']];
   root.innerHTML = `<header class="bank-sidebar sfdc-global-header">
     <button type="button" class="mobile-menu-toggle" id="mobileNavToggle" aria-label="Open navigation" aria-expanded="false">☰</button>
     <div class="sfdc-header-right"><span class="sfdc-context">LOAN LEDGER WORKSPACE</span><button type="button" class="notification-bell" id="notificationBell" aria-label="Follow-up notifications" title="Follow-up notifications"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg><span class="notification-count" id="notificationCount" hidden>0</span></button><button type="button" class="appearance-toggle" id="appearanceToggle" aria-label="Switch to dark appearance" title="Switch to dark appearance"><span aria-hidden="true">${currentTheme === 'dark' ? '☀' : '☾'}</span></button><button class="sfdc-signout" id="out" title="Sign out" aria-label="Sign out">⇥</button></div>
@@ -196,7 +196,6 @@ const route = safely(async () => {
   data = await call('dashboard');
   data.allocations = await call('money-allocations');
   if (current === 'lending') data.allocationPayments = await call('money-allocation-payments');
-  data.bankOverview = await call('finance-overview');
   const alerts = followupAlerts(data.loans, data.today);
   const count = $('#notificationCount');
   count.textContent = alerts.length > 99 ? '99+' : String(alerts.length);
@@ -382,7 +381,6 @@ function overview(main) {
   document.querySelectorAll('[data-interest-view]').forEach(b => b.onclick = () => { interestView = b.dataset.interestView; renderInterestShortfall(interestMonthSelect.value); });
   $('#add').onclick = () => loanForm();
   $('#hero-add').onclick = () => loanForm();
-  $('#quick-tx').onclick = () => { location.hash = 'daily-transactions'; };
 }
 
 function openPrintableReport(title, subtitle, tableHtml, summaryHtml = '') {
