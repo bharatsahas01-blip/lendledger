@@ -729,8 +729,7 @@ async function eodPage(main) {
   const totalLive = banks.reduce((a, b) => a + Number(b.live_balance || 0), 0);
   const totalPosition = principalDue + savings + lendDue + totalLive;
   main.innerHTML = `
-    <div class="bank-page-head"><div><div class="eyebrow">END OF DAY</div><h1>EOD summary</h1><p class="page-subtitle">${dt(data.today)} · what you are owed, what is saved, and what is in each bank</p></div></div>
-    <div class="eod-total-position-wrap"><button type="button" class="metric-card eod-total-kpi" id="eodTotalPositionCard"><span class="metric-label">Total balance</span><b>${rs(totalPosition)}</b><small>Principal + Savings + Lend + Live bank balance</small></button></div>
+    <div class="bank-page-head eod-page-head"><div><div class="eyebrow">END OF DAY</div><h1>EOD summary</h1><p class="page-subtitle">${dt(data.today)} · what you are owed, what is saved, and what is in each bank</p><button type="button" class="metric-card eod-total-kpi" id="eodTotalPositionCard"><span class="metric-label">Total balance</span><b>${rs(totalPosition)}</b><small>Principal + Savings + Lend + Live bank balance</small></button></div></div>
     <div class="kpis eod-action-kpis">
       <button type="button" class="metric-card eod-detail-card" id="eodPrincipalCard"><span class="metric-label">Principal yet to receive</span><b>${rs(principalDue)}</b><small>Outstanding on interest loans</small></button>
       <button type="button" class="metric-card eod-detail-card" id="eodLendCard"><span class="metric-label">Lend amount due</span><b>${rs(lendDue)}</b><small>Click to see who paid and who has pending dues</small></button>
