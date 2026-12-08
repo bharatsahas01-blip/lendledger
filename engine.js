@@ -163,11 +163,25 @@ function evaluate(loan, payments, today, accrueThrough = today) {
 
   let nextDate = null, nextAmount = 0;
   if (!closed) {
-    const cd = nextChargeDate();
+    // If interest was paid early, carry that credit forward across the upcoming
+    // anniversary dates. A fully prepaid cycle is no longer the next due date.
+    let projectedCycle = cycle;
+    let projectedCredit = credit;
+    let cd = period === 'once' ? (projectedCycle === 1 ? maturity : null) : addMonths(start, projectedCycle);
+    if (period !== 'once') {
+      while (cd !== null && cd > today) {
+        const projectedBase = method === 'flat' ? (outstanding > 0 ? principal : 0) : outstanding;
+        const projectedCharge = charge(projectedBase, roi, period);
+        if (!projectedCharge || projectedCredit < projectedCharge) break;
+        projectedCredit -= projectedCharge;
+        projectedCycle++;
+        cd = addMonths(start, projectedCycle);
+      }
+    }
     if (cd !== null && outstanding + pendingOnce > 0) {
       nextDate = cd;
       nextAmount = period === 'once' ? pendingOnce
-        : Math.max(charge(method === 'flat' && outstanding ? principal : outstanding, roi, period) - credit, 0);
+        : Math.max(charge(method === 'flat' && outstanding ? principal : outstanding, roi, period) - projectedCredit, 0);
       if (cd === maturity) nextAmount += outstanding;
     } else if (outstanding && maturity && maturity >= today) {
       nextDate = maturity;
