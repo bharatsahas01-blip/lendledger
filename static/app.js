@@ -867,13 +867,15 @@ async function bankPortfolio(main) {
     const bankLoans = loans.filter(x => String(x.bank_name||'CASH').toUpperCase()===bank);
     const bankAllocations = allocations.filter(x => String(x.bank_name||'CASH').toUpperCase()===bank);
     const principal = bankLoans.filter(x=>(x.money_type||'Interest')==='Interest').reduce((s,x)=>s+Number(x.outstanding??x.principal??0),0);
-    const interest = bankLoans.reduce((s,x)=>s+Number(x.interest_paid||0),0);
+    // Interest belongs to the bank selected on each recorded payment, not the loan's disbursement bank.
+    const interestPayments = (overview.interestPayments||[]).filter(p=>String(p.bank_name||'CASH').trim().toUpperCase()===bank);
+    const interest = interestPayments.reduce((s,p)=>s+Number(p.amount||0),0);
     const lendLoans = bankLoans.filter(x=>x.money_type==='Lend').reduce((s,x)=>s+Number(x.outstanding??x.principal??0),0);
     const lendAlloc = bankAllocations.filter(x=>x.money_type==='Lend').reduce((s,x)=>s+Math.max(0,Number(x.pending??x.amount??0)),0);
     const savingsLoans = bankLoans.filter(x=>x.money_type==='Saving').reduce((s,x)=>s+Number(x.outstanding??x.principal??0),0);
     const savingsAlloc = bankAllocations.filter(x=>x.money_type==='Saving').reduce((s,x)=>s+Number(x.amount||0),0);
     const account=accounts.find(x=>String(x.bank_name).toUpperCase()===bank)||{live_balance:0,baseline_balance:0,transactions:[]};
-    return {bank,bankLoans,bankAllocations,principal,interest,lend:lendLoans+lendAlloc,savings:savingsLoans+savingsAlloc,live:Number(account.live_balance||0),baseline:Number(account.baseline_balance||0),transactions:account.transactions||[]};
+    return {bank,bankLoans,bankAllocations,principal,interest,interestPayments,lend:lendLoans+lendAlloc,savings:savingsLoans+savingsAlloc,live:Number(account.live_balance||0),baseline:Number(account.baseline_balance||0),transactions:account.transactions||[]};
   };
   const rows=bankNames.map(metrics);
   const total = key => rows.reduce((s,x)=>s+Number(x[key]||0),0);
@@ -896,7 +898,7 @@ async function bankPortfolio(main) {
       '<h3 style="margin:18px 0 8px">Principal, lending & investments</h3>'+
       table(portfolioRows,['Date','Name','Category','Reference','Amount','Received','Outstanding / value'],r=>'<tr><td>'+dt(r.date)+'</td><td><b>'+esc(r.name)+'</b></td><td>'+esc(r.kind)+'</td><td>'+esc(r.detail)+'</td><td class="num">'+rs(r.amount)+'</td><td class="num">'+rs(r.received)+'</td><td class="num">'+rs(r.pending)+'</td></tr>','No principal, lending or investment records for this bank.')+
       '<h3 style="margin:18px 0 8px">Interest earned by loan</h3>'+
-      table(x.bankLoans.filter(l=>Number(l.interest_paid||0)>0),['Borrower','Loan ID','Principal outstanding','Interest received','Interest due'],l=>'<tr><td><b>'+esc(l.name)+'</b></td><td>'+esc(l.code)+'</td><td class="num">'+rs(l.outstanding||0)+'</td><td class="num">'+rs(l.interest_paid||0)+'</td><td class="num">'+rs(l.interest_due||0)+'</td></tr>','No interest received recorded for loans assigned to this bank.')+
+      table([...new Map(x.interestPayments.map(p=>[p.loan_id,p])).values()],['Borrower','Loan ID','Principal outstanding','Interest received in '+esc(bank),'Interest due'],l=>{const loan=loans.find(v=>Number(v.id)===Number(l.loan_id));const received=x.interestPayments.filter(p=>Number(p.loan_id)===Number(l.loan_id)).reduce((s,p)=>s+Number(p.amount||0),0);return '<tr><td><b>'+esc(l.name)+'</b></td><td>'+esc(l.code)+'</td><td class="num">'+rs(loan?.outstanding||0)+'</td><td class="num">'+rs(received)+'</td><td class="num">'+rs(loan?.interest_due||0)+'</td></tr>';},'No interest payments have been received into this bank.')+
       '<h3 style="margin:18px 0 8px">Bank transactions</h3>'+
       table(tx,['Date','Transaction','Credit','Debit'],t=>'<tr><td>'+dt(t.date)+'</td><td><b>'+esc(t.label)+'</b><small>'+esc(t.source||t.detail||'')+'</small></td><td class="num bank-credit">'+(Number(t.amount)>0?rs(t.amount):'—')+'</td><td class="num bank-debit">'+(Number(t.amount)<0?rs(Math.abs(Number(t.amount))):'—')+'</td></tr>','No bank cash transactions recorded for this bank.');
     modal(bank+' · complete bank details',content,'Close',async()=>dlg.close());
