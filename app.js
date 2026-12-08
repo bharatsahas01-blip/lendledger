@@ -402,6 +402,15 @@ async function api(req, method, url, body, headers) {
       CASE WHEN a.money_type='Lend' THEN a.amount-COALESCE((SELECT SUM(p.amount) FROM money_allocation_payments p WHERE p.user_id=a.user_id AND p.allocation_id=a.id),0) ELSE 0 END AS pending
       FROM money_allocations a WHERE a.user_id=? ORDER BY a.date DESC,a.id DESC`, uid);
   }
+  if (is('GET', '/api/money-allocation-payments')) {
+    return await all(`SELECT p.id,p.allocation_id,p.amount,p.date,
+      COALESCE(NULLIF(p.bank_name,''),a.bank_name,'CASH') AS bank_name,
+      a.name,a.phone,a.amount AS allocated_amount
+      FROM money_allocation_payments p
+      JOIN money_allocations a ON a.id=p.allocation_id AND a.user_id=p.user_id
+      WHERE p.user_id=? AND a.money_type='Lend'
+      ORDER BY p.date DESC,p.id DESC`, uid);
+  }
   const allocationPaymentPrefix = '/api/money-allocations/';
   if (url.startsWith(allocationPaymentPrefix) && url.endsWith('/payments')) {
     const allocationId = Number(url.slice(allocationPaymentPrefix.length, -'/payments'.length));
