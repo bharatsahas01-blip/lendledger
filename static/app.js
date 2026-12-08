@@ -833,7 +833,7 @@ async function financeOverview(main) {
 }
 async function activity(main) {
   const a = await call('activity');
-  main.innerHTML = `<div class="bar"><h1>Activity log</h1></div><div class="table"><table><thead><tr><th>Time (IST)</th><th>Action</th><th>Detail</th></tr></thead><tbody>${a.map(x => `<tr><td>${atTime(x.at).toLocaleString('en-IN', {timeZone: 'Asia/Kolkata'})}</td><td>${esc(x.action)}</td><td>${esc(x.detail)}</td></tr>`).join('') || '<tr><td colspan="3">No activity yet.</td></tr>'}</tbody></table></div>`;
+  main.innerHTML = `<div class="bar"><h1>All records · latest first</h1><p class="hint">A combined timeline of records created across Borrowers, Lending, Savings, payments, and daily credit / debit forms. Sorted by the time each record was saved, not the transaction date entered.</p></div><div class="table scroll"><table><thead><tr><th>Recorded at (IST)</th><th>Form / action</th><th>Record details</th></tr></thead><tbody>${a.map(x => `<tr><td>${atTime(x.at).toLocaleString('en-IN', {timeZone: 'Asia/Kolkata',hour12:true})}</td><td><b>${esc(x.action)}</b></td><td>${esc(x.detail)}</td></tr>`).join('') || '<tr><td colspan="3">No activity yet.</td></tr>'}</tbody></table></div>`;
 }
 async function account(main) {
   const status = await call('2fa/status');
