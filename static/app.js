@@ -50,6 +50,7 @@ const navIcon = key => {
     'daily-transactions': '<path d="M7 7h14l-4-4M17 17H3l4 4"/><path d="M21 7v6M3 17v-6"/>',
     activity: '<path d="M3 12h4l3-8 4 16 3-8h4"/>',
     account: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+    eod: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
     finance: '<path d="M3 10h18M5 10v10m4-10v10m6-10v10m4-10v10M2 20h20M12 3 2 8h20z"/>',
     'follow-ups': '<path d="M8 2v4m8-4v4M3 10h18"/><rect x="3" y="4" width="18" height="18" rx="2"/><path d="m8 15 2.5 2.5L16 12"/>'
   };
@@ -128,8 +129,8 @@ async function start() {
 const route = safely(async () => {
   if (!me) return;
   const [page, id] = location.hash.slice(1).split('/');
-  const current = ['borrowers', 'lending', 'loan', 'activity', 'daily-transactions', 'finance', 'account', 'follow-ups'].includes(page) ? page : 'overview';
-  const navItems = [['overview', 'Home'], ['borrowers', 'Borrowers'], ['lending', 'Lending'], ['follow-ups', 'Follow-ups'], ['activity', 'Activity'], ['account', 'Settings']];
+  const current = ['borrowers', 'lending', 'loan', 'activity', 'daily-transactions', 'finance', 'account', 'follow-ups', 'eod'].includes(page) ? page : 'overview';
+  const navItems = [['overview', 'Home'], ['borrowers', 'Borrowers'], ['lending', 'Lending'], ['follow-ups', 'Follow-ups'], ['eod', 'EOD'], ['activity', 'Activity'], ['account', 'Settings']];
   root.innerHTML = `<header class="bank-sidebar sfdc-global-header">
     <button type="button" class="mobile-menu-toggle" id="mobileNavToggle" aria-label="Open navigation" aria-expanded="false">☰</button>
     <div class="sfdc-header-right"><span class="sfdc-context">LOAN LEDGER WORKSPACE</span><button type="button" class="notification-bell" id="notificationBell" aria-label="Follow-up notifications" title="Follow-up notifications"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg><span class="notification-count" id="notificationCount" hidden>0</span></button><button type="button" class="appearance-toggle" id="appearanceToggle" aria-label="Switch to dark appearance" title="Switch to dark appearance"><span aria-hidden="true">${currentTheme === 'dark' ? '☀' : '☾'}</span></button><button class="sfdc-signout" id="out" title="Sign out" aria-label="Sign out">⇥</button></div>
@@ -208,12 +209,13 @@ const route = safely(async () => {
   if (current === 'lending') return allocationPage(main, 'Lend');
   if (current === 'daily-transactions') return dailyTransactions(main);
   if (current === 'finance') return financeOverview(main);
+  if (current === 'eod') return eodPage(main);
   if (current === 'activity') return activity(main);
   if (current === 'account') return account(main);
   if (current === 'follow-ups') return followUps(main);
   current === 'borrowers' ? borrowers(main) : overview(main);
 });
-window.onhashchange = () => { dlg.close(); route(); };
+window.onhashchange = () => { dlg.close(); closePrincipalPanel(); route(); };
 
 const kpi = (label, value, note, cls = '') => `<div class="card kpi ${cls}"><small>${label}</small><b>${value}</b><em>${note}</em></div>`;
 function emptyState(main) {
@@ -302,10 +304,11 @@ function overview(main) {
       <div class="bank-head-actions"><button class="btn alt" id="quick-tx">＋ Record transaction</button><button class="btn" id="add">＋ New loan</button></div>
     </div>
     <section class="balance-hero">
-      <div class="balance-hero-main">
+      <div class="balance-hero-main" id="principalPanelOpen" role="button" tabindex="0" aria-haspopup="dialog">
         <div class="balance-label"><span class="balance-dot"></span> PRINCIPAL OUTSTANDING <span class="balance-info" title="Principal still to be returned. This is not bank cash balance.">i</span></div>
         <div class="balance-amount">${rs(t.outstanding)}</div>
         <div class="balance-caption">Across ${t.active} active loans · ${t.loans} total accounts</div>
+        <div class="balance-hint">Click to see who has paid principal and who has not</div>
         <div class="balance-hero-actions"><button class="hero-button primary" id="hero-add">＋ Disburse a loan</button><a class="hero-button" href="#borrowers">View loan accounts <span>→</span></a></div>
       </div>
       <div class="balance-hero-side">
@@ -384,6 +387,9 @@ function overview(main) {
   interestMonthSelect.onchange = () => renderInterestShortfall(interestMonthSelect.value);
   document.querySelectorAll('[data-interest-view]').forEach(b => b.onclick = () => { interestView = b.dataset.interestView; renderInterestShortfall(interestMonthSelect.value); });
   $('#add').onclick = () => loanForm();
+  const principalTrigger = $('#principalPanelOpen');
+  principalTrigger.onclick = e => { if (!e.target.closest('a,button')) openPrincipalPanel(); };
+  principalTrigger.onkeydown = e => { if ((e.key === 'Enter' || e.key === ' ') && e.target === principalTrigger) { e.preventDefault(); openPrincipalPanel(); } };
   $('#hero-add').onclick = () => loanForm();
 }
 
@@ -662,6 +668,81 @@ function bankAccountDialog(bankName) {
     <p class="hint">Bank balance includes daily CR/DR entries and payments actually received from Borrowers and the Ledger. New loans and pending lender allocations do not change it. Every recorded entry stays in this bank's transaction history.</p>`,
     'Save baseline',async f=>{await call('finance/banks','POST',{bank_name:bankName,saving_type:'',baseline_balance:f.baseline_balance});dlg.close();await route();toast('Bank baseline saved');});
 }
+function closePrincipalPanel() { document.querySelectorAll('.side-panel-backdrop,.side-panel').forEach(n => n.remove()); }
+function openPrincipalPanel() {
+  closePrincipalPanel();
+  const loans = (data.loans || []).filter(l => Number(l.principal) > 0);
+  const paid = loans.filter(l => Number(l.principal_paid || 0) > 0).sort((a, b) => Number(b.principal_paid) - Number(a.principal_paid) || String(a.name).localeCompare(b.name));
+  const unpaid = loans.filter(l => Number(l.principal_paid || 0) <= 0).sort((a, b) => Number(b.outstanding ?? b.principal) - Number(a.outstanding ?? a.principal) || String(a.name).localeCompare(b.name));
+  const sum = (list, f) => list.reduce((t, l) => t + f(l), 0);
+  const left = l => Math.max(0, Number(l.outstanding ?? l.principal));
+  const wrap = document.createElement('div');
+  wrap.className = 'side-panel-backdrop';
+  wrap.innerHTML = `<aside class="side-panel" role="dialog" aria-modal="true" aria-label="Principal paid and not paid">
+    <div class="side-panel-head"><div><h2>Principal status</h2><p>${loans.length} loan accounts</p></div><button type="button" class="btn alt small" id="sidePanelClose" aria-label="Close panel">✕</button></div>
+    <div class="interest-tabs" role="group" aria-label="Principal list"><button type="button" data-pview="paid"></button><button type="button" data-pview="unpaid"></button></div>
+    <div class="side-panel-total" id="sidePanelTotal"></div>
+    <div class="side-panel-list" id="sidePanelList"></div></aside>`;
+  document.body.append(wrap);
+  let view = 'unpaid';
+  const draw = () => {
+    wrap.querySelectorAll('[data-pview]').forEach(b => { const v = b.dataset.pview; b.textContent = (v === 'paid' ? 'Paid' : 'Not paid') + ' (' + (v === 'paid' ? paid : unpaid).length + ')'; b.setAttribute('aria-pressed', String(v === view)); });
+    const list = view === 'paid' ? paid : unpaid;
+    $('#sidePanelTotal', wrap).innerHTML = view === 'paid'
+      ? 'Principal received <b>' + rs(sum(paid, l => Number(l.principal_paid))) + '</b> · still to receive <b>' + rs(sum(paid, left)) + '</b>'
+      : 'Principal yet to receive <b>' + rs(sum(unpaid, left)) + '</b> from ' + unpaid.length + ' borrower(s)';
+    $('#sidePanelList', wrap).innerHTML = list.map(l => '<a class="side-panel-row" href="#loan/' + l.id + '"><div><b>' + esc(l.name) + '</b><small>' + esc(l.code || '') + (l.phone ? ' · ' + esc(l.phone) : '') + '</small></div><div class="side-panel-amt">' +
+      (view === 'paid' ? '<b>' + rs(Number(l.principal_paid)) + '</b><small>paid · ' + (left(l) > 0 ? rs(left(l)) + ' left' : 'fully repaid') + '</small>' : '<b>' + rs(left(l)) + '</b><small>of ' + rs(Number(l.principal)) + ' outstanding</small>') + '</div></a>').join('')
+      || '<p class="panel-empty">' + (view === 'paid' ? 'No principal has been received yet.' : 'Every borrower has paid some principal.') + '</p>';
+  };
+  wrap.querySelectorAll('[data-pview]').forEach(b => b.onclick = () => { view = b.dataset.pview; draw(); });
+  const close = () => { closePrincipalPanel(); document.removeEventListener('keydown', onKey); const t = $('#principalPanelOpen'); if (t) t.focus(); };
+  const onKey = e => { if (e.key === 'Escape') close(); };
+  document.addEventListener('keydown', onKey);
+  wrap.onclick = e => { if (e.target === wrap) close(); };
+  $('#sidePanelClose', wrap).onclick = close;
+  draw();
+  $('#sidePanelClose', wrap).focus();
+}
+
+async function eodPage(main) {
+  const overview = await call('finance-overview');
+  const accounts = overview.accounts || [];
+  const loans = data.loans || [], allocs = data.allocations || [];
+  const left = l => Math.max(0, Number(l.outstanding ?? l.principal));
+  const byType = t => loans.filter(l => (l.money_type || 'Interest') === t).reduce((a, l) => a + left(l), 0);
+  const principalDue = byType('Interest');
+  const savings = allocs.filter(x => x.money_type === 'Saving').reduce((a, x) => a + Number(x.amount || 0), 0) + byType('Saving');
+  const lendDue = allocs.filter(x => x.money_type === 'Lend').reduce((a, x) => a + (x.transaction_type === 'debit' ? -1 : 1) * Math.max(0, Number(x.pending ?? x.amount)), 0) + byType('Lend');
+  const order = ['SBI', 'AXIS', 'KOTAK', 'ICICI', 'CASH'];
+  const banks = [...accounts].sort((a, b) => (order.indexOf(a.bank_name) < 0 ? 99 : order.indexOf(a.bank_name)) - (order.indexOf(b.bank_name) < 0 ? 99 : order.indexOf(b.bank_name)));
+  const totalLive = banks.reduce((a, b) => a + Number(b.live_balance || 0), 0);
+  main.innerHTML = `
+    <div class="bank-page-head"><div><div class="eyebrow">END OF DAY</div><h1>EOD summary</h1><p class="page-subtitle">${dt(data.today)} · what you are owed, what is saved, and what is in each bank</p></div></div>
+    <div class="kpis">
+      ${kpi('Principal yet to receive', rs(principalDue), 'Outstanding on interest loans', 'due')}
+      ${kpi('Lend amount due', rs(lendDue), 'Lending records and lend loans still to be received')}
+      ${kpi('Savings', rs(savings), 'Savings records and savings loans')}
+      ${kpi('Total live bank balance', rs(totalLive), banks.length + ' accounts', 'rev')}
+    </div>
+    <div class="card eod-banks"><div class="finance-section-head"><div><h2>Live balance by bank</h2><p class="hint">Enter the real closing balance from your bank app and save. The live balance will match it and keep updating from today's entries.</p></div></div>
+      <div class="table"><table><thead><tr><th>Bank</th><th class="num">Live balance</th><th>Today's closing balance (₹)</th><th></th></tr></thead><tbody>
+      ${banks.map(b => '<tr><td><b>' + esc(b.bank_name) + '</b></td><td class="num"><b>' + rs(Number(b.live_balance || 0)) + '</b></td><td><input type="number" step="0.01" data-eod-input="' + esc(b.bank_name) + '" value="' + (Number(b.live_balance || 0) / 100).toFixed(2) + '" aria-label="Closing balance for ' + esc(b.bank_name) + '"></td><td><button type="button" class="btn small" data-eod-save="' + esc(b.bank_name) + '">Update</button></td></tr>').join('')}
+      </tbody><tfoot><tr><td>Total</td><td class="num">${rs(totalLive)}</td><td colspan="2"></td></tr></tfoot></table></div></div>`;
+  main.querySelectorAll('[data-eod-save]').forEach(btn => btn.onclick = safely(async () => {
+    const name = btn.dataset.eodSave, acct = banks.find(b => b.bank_name === name);
+    const typed = main.querySelector('[data-eod-input="' + name + '"]').value;
+    const target = Math.round(Number(typed) * 100);
+    if (typed === '' || !Number.isFinite(target)) throw new Error('Enter a valid balance for ' + name + '.');
+    const moved = Number(acct.live_balance || 0) - Number(acct.baseline_balance || 0);
+    const baseline = target - moved;
+    if (baseline < 0) throw new Error(name + ': this balance is lower than the transactions recorded since the baseline. Check the entries or enter a higher balance.');
+    await call('finance/banks', 'POST', {bank_name: name, saving_type: '', baseline_balance: (baseline / 100).toFixed(2)});
+    toast(name + ' balance updated');
+    await route();
+  }));
+}
+
 async function financeOverview(main) {
   const records = await call('finance-overview');
   const banks = records.banks || [], inflows = records.inflows || [];
