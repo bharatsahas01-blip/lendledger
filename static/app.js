@@ -326,6 +326,7 @@ function overview(main) {
         <div><span>Principal outstanding (Interest loans)</span><b>${rs(currentInterestAllocated)}</b></div>
         <div><span>Lending allocation</span><b>${rs(currentLendingAllocated)}</b></div>
         <div><span>Savings allocation</span><b>${rs(currentSavingsTotal)}</b></div>
+        <div><span>RD balance</span><b>${rs(rdTotal)}</b></div>
       </div>
       <div class="central-money-banks"><h3>Bank-wise allocation</h3><div class="central-money-banklist central-money-banklist-detailed">${['SBI','KOTAK','ICICI','AXIS','CASH'].map(bank=>{const rows=(data.allocations||[]).filter(x=>String(x.bank_name||'CASH').toUpperCase()===bank);const loans=data.loans.filter(x=>String(x.bank_name||'CASH').toUpperCase()===bank);const sum=(type)=>
           rows.filter(x=>x.money_type===type).reduce((a,x)=>a+(type==='Lend'?Math.max(0,Number(x.pending??x.amount)):Number(x.amount||0)),0)
@@ -688,6 +689,7 @@ async function financeOverview(main) {
   const banks = records.banks || [], inflows = records.inflows || [];
   const savingTypes = [...new Set(['RD','Gold','PPF','FD','Mutual Fund','Other',...banks.map(b=>b.saving_type).filter(Boolean)])].sort((a,b)=>a.localeCompare(b));
   const totalBaseline = banks.reduce((s,b)=>s+Number(b.baseline_balance||0),0);
+  const rdTotal = Number(data.bankOverview?.rd_total || 0);
   const totalDisbursed = banks.reduce((s,b)=>s+Number(b.total_disbursed||0),0);
   const totalRecovered = banks.reduce((s,b)=>s+Number(b.total_recovered||0),0);
   const available = banks.reduce((s,b)=>s+Number(b.live_balance||0),0);
