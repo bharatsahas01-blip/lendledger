@@ -107,6 +107,31 @@ function choice(d, key, options) {
   if (!options.includes(d[key])) throw bad(`Invalid value for ${key}.`);
   return d[key];
 }
+async function getBankLiveBalance(uid, bankName) {
+  const bank = String(bankName || 'CASH').trim().toUpperCase();
+  const configured = await all('SELECT bank_name,saving_type,baseline_balance FROM finance_banks WHERE user_id=? ORDER BY id', uid);
+  const bankRows = configured.filter(x => String(x.bank_name || '').trim().toUpperCase() === bank);
+  const baselineRow = bankRows.find(x => !String(x.saving_type || '').trim()) || bankRows[0];
+  let balance = Number(baselineRow?.baseline_balance || 0);
+  const daily = await all("SELECT amount,type FROM daily_transactions WHERE user_id=? AND date>=? AND UPPER(COALESCE(NULLIF(bank_name,''),'CASH'))=?", uid, BANK_LEDGER_START_DATE, bank);
+  for (const x of daily) balance += x.type === 'credit' ? Number(x.amount) : -Number(x.amount);
+  const loans = await all("SELECT principal FROM loans WHERE user_id=? AND start>=? AND UPPER(COALESCE(NULLIF(bank_name,''),'CASH'))=?", uid, BANK_LEDGER_START_DATE, bank);
+  for (const x of loans) balance -= Number(x.principal);
+  const allocations = await all("SELECT amount,transaction_type FROM money_allocations WHERE user_id=? AND date>=? AND UPPER(COALESCE(NULLIF(bank_name,''),'CASH'))=? AND money_type='Lend'", uid, BANK_LEDGER_START_DATE, bank);
+  for (const x of allocations) balance += x.transaction_type === 'credit' ? Number(x.amount) : -Number(x.amount);
+  const borrowerPayments = await all("SELECT p.amount FROM payments p JOIN loans l ON l.id=p.loan_id WHERE l.user_id=? AND p.date>=? AND UPPER(COALESCE(NULLIF(p.bank_name,''),l.bank_name,'CASH'))=?", uid, BANK_LEDGER_START_DATE, bank);
+  for (const x of borrowerPayments) balance += Number(x.amount);
+  const lenderPayments = await all("SELECT p.amount FROM money_allocation_payments p JOIN money_allocations a ON a.id=p.allocation_id AND a.user_id=p.user_id WHERE p.user_id=? AND p.date>=? AND a.money_type='Lend' AND UPPER(COALESCE(NULLIF(p.bank_name,''),a.bank_name,'CASH'))=?", uid, BANK_LEDGER_START_DATE, bank);
+  for (const x of lenderPayments) balance += Number(x.amount);
+  return balance;
+}
+async function requireBankFunds(uid, bankName, amount, purpose) {
+  const available = await getBankLiveBalance(uid, bankName);
+  if (amount > available) {
+    const display = (Math.max(0, available) / 100).toLocaleString('en-IN', {minimumFractionDigits:2, maximumFractionDigits:2});
+    throw bad('Insufficient ' + String(bankName || 'CASH').toUpperCase() + ' balance. Available: ₹' + display + '. ' + purpose + ' exceeds the available balance.');
+  }
+}
 function cleanLoan(d) {
   const number = v => String(v ?? '').trim() === '' ? NaN : Number(v);
   const roi = number(d.roi), tenure = number(d.tenure);
@@ -441,6 +466,7 @@ async function api(req, method, url, body, headers) {
     const bank_name = choice(body, 'bank_name', ['SBI','KOTAK','ICICI','AXIS','CASH']);
     const money_type = choice(body, 'money_type', ['Lend','Saving']);
     const transaction_type = money_type === 'Lend' ? choice(body, 'transaction_type', ['credit','debit']) : 'debit';
+    if (money_type === 'Lend' && transaction_type === 'debit') await requireBankFunds(uid, bank_name, amount, 'This lending debit');
     const result = await run('INSERT INTO money_allocations(user_id,name,phone,amount,date,bank_name,money_type,transaction_type) VALUES(?,?,?,?,?,?,?,?) RETURNING id', uid, name, phoneValue, amount, date, bank_name, money_type, transaction_type);
     await log(uid, 'Money allocation added', name + ' · ' + money_type + ' · ' + bank_name + ' · Rs ' + (amount / 100).toFixed(2));
     return { id: Number(result.lastInsertRowid) };
@@ -543,6 +569,7 @@ async function api(req, method, url, body, headers) {
     const bankName = text(body, 'bank_name', 80, true, 'Bank name or type');
     const amount = money(body, 'amount', 'Amount');
     const type = choice(body, 'type', ['credit', 'debit']);
+    if (type === 'debit') await requireBankFunds(uid, bankName, amount, 'This debit');
     const category = choice(body, 'category', ['Food & Dining','Travel','Groceries','Bills & Utilities','Shopping','Medical','Rent','Salary / Income','Business','Transfer','Other']);
     const note = text(body, 'note', 200);
     const result = await run('INSERT INTO daily_transactions(user_id,date,name,phone,amount,type,bank_id,bank_name,baseline_balance,category,note) VALUES(?,?,?,?,?,?,?,?,?,?,?) RETURNING id', uid, date, name, phoneValue, amount, type, null, bankName, 0, category, note);
@@ -578,6 +605,7 @@ async function api(req, method, url, body, headers) {
   }
   if (is('POST', '/api/loans')) {
     const data = cleanLoan(body);
+    await requireBankFunds(uid, data.bank_name, data.principal, 'This loan disbursement');
     const { id, code } = await insertLoan(uid, data);
     await log(uid, 'Loan created', `${code} ${data.name} Rs ${(data.principal / 100).toFixed(2)}`);
     return { id };
@@ -602,6 +630,11 @@ async function api(req, method, url, body, headers) {
       if (method === 'PUT') {
         const data = cleanLoan(body), pays = await getPayments(lid);
         if (pays.some(p => p.date < data.start)) throw bad('A payment is dated before this start date.');
+        if (String(data.bank_name).toUpperCase() !== String(loan.bank_name).toUpperCase()) {
+          await requireBankFunds(uid, data.bank_name, data.principal, 'This loan bank transfer');
+        } else if (data.principal > loan.principal) {
+          await requireBankFunds(uid, data.bank_name, data.principal - loan.principal, 'This principal increase');
+        }
         compute({ ...loan, ...data }, pays);
         await run(`UPDATE loans SET ${Object.keys(data).map(k => k + '=?').join(',')} WHERE id=? AND user_id=?`, ...Object.values(data), lid, uid);
         await log(uid, 'Loan edited', loan.code);
