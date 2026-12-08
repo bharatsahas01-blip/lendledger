@@ -727,13 +727,14 @@ async function eodPage(main) {
   const order = ['SBI', 'AXIS', 'KOTAK', 'ICICI', 'CASH'];
   const banks = [...accounts].sort((a, b) => (order.indexOf(a.bank_name) < 0 ? 99 : order.indexOf(a.bank_name)) - (order.indexOf(b.bank_name) < 0 ? 99 : order.indexOf(b.bank_name)));
   const totalLive = banks.reduce((a, b) => a + Number(b.live_balance || 0), 0);
+  const totalPosition = principalDue + savings + lendDue + totalLive;
   main.innerHTML = `
     <div class="bank-page-head"><div><div class="eyebrow">END OF DAY</div><h1>EOD summary</h1><p class="page-subtitle">${dt(data.today)} · what you are owed, what is saved, and what is in each bank</p></div></div>
     <div class="kpis eod-action-kpis">
       <button type="button" class="metric-card eod-detail-card" id="eodPrincipalCard"><span class="metric-label">Principal yet to receive</span><b>${rs(principalDue)}</b><small>Outstanding on interest loans</small></button>
       <button type="button" class="metric-card eod-detail-card" id="eodLendCard"><span class="metric-label">Lend amount due</span><b>${rs(lendDue)}</b><small>Click to see who paid and who has pending dues</small></button>
       <button type="button" class="metric-card eod-detail-card" id="eodSavingsCard"><span class="metric-label">Savings</span><b>${rs(savings)}</b><small>Click to see each savings / RD investment</small></button>
-      <button type="button" class="metric-card eod-total-kpi" id="eodBankCard"><span class="metric-label">Total bank balance</span><b>${rs(totalLive)}</b><small>Sum of all bank balances · click for CR / DR</small></button>
+      <button type="button" class="metric-card eod-total-kpi" id="eodTotalPositionCard"><span class="metric-label">Total balance</span><b>${rs(totalPosition)}</b><small>Principal + Savings + Lend + Live bank balance</small></button>
     </div>
     <div class="card eod-banks"><div class="finance-section-head eod-bank-heading"><div><h2>Live balance by bank</h2><p class="hint">Balances update automatically from recorded credits, debits and payments received. Baselines remain at ₹0.</p></div></div>
       <div class="table"><table><thead><tr><th>Bank</th><th class="num"><button type="button" class="bank-person-pay" id="eodBaselinePicker">Baseline · choose bank</button></th><th class="num">Activity</th><th class="num">Live balance</th></tr></thead><tbody>
@@ -764,6 +765,13 @@ async function eodPage(main) {
   const showBankDashboard = bankName => {const account=accounts.find(x=>x.bank_name===bankName)||{bank_name:bankName,baseline_balance:0,live_balance:0,transactions:[]};const tx=(account.transactions||[]).slice().sort((a,b)=>String(b.date).localeCompare(String(a.date))).slice(0,10);const credits=(account.transactions||[]).filter(x=>Number(x.amount)>0).reduce((s,x)=>s+Number(x.amount),0);const debits=(account.transactions||[]).filter(x=>Number(x.amount)<0).reduce((s,x)=>s+Math.abs(Number(x.amount)),0);const txRows=moneyTable(tx,['Date','Transaction','Credit','Debit'],x=>'<tr><td>'+dt(x.date)+'</td><td><b>'+esc(x.label)+'</b><small>'+esc(x.source||x.detail||'')+'</small></td><td class="num bank-credit">'+(Number(x.amount)>0?rs(x.amount):'—')+'</td><td class="num bank-debit">'+(Number(x.amount)<0?rs(Math.abs(Number(x.amount))):'—')+'</td></tr>','No transactions recorded for this bank.');const body='<div class="kpis"><div class="metric-card"><span class="metric-label">Credit received</span><b>'+rs(credits)+'</b></div><div class="metric-card"><span class="metric-label">Debit / expenditure</span><b>'+rs(debits)+'</b></div><div class="metric-card"><span class="metric-label">Baseline</span><b>'+rs(account.baseline_balance||0)+'</b></div><div class="metric-card"><span class="metric-label">Live balance</span><b>'+rs(account.live_balance||0)+'</b></div></div><h3 style="margin:16px 0 8px">Last 10 transactions</h3>'+txRows;detailDialog(bankName+' · bank dashboard',body);};
   const chooseBank = () => modal('Choose a bank','<label class="wide">Bank account<select name="bank_name" required>'+banks.map(b=>'<option value="'+esc(b.bank_name)+'">'+esc(b.bank_name)+'</option>').join('')+'</select></label>','View bank',async f=>{dlg.close();showBankDashboard(f.bank_name);});
   $('#eodBankCard').onclick=chooseBank;
+  $('#eodTotalPositionCard').onclick=()=>detailDialog('Total balance · breakdown',moneyTable([
+    {label:'Principal yet to receive',amount:principalDue},
+    {label:'Savings',amount:savings},
+    {label:'Lend amount due',amount:lendDue},
+    {label:'Live bank balance',amount:totalLive},
+    {label:'Total balance',amount:totalPosition}
+  ],['Component','Amount'],x=>'<tr><td><b>'+esc(x.label)+'</b></td><td class="num">'+rs(x.amount)+'</td></tr>','No balance components found.'));
   $('#eodBaselinePicker').onclick=chooseBank;
   $('#eodPrincipalCard').onclick=()=>detailDialog('Principal yet to receive',moneyTable(loans.filter(x=>(x.money_type||'Interest')==='Interest'&&Number(x.outstanding??x.principal)>0),['Borrower','Loan ID','Start date','Principal outstanding'],x=>'<tr><td><b>'+esc(x.name)+'</b></td><td>'+esc(x.code)+'</td><td>'+dt(x.start)+'</td><td class="num">'+rs(x.outstanding??x.principal)+'</td></tr>','No outstanding principal.'));
   submit($('#eodTxForm'), async f => { await call('daily-transactions', 'POST', f); toast('Transaction saved'); await route(); });
