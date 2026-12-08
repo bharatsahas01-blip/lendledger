@@ -478,8 +478,8 @@ function allocationPage(main) {
     kpi('Savings invested',rs(savingsTotal),savingRows.length+' savings records') +
     '</div>' +
     '<div class="card allocation-list-card"><div class="allocation-list-summary"><b>' + rows.length + ' records</b><strong>Lend: ' + rs(lendAllocated) + ' allocated · ' + rs(lendReceived) + ' received · Savings: ' + rs(savingsTotal) + '</strong></div><div class="table" id="allocation-list"></div></div>' +
-    '<section class="card allocation-list-card"><div class="allocation-list-summary"><b>Payment history</b><strong>' + (data.allocationPayments || []).length + ' payments recorded</strong></div><div class="table"><table><thead><tr><th>Date</th><th>Name</th><th>Phone</th><th class="num">Amount received</th><th>Bank</th></tr></thead><tbody>' +
-    ((data.allocationPayments || []).map(p => '<tr><td>' + dt(p.date) + '</td><td><b>' + esc(p.name) + '</b></td><td>' + esc(p.phone || '—') + '</td><td class="num">' + rs(Number(p.amount)) + '</td><td>' + esc(p.bank_name || 'CASH') + '</td></tr>').join('') || '<tr><td colspan="5" class="panel-empty">No lending payments recorded yet.</td></tr>') +
+    '<section class="card allocation-list-card"><div class="allocation-list-summary"><b>Payment history</b><strong>' + (data.allocationPayments || []).length + ' payments recorded</strong></div><div class="table"><table><thead><tr><th>Date</th><th>Name</th><th>Phone</th><th class="num">Amount received</th><th>Bank</th><th></th></tr></thead><tbody>' +
+    ((data.allocationPayments || []).map(p => '<tr><td>' + dt(p.date) + '</td><td><b>' + esc(p.name) + '</b></td><td>' + esc(p.phone || '—') + '</td><td class="num">' + rs(Number(p.amount)) + '</td><td>' + esc(p.bank_name || 'CASH') + '</td><td><button type="button" class="btn alt allocation-payment-delete" data-id="' + p.id + '">Delete</button></td></tr>').join('') || '<tr><td colspan="6" class="panel-empty">No lending payments recorded yet.</td></tr>') +
     '</tbody></table></div></section>';
   const draw = () => {
     const q = $('#allocation-q').value.trim().toLowerCase();
@@ -502,6 +502,13 @@ function allocationPage(main) {
       '<div class="panel-empty">No active lending or savings records. Fully paid lending records remain in Payment history.</div>';
   };
   $('#allocation-q').oninput = draw;
+  document.querySelectorAll('.allocation-payment-delete').forEach(btn => {
+    btn.onclick = async () => {
+      if (!confirm('Delete this payment entry? The received total and bank activity will be recalculated.')) return;
+      await call('money-allocation-payments/' + btn.dataset.id, 'DELETE');
+      await route();
+    };
+  });
   $('#allocation-add').onclick = () => allocationForm('Lend');
   draw();
 }
