@@ -62,7 +62,7 @@ const meter = p => `<div class="meter ${p >= 100 ? 'done' : ''}"><i style="width
 
 function toast(m) { const t = $('#toast'); t.textContent = m; t.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => t.style.display = 'none', 3500); }
 async function call(path, method = 'GET', body) {
-  const r = await fetch('/api/' + path, {method, headers: {'X-App': 'lendledger', 'Content-Type': 'application/json'}, body: body && JSON.stringify(body)});
+  const r = await fetch('/api/' + path, {method, cache: method === 'GET' ? 'no-store' : 'default', headers: {'X-App': 'lendledger', 'Content-Type': 'application/json'}, body: body && JSON.stringify(body)});
   const j = await r.json().catch(() => ({}));
   if (r.status === 401 && path !== 'login' && path !== 'login/verify') { me = data = null; dlg.close(); showAuth(); }
   if (!r.ok) throw new Error(j.error || 'Request failed');
@@ -134,7 +134,7 @@ const route = safely(async () => {
   const navItems = [['overview', 'Home'], ['borrowers', 'Borrowers'], ['lending', 'Lending'], ['follow-ups', 'Follow-ups'], ['eod', 'EOD'], ['bank-portfolio', 'Bank portfolio'], ['activity', 'Activity'], ['account', 'Settings']];
   root.innerHTML = `<header class="bank-sidebar sfdc-global-header">
     <button type="button" class="mobile-menu-toggle" id="mobileNavToggle" aria-label="Open navigation" aria-expanded="false">☰</button>
-    <div class="sfdc-header-right"><span class="sfdc-context">LOAN LEDGER WORKSPACE</span><button type="button" class="notification-bell" id="notificationBell" aria-label="Follow-up notifications" title="Follow-up notifications"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg><span class="notification-count" id="notificationCount" hidden>0</span></button><button type="button" class="appearance-toggle" id="appearanceToggle" aria-label="Switch to dark appearance" title="Switch to dark appearance"><span aria-hidden="true">${currentTheme === 'dark' ? '☀' : '☾'}</span></button><button class="sfdc-signout" id="out" title="Sign out" aria-label="Sign out">⇥</button></div>
+    <div class="sfdc-header-right"><span class="sfdc-context">LOAN LEDGER WORKSPACE</span><button type="button" class="appearance-toggle" id="refreshData" aria-label="Refresh all data" title="Refresh all data"><span aria-hidden="true">↻</span></button><button type="button" class="notification-bell" id="notificationBell" aria-label="Follow-up notifications" title="Follow-up notifications"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg><span class="notification-count" id="notificationCount" hidden>0</span></button><button type="button" class="appearance-toggle" id="appearanceToggle" aria-label="Switch to dark appearance" title="Switch to dark appearance"><span aria-hidden="true">${currentTheme === 'dark' ? '☀' : '☾'}</span></button><button class="sfdc-signout" id="out" title="Sign out" aria-label="Sign out">⇥</button></div>
     <div class="notification-panel" id="notificationPanel" hidden><div class="notification-panel-head"><b>Follow-up alerts</b><a href="#follow-ups">View all</a></div><div id="notificationItems"><p class="panel-empty">Loading reminders…</p></div></div>
   </header>
   <div class="sfdc-nav-bar" id="appNav">
@@ -197,6 +197,18 @@ const route = safely(async () => {
   };
   $('#crm-search').onkeydown = e => { if (e.key === 'Enter' && filter.q !== e.target.value.trim()) { filter.q = e.target.value.trim(); location.hash = 'borrowers'; } else if (e.key === 'Enter') location.hash = 'borrowers'; };
   $('#crm-search').onchange = e => { filter.q = e.target.value.trim(); };
+  $('#refreshData').onclick = safely(async () => {
+    const button = $('#refreshData');
+    button.disabled = true;
+    button.classList.add('is-refreshing');
+    try {
+      await route();
+      toast('All records and balances refreshed');
+    } finally {
+      const currentButton = $('#refreshData');
+      if (currentButton) { currentButton.disabled = false; currentButton.classList.remove('is-refreshing'); }
+    }
+  });
   $('#out').onclick = safely(async () => { await call('logout', 'POST'); me = data = null; filter.q = filter.status = ''; await showAuth(); });
   const main = $('main');
   data = await call('dashboard');
