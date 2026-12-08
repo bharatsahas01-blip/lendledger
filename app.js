@@ -466,7 +466,7 @@ async function api(req, method, url, body, headers) {
     const bank_name = choice(body, 'bank_name', ['SBI','KOTAK','ICICI','AXIS','CASH']);
     const money_type = choice(body, 'money_type', ['Lend','Saving']);
     const transaction_type = money_type === 'Lend' ? choice(body, 'transaction_type', ['credit','debit']) : 'debit';
-    if (money_type === 'Lend' && transaction_type === 'debit') await requireBankFunds(uid, bank_name, amount, 'This lending debit');
+    if (transaction_type === 'debit') await requireBankFunds(uid, bank_name, amount, money_type === 'Saving' ? 'This savings allocation' : 'This lending debit');
     const result = await run('INSERT INTO money_allocations(user_id,name,phone,amount,date,bank_name,money_type,transaction_type) VALUES(?,?,?,?,?,?,?,?) RETURNING id', uid, name, phoneValue, amount, date, bank_name, money_type, transaction_type);
     await log(uid, 'Money allocation added', name + ' · ' + money_type + ' · ' + bank_name + ' · Rs ' + (amount / 100).toFixed(2));
     return { id: Number(result.lastInsertRowid) };
