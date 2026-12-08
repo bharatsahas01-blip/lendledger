@@ -541,6 +541,7 @@ function allocationForm(defaultType) {
   purpose.onchange = sync;
   sync();
 }
+const TX_CATEGORIES = ['Lend','Interest','Principal received','Savings / RD','Salary / Income','Business','Transfer','Cash withdrawal','Bills & Utilities','Rent','Internet','Electricity','Water','Mobile recharge','Groceries','Food & Dining','Zomato / Swiggy','Fuel','Travel','Shopping','Medical','Insurance','EMI / Loan repayment','Education','Entertainment','Subscriptions','Repairs & Maintenance','Taxes','Donation','Other'];
 const today = () => new Date(Date.now() + 5.5 * 36e5).toISOString().slice(0, 10);
 function loanForm(l, defaultType = 'Lend') {
   const v = l || {period: 'month', method: 'reducing', tenure: 12, start: today(), collateral_type: 'None', bank_name: 'CASH', money_type: 'Interest'};
@@ -634,7 +635,7 @@ async function dailyTransactions(main) {
   const credits = records.filter(x => x.type === 'credit'), debits = records.filter(x => x.type === 'debit');
   const creditTotal = credits.reduce((s,x)=>s+Number(x.amount||0),0), debitTotal = debits.reduce((s,x)=>s+Number(x.amount||0),0);
   const averageAmount = records.length ? records.reduce((s,x)=>s+Number(x.amount||0),0)/records.length : 0;
-  const categories = ['Food & Dining','Travel','Groceries','Bills & Utilities','Shopping','Medical','Rent','Salary / Income','Business','Transfer','Other'];
+  const categories = TX_CATEGORIES;
   main.innerHTML = '<div class="bar"><h1>Daily transactions <small>Daily cashflow ledger</small></h1><button class="btn alt" id="dailyPdf">Export PDF</button></div>' +
     '<div class="kpis">' + kpi('Total credit · CR',rs(creditTotal),credits.length+' entries','rev') + kpi('Total debit · DR',rs(debitTotal),debits.length+' entries','due') + kpi('Average transaction',rs(averageAmount),records.length+' transactions') + '</div>' +
     '<div class="card" style="margin-bottom:16px"><h2>Add daily transaction</h2><form id="dailyForm" class="fields"><div class="err" hidden></div>' +
@@ -708,12 +709,13 @@ function openPrincipalPanel() {
 async function eodPage(main) {
   const overview = await call('finance-overview');
   const accounts = overview.accounts || [];
+  const recent = (await call('daily-transactions')).sort((a, b) => String(b.date).localeCompare(a.date) || b.id - a.id).slice(0, 25);
   const loans = data.loans || [], allocs = data.allocations || [];
   const left = l => Math.max(0, Number(l.outstanding ?? l.principal));
   const byType = t => loans.filter(l => (l.money_type || 'Interest') === t).reduce((a, l) => a + left(l), 0);
   const principalDue = byType('Interest');
   const savings = allocs.filter(x => x.money_type === 'Saving').reduce((a, x) => a + Number(x.amount || 0), 0) + byType('Saving');
-  const lendDue = allocs.filter(x => x.money_type === 'Lend').reduce((a, x) => a + (x.transaction_type === 'debit' ? -1 : 1) * Math.max(0, Number(x.pending ?? x.amount)), 0) + byType('Lend');
+  const lendDue = allocs.filter(x => x.money_type === 'Lend').reduce((a, x) => a + Math.max(0, Number(x.pending ?? x.amount)), 0) + byType('Lend');
   const order = ['SBI', 'AXIS', 'KOTAK', 'ICICI', 'CASH'];
   const banks = [...accounts].sort((a, b) => (order.indexOf(a.bank_name) < 0 ? 99 : order.indexOf(a.bank_name)) - (order.indexOf(b.bank_name) < 0 ? 99 : order.indexOf(b.bank_name)));
   const totalLive = banks.reduce((a, b) => a + Number(b.live_balance || 0), 0);
@@ -726,9 +728,30 @@ async function eodPage(main) {
       ${kpi('Total live bank balance', rs(totalLive), banks.length + ' accounts', 'rev')}
     </div>
     <div class="card eod-banks"><div class="finance-section-head"><div><h2>Live balance by bank</h2><p class="hint">Enter the real closing balance from your bank app and save. The live balance will match it and keep updating from today's entries.</p></div></div>
-      <div class="table"><table><thead><tr><th>Bank</th><th class="num">Live balance</th><th>Today's closing balance (₹)</th><th></th></tr></thead><tbody>
-      ${banks.map(b => '<tr><td><b>' + esc(b.bank_name) + '</b></td><td class="num"><b>' + rs(Number(b.live_balance || 0)) + '</b></td><td><input type="number" step="0.01" data-eod-input="' + esc(b.bank_name) + '" value="' + (Number(b.live_balance || 0) / 100).toFixed(2) + '" aria-label="Closing balance for ' + esc(b.bank_name) + '"></td><td><button type="button" class="btn small" data-eod-save="' + esc(b.bank_name) + '">Update</button></td></tr>').join('')}
-      </tbody><tfoot><tr><td>Total</td><td class="num">${rs(totalLive)}</td><td colspan="2"></td></tr></tfoot></table></div></div>`;
+      <div class="table"><table><thead><tr><th>Bank</th><th class="num">Baseline</th><th class="num">Activity</th><th class="num">Live balance</th><th>Today's closing balance (₹)</th><th></th></tr></thead><tbody>
+      ${banks.map(b => '<tr><td><b>' + esc(b.bank_name) + '</b></td><td class="num">' + rs(Number(b.baseline_balance || 0)) + '</td><td class="num">' + rs(Number(b.live_balance || 0) - Number(b.baseline_balance || 0)) + '</td><td class="num"><b>' + rs(Number(b.live_balance || 0)) + '</b></td><td><input type="number" step="0.01" data-eod-input="' + esc(b.bank_name) + '" value="' + (Number(b.live_balance || 0) / 100).toFixed(2) + '" aria-label="Closing balance for ' + esc(b.bank_name) + '"></td><td><button type="button" class="btn small" data-eod-save="' + esc(b.bank_name) + '">Update</button></td></tr>').join('')}
+      </tbody><tfoot><tr><td>Total</td><td class="num">${rs(banks.reduce((a, b) => a + Number(b.baseline_balance || 0), 0))}</td><td class="num">${rs(banks.reduce((a, b) => a + Number(b.live_balance || 0) - Number(b.baseline_balance || 0), 0))}</td><td class="num">${rs(totalLive)}</td><td colspan="2"></td></tr></tfoot></table></div>
+      <p class="hint" style="margin-top:10px">Live balance = baseline + activity. Activity is every transaction below plus loan and lending payments received since 02 Dec 2026. <button type="button" class="bank-person-pay" id="eodResetBaselines">Reset all baselines to ₹0</button></p></div>
+    <div class="card eod-tx" style="margin-top:18px"><h2>Add transaction</h2><p class="hint" style="margin-bottom:6px">Credit adds to the selected bank, debit takes from it. Entries dated before 02 Dec 2026 do not change bank balances.</p>
+      <form id="eodTxForm" class="fields"><div class="err wide" hidden></div>
+        <label>Name<input name="name" maxlength="100" required></label>
+        <label>Credit / Debit<select name="type" required><option value="credit">CR · Credit (money in)</option><option value="debit">DR · Debit (money out)</option></select></label>
+        <label>Bank<select name="bank_name" required>${['SBI', 'AXIS', 'KOTAK', 'ICICI', 'CASH'].map(x => '<option>' + x + '</option>').join('')}</select></label>
+        <label>Date<input name="date" type="date" value="${today()}" min="2026-12-02" max="${today()}" required></label>
+        <label>Amount (₹)<input name="amount" type="number" min="0.01" step="0.01" required></label>
+        <label>Purpose<select name="category" required>${TX_CATEGORIES.map(x => '<option>' + esc(x) + '</option>').join('')}</select></label>
+        <label class="wide">Note<input name="note" maxlength="200" placeholder="Optional"></label>
+        <div class="wide"><button class="btn">Save transaction</button></div></form></div>
+    <div class="card" style="margin-top:18px"><h2>Recent transactions</h2><div class="table scroll"><table><thead><tr><th>Date</th><th>Name</th><th>Bank</th><th>Purpose</th><th>CR / DR</th><th class="num">Amount</th><th></th></tr></thead><tbody>
+      ${recent.map(x => '<tr><td>' + dt(x.date) + '</td><td><b>' + esc(x.name) + '</b></td><td>' + esc(x.bank_name || '—') + '</td><td>' + esc(x.category) + '</td><td><span class="' + (x.type === 'credit' ? 'bank-credit' : 'bank-debit') + '">' + (x.type === 'credit' ? 'CR' : 'DR') + '</span></td><td class="num">' + rs(x.amount) + '</td><td><button type="button" class="btn danger small" data-eod-del="' + x.id + '">Delete</button></td></tr>').join('') || '<tr><td colspan="7" class="panel-empty">No transactions yet.</td></tr>'}
+      </tbody></table></div></div>`;
+  submit($('#eodTxForm'), async f => { await call('daily-transactions', 'POST', f); toast('Transaction saved'); await route(); });
+  main.querySelectorAll('[data-eod-del]').forEach(btn => btn.onclick = safely(async () => { if (!confirm('Delete this transaction? The bank balance will change.')) return; await call('daily-transactions/' + btn.dataset.eodDel, 'DELETE'); await route(); }));
+  $('#eodResetBaselines').onclick = safely(async () => {
+    if (!confirm('Set the baseline of every bank to ₹0? Live balances will then show only recorded activity.')) return;
+    for (const b of banks) await call('finance/banks', 'POST', {bank_name: b.bank_name, saving_type: '', baseline_balance: '0'});
+    toast('All baselines set to ₹0'); await route();
+  });
   main.querySelectorAll('[data-eod-save]').forEach(btn => btn.onclick = safely(async () => {
     const name = btn.dataset.eodSave, acct = banks.find(b => b.bank_name === name);
     const typed = main.querySelector('[data-eod-input="' + name + '"]').value;
