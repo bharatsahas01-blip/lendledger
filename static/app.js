@@ -751,7 +751,8 @@ async function eodPage(main) {
       <form id="eodTxForm" class="fields"><div class="err wide" hidden></div>
         <label>Name<input name="name" maxlength="100" required></label>
         <label>Credit / Debit<select name="type" required><option value="credit">CR · Credit (money in)</option><option value="debit">DR · Debit (money out)</option></select></label>
-        <label>Bank<select name="bank_name" required>${['SBI', 'AXIS', 'KOTAK', 'ICICI', 'CASH'].map(x => '<option>' + x + '</option>').join('')}</select></label>
+        <label>Bank<select name="bank_name" id="eod-tx-bank" required>${['SBI', 'AXIS', 'KOTAK', 'ICICI', 'CASH'].map(x => '<option>' + x + '</option>').join('')}</select></label>
+        <label>Current balance (₹)<input id="eod-tx-current-balance" type="text" readonly aria-readonly="true"></label>
         <label>Date<input name="date" type="date" value="${today()}" min="2026-12-02" max="${today()}" required></label>
         <label>Amount (₹)<input name="amount" type="number" min="0.01" step="0.01" required></label>
         <label>Purpose<select name="category" required>${TX_CATEGORIES.map(x => '<option>' + esc(x) + '</option>').join('')}</select></label>
@@ -780,6 +781,10 @@ async function eodPage(main) {
   ],['Component','Amount'],x=>'<tr><td><b>'+esc(x.label)+'</b></td><td class="num">'+rs(x.amount)+'</td></tr>','No balance components found.'));
   $('#eodBaselinePicker').onclick=chooseBank;
   $('#eodPrincipalCard').onclick=()=>detailDialog('Principal yet to receive',moneyTable(loans.filter(x=>(x.money_type||'Interest')==='Interest'&&Number(x.outstanding??x.principal)>0),['Borrower','Loan ID','Start date','Principal outstanding'],x=>'<tr><td><b>'+esc(x.name)+'</b></td><td>'+esc(x.code)+'</td><td>'+dt(x.start)+'</td><td class="num">'+rs(x.outstanding??x.principal)+'</td></tr>','No outstanding principal.'));
+  const eodTxBank=$('#eod-tx-bank'), eodTxBalance=$('#eod-tx-current-balance');
+  const refreshEodTxBalance=()=>{const account=banks.find(b=>b.bank_name===eodTxBank.value);eodTxBalance.value=rs(Number(account?.live_balance||0));};
+  eodTxBank.addEventListener('change',refreshEodTxBalance);
+  refreshEodTxBalance();
   submit($('#eodTxForm'), async f => { await call('daily-transactions', 'POST', f); toast('Transaction saved'); await route(); });
   main.querySelectorAll('[data-eod-del]').forEach(btn => btn.onclick = safely(async () => { if (!confirm('Delete this transaction? The bank balance will change.')) return; await call('daily-transactions/' + btn.dataset.eodDel, 'DELETE'); await route(); }));
   $('#eodResetBaselines').onclick = safely(async () => {
