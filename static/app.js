@@ -195,6 +195,7 @@ const route = safely(async () => {
   const main = $('main');
   data = await call('dashboard');
   data.allocations = await call('money-allocations');
+  if (current === 'lending') data.allocationPayments = await call('money-allocation-payments');
   data.bankOverview = await call('finance-overview');
   const alerts = followupAlerts(data.loans, data.today);
   const count = $('#notificationCount');
@@ -484,7 +485,10 @@ function allocationPage(main) {
     kpi('Lend pending',rs(lendPending),'Outstanding recovery','due') +
     kpi('Savings invested',rs(savingsTotal),savingRows.length+' savings records') +
     '</div>' +
-    '<div class="card allocation-list-card"><div class="allocation-list-summary"><b>' + rows.length + ' records</b><strong>Lend: ' + rs(lendAllocated) + ' allocated · ' + rs(lendReceived) + ' received · Savings: ' + rs(savingsTotal) + '</strong></div><div class="table" id="allocation-list"></div></div>';
+    '<div class="card allocation-list-card"><div class="allocation-list-summary"><b>' + rows.length + ' records</b><strong>Lend: ' + rs(lendAllocated) + ' allocated · ' + rs(lendReceived) + ' received · Savings: ' + rs(savingsTotal) + '</strong></div><div class="table" id="allocation-list"></div></div>' +
+    '<section class="card allocation-list-card"><div class="allocation-list-summary"><b>Payment history</b><strong>' + (data.allocationPayments || []).length + ' payments recorded</strong></div><div class="table"><table><thead><tr><th>Date</th><th>Name</th><th>Phone</th><th class="num">Amount received</th><th>Bank</th></tr></thead><tbody>' +
+    ((data.allocationPayments || []).map(p => '<tr><td>' + dt(p.date) + '</td><td><b>' + esc(p.name) + '</b></td><td>' + esc(p.phone || '—') + '</td><td class="num">' + rs(Number(p.amount)) + '</td><td>' + esc(p.bank_name || 'CASH') + '</td></tr>').join('') || '<tr><td colspan="5" class="panel-empty">No lending payments recorded yet.</td></tr>') +
+    '</tbody></table></div></section>';
   const draw = () => {
     const q = $('#allocation-q').value.trim().toLowerCase();
     const list = rows.filter(x => [x.name,x.phone,x.bank_name,x.money_type].join(' ').toLowerCase().includes(q));
