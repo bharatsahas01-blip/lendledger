@@ -111,7 +111,7 @@ async function getBankLiveBalance(uid, bankName) {
   const bank = String(bankName || 'CASH').trim().toUpperCase();
   const configured = await all('SELECT bank_name,saving_type,baseline_balance FROM finance_banks WHERE user_id=? ORDER BY id', uid);
   const bankRows = configured.filter(x => String(x.bank_name || '').trim().toUpperCase() === bank);
-  const baselineRow = bankRows.find(x => !String(x.saving_type || '').trim()) || bankRows[0];
+  const baselineRow = bankRows.find(x => !String(x.saving_type || '').trim());
   let balance = Number(baselineRow?.baseline_balance || 0);
   const daily = await all("SELECT amount,type FROM daily_transactions WHERE user_id=? AND date>=? AND UPPER(COALESCE(NULLIF(bank_name,''),'CASH'))=?", uid, BANK_LEDGER_START_DATE, bank);
   for (const x of daily) balance += x.type === 'credit' ? Number(x.amount) : -Number(x.amount);
@@ -495,20 +495,15 @@ async function api(req, method, url, body, headers) {
     const eventMap=new Map();
     const pushEvent=(bank,event)=>{const key=String(bank||'CASH').trim().toUpperCase();if(!eventMap.has(key))eventMap.set(key,[]);eventMap.get(key).push(event);names.add(key);};
     for(const x of daily)pushEvent(x.bank_name,{date:x.date,amount:x.type==='credit'?Number(x.amount):-Number(x.amount),label:(x.type==='credit'?'CR':'DR')+' · '+(x.category||'Other')+' · '+x.name,detail:x.note||'',source:'Daily transaction'});
-    // New records dated on/after the cutover are also mapped as bank outflows:
-    // loan principal and lender/savings allocations are money deployed from that bank.
-    for(const x of newLoans)pushEvent(x.bank_name,{date:x.date,amount:-Number(x.principal),label:'Loan given · '+x.name+' · '+x.code,detail:'New borrower record',source:'Borrowers · New record'});
-    for(const x of newAllocations) {
-      const isSaving=x.money_type==='Saving';
-      const incoming=!isSaving && x.transaction_type==='credit';
-      pushEvent(x.bank_name,{date:x.date,amount:(incoming?1:-1)*Number(x.amount),label:(isSaving?'Savings allocation':incoming?'Lending CR':'Lending DR')+' · '+x.name,detail:isSaving?'Savings allocation from bank':'Lending cash transaction',source:'Ledger · New record'});
-    }
+    // Portfolio loans and allocations are tracked in the allocation dashboard.
+    // They are deliberately excluded from live cash here to avoid double-counting
+    // portfolio deployment against a baseline that is already the cash opening balance.
     for(const x of borrowerPayments)pushEvent(x.bank_name,{date:x.date,amount:Number(x.amount),label:(x.kind==='interest'?'Interest received':'Principal received')+' · '+x.name+' · '+x.code,detail:'Borrower payment',source:'Borrowers · Record payment'});
     for(const x of lenderPayments)pushEvent(x.bank_name,{date:x.date,amount:Number(x.amount),label:'Lender recovery · '+x.name,detail:'Lender payment received',source:'Ledger · Record payment'});
     const priority=['SBI','KOTAK','ICICI','AXIS','CASH'];
     const accounts=[...names].filter(Boolean).sort((a,b)=>{const ai=priority.indexOf(a),bi=priority.indexOf(b);return (ai<0?99:ai)-(bi<0?99:bi)||a.localeCompare(b)}).map(bank_name=>{
       const bankRows=configured.filter(x=>String(x.bank_name||'').trim().toUpperCase()===bank_name);
-      const baselineRow=bankRows.find(x=>!String(x.saving_type||'').trim())||bankRows[0];
+      const baselineRow=bankRows.find(x=>!String(x.saving_type||'').trim());
       const baseline_balance=Number(baselineRow?.baseline_balance||0);
       const transactions=(eventMap.get(bank_name)||[]).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
       const live_balance=baseline_balance+transactions.reduce((sum,x)=>sum+Number(x.amount||0),0);
@@ -516,7 +511,8 @@ async function api(req, method, url, body, headers) {
     });
     const banks=configured.map(b=>({...b,live_balance:accounts.find(x=>x.bank_name===String(b.bank_name||'').trim().toUpperCase())?.live_balance??Number(b.baseline_balance||0)}));
     const inflows = await all('SELECT id,date,source,amount,lend,interest,expenses,investment,savings,personal,note FROM finance_inflows WHERE user_id=? ORDER BY date DESC,id DESC', uid);
-    return { banks, inflows, accounts };
+    const rd_total = configured.filter(x=>String(x.saving_type||'').trim().toUpperCase()==='RD').reduce((sum,x)=>sum+Number(x.baseline_balance||0),0);
+    return { banks, inflows, accounts, rd_total };
   }
   if (is('POST', '/api/finance/banks')) {
     const bank_name = choice(body, 'bank_name', ['SBI','KOTAK','ICICI','AXIS','CASH']);
