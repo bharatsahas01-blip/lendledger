@@ -117,8 +117,8 @@ async function getBankLiveBalance(uid, bankName) {
   for (const x of daily) balance += x.type === 'credit' ? Number(x.amount) : -Number(x.amount);
   const loans = await all("SELECT principal FROM loans WHERE user_id=? AND start>=? AND UPPER(COALESCE(NULLIF(bank_name,''),'CASH'))=?", uid, BANK_LEDGER_START_DATE, bank);
   for (const x of loans) balance -= Number(x.principal);
-  const allocations = await all("SELECT amount,transaction_type FROM money_allocations WHERE user_id=? AND date>=? AND UPPER(COALESCE(NULLIF(bank_name,''),'CASH'))=? AND money_type='Lend'", uid, BANK_LEDGER_START_DATE, bank);
-  for (const x of allocations) balance += x.transaction_type === 'credit' ? Number(x.amount) : -Number(x.amount);
+  const allocations = await all("SELECT amount,transaction_type,money_type FROM money_allocations WHERE user_id=? AND date>=? AND UPPER(COALESCE(NULLIF(bank_name,''),'CASH'))=? AND money_type IN ('Lend','Saving')", uid, BANK_LEDGER_START_DATE, bank);
+  for (const x of allocations) balance += x.money_type === 'Saving' || x.transaction_type !== 'credit' ? -Number(x.amount) : Number(x.amount);
   const borrowerPayments = await all("SELECT p.amount FROM payments p JOIN loans l ON l.id=p.loan_id WHERE l.user_id=? AND p.date>=? AND UPPER(COALESCE(NULLIF(p.bank_name,''),l.bank_name,'CASH'))=?", uid, BANK_LEDGER_START_DATE, bank);
   for (const x of borrowerPayments) balance += Number(x.amount);
   const lenderPayments = await all("SELECT p.amount FROM money_allocation_payments p JOIN money_allocations a ON a.id=p.allocation_id AND a.user_id=p.user_id WHERE p.user_id=? AND p.date>=? AND a.money_type='Lend' AND UPPER(COALESCE(NULLIF(p.bank_name,''),a.bank_name,'CASH'))=?", uid, BANK_LEDGER_START_DATE, bank);
@@ -498,7 +498,11 @@ async function api(req, method, url, body, headers) {
     // New records dated on/after the cutover are also mapped as bank outflows:
     // loan principal and lender/savings allocations are money deployed from that bank.
     for(const x of newLoans)pushEvent(x.bank_name,{date:x.date,amount:-Number(x.principal),label:'Loan given · '+x.name+' · '+x.code,detail:'New borrower record',source:'Borrowers · New record'});
-    for(const x of newAllocations) if(x.money_type==='Lend') pushEvent(x.bank_name,{date:x.date,amount:(x.transaction_type==='credit'?1:-1)*Number(x.amount),label:(x.transaction_type==='credit'?'Lending CR':'Lending DR')+' · '+x.name,detail:'Lending cash transaction',source:'Ledger · New record'});
+    for(const x of newAllocations) {
+      const isSaving=x.money_type==='Saving';
+      const incoming=!isSaving && x.transaction_type==='credit';
+      pushEvent(x.bank_name,{date:x.date,amount:(incoming?1:-1)*Number(x.amount),label:(isSaving?'Savings allocation':incoming?'Lending CR':'Lending DR')+' · '+x.name,detail:isSaving?'Savings allocation from bank':'Lending cash transaction',source:'Ledger · New record'});
+    }
     for(const x of borrowerPayments)pushEvent(x.bank_name,{date:x.date,amount:Number(x.amount),label:(x.kind==='interest'?'Interest received':'Principal received')+' · '+x.name+' · '+x.code,detail:'Borrower payment',source:'Borrowers · Record payment'});
     for(const x of lenderPayments)pushEvent(x.bank_name,{date:x.date,amount:Number(x.amount),label:'Lender recovery · '+x.name,detail:'Lender payment received',source:'Ledger · Record payment'});
     const priority=['SBI','KOTAK','ICICI','AXIS','CASH'];
