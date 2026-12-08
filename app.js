@@ -421,7 +421,7 @@ async function api(req, method, url, body, headers) {
     return { ok: true };
   }
   if (is('GET', '/api/money-allocations')) {
-    return await all(`SELECT a.id,a.name,a.phone,a.amount,a.date,a.bank_name,a.money_type,a.transaction_type,
+    return await all(`SELECT a.id,a.name,a.phone,a.amount,a.date,a.bank_name,a.money_type,a.transaction_type,a.saving_type,
       CASE WHEN a.money_type='Lend' THEN COALESCE((SELECT SUM(p.amount) FROM money_allocation_payments p WHERE p.user_id=a.user_id AND p.allocation_id=a.id),0) ELSE 0 END AS received,
       CASE WHEN a.money_type='Lend' THEN a.amount-COALESCE((SELECT SUM(p.amount) FROM money_allocation_payments p WHERE p.user_id=a.user_id AND p.allocation_id=a.id),0) ELSE 0 END AS pending
       FROM money_allocations a WHERE a.user_id=? ORDER BY a.date DESC,a.id DESC`, uid);
@@ -465,8 +465,9 @@ async function api(req, method, url, body, headers) {
     const bank_name = choice(body, 'bank_name', ['SBI','KOTAK','ICICI','AXIS','CASH']);
     const money_type = choice(body, 'money_type', ['Lend','Saving']);
     const transaction_type = money_type === 'Lend' ? choice(body, 'transaction_type', ['credit','debit']) : 'debit';
+    const saving_type = money_type === 'Saving' ? text(body, 'saving_type', 60, true, 'Investment type') : '';
     if (transaction_type === 'debit') await requireBankFunds(uid, bank_name, amount, money_type === 'Saving' ? 'This savings allocation' : 'This lending debit');
-    const result = await run('INSERT INTO money_allocations(user_id,name,phone,amount,date,bank_name,money_type,transaction_type) VALUES(?,?,?,?,?,?,?,?) RETURNING id', uid, name, phoneValue, amount, date, bank_name, money_type, transaction_type);
+    const result = await run('INSERT INTO money_allocations(user_id,name,phone,amount,date,bank_name,money_type,transaction_type,saving_type) VALUES(?,?,?,?,?,?,?,?,?) RETURNING id', uid, name, phoneValue, amount, date, bank_name, money_type, transaction_type, saving_type);
     await log(uid, 'Money allocation added', name + ' · ' + money_type + ' · ' + bank_name + ' · Rs ' + (amount / 100).toFixed(2));
     return { id: Number(result.lastInsertRowid) };
   }
