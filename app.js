@@ -501,6 +501,9 @@ async function api(req, method, url, body, headers) {
     const newLoans = await all("SELECT id,code,name,principal,start AS date,COALESCE(NULLIF(bank_name,''),'CASH') AS bank_name,money_type FROM loans WHERE user_id=? AND start>=?", uid, BANK_LEDGER_START_DATE);
     const newAllocations = await all("SELECT id,name,amount,date,COALESCE(NULLIF(bank_name,''),'CASH') AS bank_name,money_type,transaction_type FROM money_allocations WHERE user_id=? AND date>=?", uid, BANK_LEDGER_START_DATE);
     const borrowerPayments = await all("SELECT p.id,p.loan_id,p.date,p.amount,p.kind,COALESCE(NULLIF(p.bank_name,''),l.bank_name,'CASH') AS bank_name,l.name,l.code FROM payments p JOIN loans l ON l.id=p.loan_id WHERE l.user_id=? AND p.date>=?", uid, BANK_LEDGER_START_DATE);
+    // Attribute collected interest to the bank selected on the actual payment,
+    // not to the bank where the original loan principal was disbursed.
+    const interestPayments = await all("SELECT p.id,p.loan_id,p.date,p.amount,COALESCE(NULLIF(p.bank_name,''),NULLIF(l.bank_name,''),'CASH') AS bank_name,l.name,l.code FROM payments p JOIN loans l ON l.id=p.loan_id WHERE l.user_id=? AND p.kind='interest' ORDER BY p.date DESC,p.id DESC", uid);
     const lenderPayments = await all("SELECT p.id,p.amount,p.date,COALESCE(NULLIF(p.bank_name,''),a.bank_name,'CASH') AS bank_name,a.name FROM money_allocation_payments p JOIN money_allocations a ON a.id=p.allocation_id AND a.user_id=p.user_id WHERE p.user_id=? AND p.date>=? AND a.money_type='Lend'", uid, BANK_LEDGER_START_DATE);
     const names = new Set(['SBI','KOTAK','ICICI','AXIS','CASH']);
     for(const x of configured)names.add(String(x.bank_name||'').trim().toUpperCase());
@@ -522,7 +525,7 @@ async function api(req, method, url, body, headers) {
     });
     const banks=configured.map(b=>({...b,live_balance:accounts.find(x=>x.bank_name===String(b.bank_name||'').trim().toUpperCase())?.live_balance??Number(b.baseline_balance||0)}));
     const inflows = await all('SELECT id,date,source,amount,lend,interest,expenses,investment,savings,personal,note FROM finance_inflows WHERE user_id=? ORDER BY date DESC,id DESC', uid);
-    return { banks, inflows, accounts };
+    return { banks, inflows, accounts, interestPayments };
   }
   if (is('POST', '/api/finance/banks')) {
     const bank_name = choice(body, 'bank_name', ['SBI','KOTAK','ICICI','AXIS','CASH']);
