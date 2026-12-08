@@ -115,10 +115,8 @@ async function getBankLiveBalance(uid, bankName) {
   let balance = Number(baselineRow?.baseline_balance || 0);
   const daily = await all("SELECT amount,type FROM daily_transactions WHERE user_id=? AND date>=? AND UPPER(COALESCE(NULLIF(bank_name,''),'CASH'))=?", uid, BANK_LEDGER_START_DATE, bank);
   for (const x of daily) balance += x.type === 'credit' ? Number(x.amount) : -Number(x.amount);
-  const loans = await all("SELECT principal FROM loans WHERE user_id=? AND start>=? AND UPPER(COALESCE(NULLIF(bank_name,''),'CASH'))=?", uid, BANK_LEDGER_START_DATE, bank);
-  for (const x of loans) balance -= Number(x.principal);
-  const allocations = await all("SELECT amount,transaction_type,money_type FROM money_allocations WHERE user_id=? AND date>=? AND UPPER(COALESCE(NULLIF(bank_name,''),'CASH'))=? AND money_type IN ('Lend','Saving')", uid, BANK_LEDGER_START_DATE, bank);
-  for (const x of allocations) balance += x.money_type === 'Saving' || x.transaction_type !== 'credit' ? -Number(x.amount) : Number(x.amount);
+  // Portfolio loans and allocations do not directly alter this cash baseline.
+  // Actual cash movement is captured by daily transactions and received payments below.
   const borrowerPayments = await all("SELECT p.amount FROM payments p JOIN loans l ON l.id=p.loan_id WHERE l.user_id=? AND p.date>=? AND UPPER(COALESCE(NULLIF(p.bank_name,''),l.bank_name,'CASH'))=?", uid, BANK_LEDGER_START_DATE, bank);
   for (const x of borrowerPayments) balance += Number(x.amount);
   const lenderPayments = await all("SELECT p.amount FROM money_allocation_payments p JOIN money_allocations a ON a.id=p.allocation_id AND a.user_id=p.user_id WHERE p.user_id=? AND p.date>=? AND a.money_type='Lend' AND UPPER(COALESCE(NULLIF(p.bank_name,''),a.bank_name,'CASH'))=?", uid, BANK_LEDGER_START_DATE, bank);
