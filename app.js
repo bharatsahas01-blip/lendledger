@@ -20,6 +20,7 @@ const dbReady = db.init();
 const today = () => new Date(Date.now() + 5.5 * 36e5).toISOString().slice(0, 10); // India time
 // Bank cash ledger cutover: count actual receipts and daily transactions from this date onward.
 const BANK_LEDGER_START_DATE = '2026-12-02';
+const DAILY_CATEGORIES = ['Lend','Interest','Principal received','Savings / RD','Salary / Income','Business','Transfer','Cash withdrawal','Bills & Utilities','Rent','Internet','Electricity','Water','Mobile recharge','Groceries','Food & Dining','Zomato / Swiggy','Fuel','Travel','Shopping','Medical','Insurance','EMI / Loan repayment','Education','Entertainment','Subscriptions','Repairs & Maintenance','Taxes','Donation','Other'];
 const flag = (name, def = '0') => (process.env[name] ?? def) === '1';
 const now = () => Math.floor(Date.now() / 1000);
 const tokenHash = t => crypto.createHash('sha256').update(t).digest('hex');
@@ -566,7 +567,7 @@ async function api(req, method, url, body, headers) {
     const amount = money(body, 'amount', 'Amount');
     const type = choice(body, 'type', ['credit', 'debit']);
     if (type === 'debit') await requireBankFunds(uid, bankName, amount, 'This debit');
-    const category = choice(body, 'category', ['Food & Dining','Travel','Groceries','Bills & Utilities','Shopping','Medical','Rent','Salary / Income','Business','Transfer','Other']);
+    const category = choice(body, 'category', DAILY_CATEGORIES);
     const note = text(body, 'note', 200);
     const result = await run('INSERT INTO daily_transactions(user_id,date,name,phone,amount,type,bank_id,bank_name,baseline_balance,category,note) VALUES(?,?,?,?,?,?,?,?,?,?,?) RETURNING id', uid, date, name, phoneValue, amount, type, null, bankName, 0, category, note);
     await log(uid, 'Daily transaction added', type.toUpperCase() + ' Rs ' + (amount / 100).toFixed(2) + ' · ' + name + ' · ' + bankName + ' · ' + date);
