@@ -288,13 +288,6 @@ function overview(main) {
   const late = data.loans.filter(l => l.dpd > 0).sort((a, b) => b.dpd - a.dpd);
   const soon = data.loans.filter(l => l.status !== 'Closed' && l.followup && (new Date(l.followup) - new Date(data.today)) <= 7 * 864e5).sort((a, b) => a.followup.localeCompare(b.followup));
   const principal = data.loans.reduce((sum, l) => sum + l.principal, 0);
-  const currentLoanOutstanding = data.loans.reduce((sum, l) => sum + Math.max(0, Number(l.outstanding ?? l.principal)), 0);
-  const currentLendAllocations = (data.allocations || []).filter(x => x.money_type === 'Lend').reduce((sum, x) => sum + Math.max(0, Number(x.pending ?? x.amount)), 0);
-  const currentSavingsAllocations = (data.allocations || []).filter(x => x.money_type === 'Saving').reduce((sum, x) => sum + Number(x.amount || 0), 0);
-  const currentTotalAllocated = currentLoanOutstanding + currentLendAllocations + currentSavingsAllocations;
-  const currentInterestAllocated = data.loans.filter(x => (x.money_type || 'Interest') === 'Interest').reduce((sum, x) => sum + Math.max(0, Number(x.outstanding ?? x.principal)), 0);
-  const currentLendingAllocated = data.loans.filter(x => (x.money_type || 'Interest') === 'Lend').reduce((sum, x) => sum + Math.max(0, Number(x.outstanding ?? x.principal)), 0) + currentLendAllocations;
-  const currentSavingsTotal = currentSavingsAllocations + data.loans.filter(x => (x.money_type || 'Interest') === 'Saving').reduce((sum, x) => sum + Math.max(0, Number(x.outstanding ?? x.principal)), 0);
   const rate = principal ? data.loans.reduce((sum, l) => sum + l.principal * monthlyRateEquivalent(l), 0) / principal : 0;
   const monthlyEstimate = data.loans.reduce((sum, l) => sum + monthlyInterestEstimate(l), 0);
   const interestMonths = data.interestComparison || [];
@@ -318,22 +311,6 @@ function overview(main) {
         <div class="hero-mini"><span>Unpaid interest</span><b>${rs(t.interest_due)}</b><small>${t.overdue_loans} loan(s) overdue</small></div>
       </div>
       <div class="hero-decoration" aria-hidden="true"><span></span><span></span><span></span></div>
-    </section>
-    <section class="central-money-widget">
-      <div class="central-money-head"><div><div class="eyebrow">CENTRAL MONEY TRACKER</div><h2>Money dashboard</h2><p>Central allocation by bank and purpose</p></div><button class="btn" id="money-add-loan">＋ Add allocation</button></div>
-      <div class="central-money-total"><span>Total money allocated</span><b>${rs(currentTotalAllocated)}</b><small>Interest given through loans + lending + savings records</small></div>
-      <div class="central-money-grid">
-        <div><span>Principal outstanding (Interest loans)</span><b>${rs(currentInterestAllocated)}</b></div>
-        <div><span>Lending allocation</span><b>${rs(currentLendingAllocated)}</b></div>
-        <div><span>Savings allocation</span><b>${rs(currentSavingsTotal)}</b></div>
-      </div>
-      <div class="central-money-banks"><h3>Bank-wise allocation</h3><div class="central-money-banklist central-money-banklist-detailed">${['SBI','KOTAK','ICICI','AXIS','CASH'].map(bank=>{const rows=(data.allocations||[]).filter(x=>String(x.bank_name||'CASH').toUpperCase()===bank);const loans=data.loans.filter(x=>String(x.bank_name||'CASH').toUpperCase()===bank);const sum=(type)=>
-          rows.filter(x=>x.money_type===type).reduce((a,x)=>a+(type==='Lend'?Math.max(0,Number(x.pending??x.amount)):Number(x.amount||0)),0)
-          +loans.filter(x=>(x.money_type||'Interest')===type).reduce((a,x)=>a+Math.max(0,Number(x.outstanding??x.principal)),0);const saving=sum('Saving'),lend=sum('Lend'),interest=sum('Interest');return (()=>{const people=[...rows.map(x=>({id:x.id,name:x.name,phone:x.phone,amount:x.amount,received:Number(x.received||0),pending:Number(x.pending??x.amount),type:x.money_type,allocation:true})),...loans.map(x=>({id:x.id,name:x.name,phone:x.phone,amount:x.principal,principalOutstanding:Math.max(0,Number(x.outstanding??x.principal)),interestReceived:Math.max(0,Number(x.interest_paid||0)),interestDue:Math.max(0,Number(x.interest_due||0)),type:x.money_type||'Interest',allocation:false}))];const bankLend=rows.filter(x=>x.money_type==='Lend');const bankAllocated=bankLend.reduce((a,x)=>a+x.amount,0);const bankReceived=bankLend.reduce((a,x)=>a+Number(x.received||0),0);const details=people.length?people.map(p=>'<div class="bank-hover-person"><div><b>'+(p.allocation?'<button type="button" class="bank-person-pay" data-allocation-id="'+p.id+'">'+esc(p.name||'Unnamed')+'</button>':esc(p.name||'Unnamed'))+'</b><small>'+esc(p.phone||'')+' · '+esc(p.type)+'</small>'+(p.allocation?'<small>Received '+rs(p.received)+' / '+rs(p.amount)+' · Pending '+rs(p.pending)+'</small>':'<small>Principal outstanding '+rs(p.principalOutstanding)+'</small><small>Interest received '+rs(p.interestReceived)+' · Interest due '+rs(p.interestDue)+'</small>')+'</div><strong>'+rs(p.allocation?p.pending:p.principalOutstanding)+'</strong></div>').join(''):'<p class="bank-hover-empty">No people or allocations recorded for this bank yet.</p>';return '<div class="central-money-bank" tabindex="0" aria-label="'+bank+' bank allocation details"><span>'+bank+'</span><b>'+rs(saving+lend+interest)+'</b><small>Savings · '+rs(saving)+'</small><small>Lend · '+rs(lend)+'</small><small>Interest · '+rs(interest)+'</small><div class="bank-hover-details"><strong>'+bank+' · People and allocations</strong>'+details+'</div></div>';})();}).join('')}</div></div>
-    </section>
-    <section class="bank-accounts-widget">
-      <div class="central-money-head"><div><div class="eyebrow">LIVE CASH POSITION</div><h2>Bank accounts</h2><p>Baseline + daily CR/DR + payments actually received · select a bank for its history</p></div><a class="btn alt" href="#finance">Set bank baselines</a></div>
-      <div class="bank-account-cards">${(data.bankOverview?.accounts||[]).map(b=>'<button type="button" class="bank-account-card" data-bank-account="'+esc(b.bank_name)+'"><span>'+esc(b.bank_name)+'</span><b>'+rs(b.live_balance)+'</b><small>Baseline '+rs(b.baseline_balance)+'</small><em>View transactions →</em></button>').join('')}</div>
     </section>
     <div class="section-heading"><div><h2>At a glance</h2><p>Key portfolio indicators</p></div><span class="section-chip">LIVE SUMMARY</span></div>
     <div class="bank-metrics">
@@ -406,8 +383,6 @@ function overview(main) {
   $('#add').onclick = () => loanForm();
   $('#hero-add').onclick = () => loanForm();
   $('#quick-tx').onclick = () => { location.hash = 'daily-transactions'; };
-  document.querySelectorAll('[data-bank-account]').forEach(b=>b.onclick=()=>bankAccountDialog(b.dataset.bankAccount));
-  $('#money-add-loan').onclick = () => allocationForm('Lend');
 }
 
 function openPrintableReport(title, subtitle, tableHtml, summaryHtml = '') {
