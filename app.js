@@ -21,7 +21,7 @@ const today = () => new Date(Date.now() + 5.5 * 36e5).toISOString().slice(0, 10)
 // Bank cash ledger cutover: count actual receipts and daily transactions from this date onward.
 // Bank balances count only entries on/after this date. Override on the server with the
 // BANK_LEDGER_START_DATE environment variable (YYYY-MM-DD) to move the fresh start.
-const BANK_LEDGER_START_DATE = /^\d{4}-\d{2}-\d{2}$/.test(process.env.BANK_LEDGER_START_DATE || '') ? process.env.BANK_LEDGER_START_DATE : '2026-12-08';
+const BANK_LEDGER_START_DATE = /^\d{4}-\d{2}-\d{2}$/.test(process.env.BANK_LEDGER_START_DATE || '') ? process.env.BANK_LEDGER_START_DATE : '2026-12-02';
 const DAILY_CATEGORIES = ['Lend','Interest','Principal received','Savings / RD','Salary / Income','Business','Transfer','Cash withdrawal','Bills & Utilities','Rent','Internet','Electricity','Water','Mobile recharge','Groceries','Food & Dining','Zomato / Swiggy','Fuel','Travel','Shopping','Medical','Insurance','EMI / Loan repayment','Education','Entertainment','Subscriptions','Repairs & Maintenance','Taxes','Donation','Other'];
 const flag = (name, def = '0') => (process.env[name] ?? def) === '1';
 const now = () => Math.floor(Date.now() / 1000);
