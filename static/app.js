@@ -434,15 +434,15 @@ function borrowers(main, mode = 'borrowers') {
   main.innerHTML = `<div class="bar"><h1>${title}</h1><input id="q" type="search" placeholder="Search name, phone, loan ID" value="${esc(filter.q)}">
   <select id="st" aria-label="Status filter">${[['', 'All loans'], ['Overdue', 'Overdue'], ['Active', 'On time'], ['Closed', 'Closed']].map(([v, n]) => `<option value="${v}" ${v === filter.status ? 'selected' : ''}>${n}</option>`).join('')}</select>
   <a class="btn alt" href="/api/export.csv">Export CSV</a><button class="btn alt" id="pdf">Export PDF</button><button class="btn" id="add">+ New ${isSavings ? 'saving' : isLending ? 'lending' : 'loan'}</button></div><div class="table" id="list"></div>`;
-  const cols = [['code', 'Loan ID'], ['name', 'Name / Phone'], ['principal', 'Principal', 1], ['roi', 'ROI', 1], ['start', 'Start date'], ['followup', 'Next follow-up'], ['status', 'Overdue status'], ['dpd', 'Days overdue', 1], ['outstanding', 'Principal left', 1], ['cover_pct', 'Interest cover'], ['collateral_type', 'Collateral'], ['guarantor_name', 'Guarantor']];
+  const cols = [['code', 'Loan ID'], ['name', 'Name / Phone'], ['principal', 'Principal', 1], ['bank_name', 'Paid from'], ['roi', 'ROI', 1], ['start', 'Start date'], ['followup', 'Next follow-up'], ['status', 'Overdue status'], ['dpd', 'Days overdue', 1], ['outstanding', 'Principal left', 1], ['cover_pct', 'Interest cover'], ['collateral_type', 'Collateral'], ['guarantor_name', 'Guarantor']];
   const draw = () => {
     const q = filter.q.toLowerCase();
     const list = records.filter(l => (!q || [l.name, l.phone, l.code, l.guarantor_name, l.bank_name].join(' ').toLowerCase().includes(q)) && (!filter.status || l.status === filter.status || l.bucket === filter.status))
       .sort((a, b) => { const x = a[filter.sort], y = b[filter.sort]; return filter.dir * (typeof x === 'number' ? x - y : String(x).localeCompare(String(y))); });
     $('#list').innerHTML = `<table><thead><tr>${cols.map(c => `<th data-sort="${c[0]}" class="${c[2] ? 'num' : ''}">${c[1]}${filter.sort === c[0] ? (filter.dir > 0 ? ' ▲' : ' ▼') : ''}</th>`).join('')}</tr></thead><tbody>${list.map(l => `<tr data-id="${l.id}">
-    <td><a href="#loan/${l.id}">${l.code}</a></td><td><b>${esc(l.name)}</b><small>${esc(l.phone)}</small></td><td class="num">${rs(l.principal)}</td><td class="num"><b>${basis(l)}</b><small>${rs(roiChargeAmount(l))} interest / ${l.period === 'once' ? 'one-time' : 'per ' + l.period}</small></td><td>${dt(l.start)}</td><td>${l.followup && l.followup <= data.today && l.status !== 'Closed' ? `<span class="tag SMA-0">${dt(l.followup)}</span>` : dt(l.followup)}</td>
+    <td><a href="#loan/${l.id}">${l.code}</a></td><td><b>${esc(l.name)}</b><small>${esc(l.phone)}</small></td><td class="num">${rs(l.principal)}</td><td><span class="tag bank-tag">${esc(l.bank_name || 'CASH')}</span></td><td class="num"><b>${basis(l)}</b><small>${rs(roiChargeAmount(l))} interest / ${l.period === 'once' ? 'one-time' : 'per ' + l.period}</small></td><td>${dt(l.start)}</td><td>${l.followup && l.followup <= data.today && l.status !== 'Closed' ? `<span class="tag SMA-0">${dt(l.followup)}</span>` : dt(l.followup)}</td>
     <td>${tag(l)}</td><td class="num">${l.dpd}<small>${l.overdue_amount ? rs(l.overdue_amount) : ''}</small></td><td class="num">${rs(l.outstanding)}</td><td>${meter(l.cover_pct)}<small>${l.cover_pct}%${l.cover_pct >= 100 ? ' · break-even ✓' : ''}</small></td>
-    <td>${esc(l.collateral_type)}</td><td>${esc(l.guarantor_name) || '—'}<small>${esc(l.guarantor_phone)}</small></td></tr>`).join('') || `<tr><td colspan="12">No matching loans.</td></tr>`}</tbody></table>`;
+    <td>${esc(l.collateral_type)}</td><td>${esc(l.guarantor_name) || '—'}<small>${esc(l.guarantor_phone)}</small></td></tr>`).join('') || `<tr><td colspan="13">No matching loans.</td></tr>`}</tbody></table>`;
     document.querySelectorAll('tr[data-id]').forEach(r => r.onclick = () => location.hash = '#loan/' + r.dataset.id);
     document.querySelectorAll('th[data-sort]').forEach(h => h.onclick = () => { filter.dir = filter.sort === h.dataset.sort ? -filter.dir : 1; filter.sort = h.dataset.sort; draw(); });
   };
@@ -544,14 +544,14 @@ function allocationForm(defaultType) {
 const TX_CATEGORIES = ['Lend','Interest','Principal received','Savings / RD','Salary / Income','Business','Transfer','Cash withdrawal','Bills & Utilities','Rent','Internet','Electricity','Water','Mobile recharge','Groceries','Food & Dining','Zomato / Swiggy','Fuel','Travel','Shopping','Medical','Insurance','EMI / Loan repayment','Education','Entertainment','Subscriptions','Repairs & Maintenance','Taxes','Donation','Other'];
 const today = () => new Date(Date.now() + 5.5 * 36e5).toISOString().slice(0, 10);
 function loanForm(l, defaultType = 'Lend') {
-  const v = l || {period: 'month', method: 'reducing', tenure: 12, start: today(), collateral_type: 'None', bank_name: 'CASH', money_type: 'Interest'};
+  const v = l || {period: 'month', method: 'reducing', tenure: 12, start: today(), collateral_type: 'None', bank_name: '', money_type: 'Interest'};
   const amt = x => x ? x / 100 : '';
   const input = (name, label, attrs = '', val = v[name]) => `<label>${label}<input name="${name}" value="${esc(val)}" ${attrs}></label>`;
   const select = (name, label, opts) => `<label>${label}<select name="${name}">${opts.map(([k, n]) => `<option value="${k}" ${v[name] === k ? 'selected' : ''}>${n}</option>`).join('')}</select></label>`;
   const form = modal(l ? 'Edit ' + l.code : 'New loan', `<div class="fields">
   ${input('name', 'Borrower name *', 'required maxlength="100"')}${input('phone', 'Phone *', 'required type="tel"')}
   ${input('principal', 'Principal given (₹) *', 'required type="number" min="1" step="0.01"', amt(v.principal))}${input('roi', v.period === 'month' ? 'ROI (% per month) *' : v.period === 'year' ? 'ROI (% per year) *' : 'ROI (% one-time) *', 'required type="number" min="0" max="200" step="0.01"')}
-  ${select('bank_name', 'Bank account *', ['SBI','KOTAK','ICICI','AXIS','CASH'].map(x => [x, x]))}${select('money_type', 'Money purpose *', [['Interest', 'Interest']])}
+  <label class="wide">Principal given from (bank / cash) *<select name="bank_name" required><option value="" disabled ${v.bank_name ? '' : 'selected'}>Select SBI, Kotak, ICICI, Axis or Cash</option>${['SBI','KOTAK','ICICI','AXIS','CASH'].map(x => `<option value="${x}" ${v.bank_name === x ? 'selected' : ''}>${x}</option>`).join('')}</select></label>${select('money_type', 'Money purpose *', [['Interest', 'Interest']])}
   ${input('start', 'Start date *', `required type="date" max="${today()}"`)}${input('followup', 'Follow-up date (manual)', 'type="date"')}
   ${select('collateral_type', 'Collateral', ['None', 'Gold', 'Property', 'Vehicle', 'Document', 'Cheque', 'Other'].map(x => [x, x]))}
   ${input('guarantor_name', 'Guarantor name', 'maxlength="100"')}${input('guarantor_phone', 'Guarantor phone', 'type="tel"')}

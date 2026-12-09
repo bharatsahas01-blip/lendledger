@@ -379,3 +379,4 @@ dialog .err{margin-bottom:12px}
   .table,.table.scroll{max-height:none;overflow:visible}
   table{white-space:normal;font-size:11px}
 }
+.tag.bank-tag{background:var(--soft);color:var(--ink);border:1px solid var(--line);font-weight:650;letter-spacing:.02em}
