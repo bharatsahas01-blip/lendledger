@@ -860,53 +860,80 @@ async function financeOverview(main) {
   document.querySelectorAll('[data-inflow]').forEach(b=>b.onclick=safely(async()=>{if(confirm('Delete this inflow entry?')){await call('finance/inflows/'+b.dataset.inflow,'DELETE');await financeOverview(main);}}));
 }
 
+let portfolioTimer = null;
 async function bankPortfolio(main) {
-  const overview = await call('finance-overview');
-  const accounts = overview.accounts || [];
-  const loans = data.loans || [];
-  const allocations = data.allocations || [];
-  const bankNames = [...new Set([...accounts.map(x=>x.bank_name),...loans.map(x=>x.bank_name||'CASH'),...allocations.map(x=>x.bank_name||'CASH')])].filter(Boolean);
-  const metrics = bank => {
-    const bankLoans = loans.filter(x => String(x.bank_name||'CASH').toUpperCase()===bank);
-    const bankAllocations = allocations.filter(x => String(x.bank_name||'CASH').toUpperCase()===bank);
-    const principal = bankLoans.filter(x=>(x.money_type||'Interest')==='Interest').reduce((s,x)=>s+Number(x.outstanding??x.principal??0),0);
-    // Interest belongs to the bank selected on each recorded payment, not the loan's disbursement bank.
-    const interestPayments = (overview.interestPayments||[]).filter(p=>String(p.bank_name||'CASH').trim().toUpperCase()===bank);
-    const interest = interestPayments.reduce((s,p)=>s+Number(p.amount||0),0);
-    const lendLoans = bankLoans.filter(x=>x.money_type==='Lend').reduce((s,x)=>s+Number(x.outstanding??x.principal??0),0);
-    const lendAlloc = bankAllocations.filter(x=>x.money_type==='Lend').reduce((s,x)=>s+Math.max(0,Number(x.pending??x.amount??0)),0);
-    const savingsLoans = bankLoans.filter(x=>x.money_type==='Saving').reduce((s,x)=>s+Number(x.outstanding??x.principal??0),0);
-    const savingsAlloc = bankAllocations.filter(x=>x.money_type==='Saving').reduce((s,x)=>s+Number(x.amount||0),0);
-    const account=accounts.find(x=>String(x.bank_name).toUpperCase()===bank)||{live_balance:0,baseline_balance:0,transactions:[]};
-    return {bank,bankLoans,bankAllocations,principal,interest,interestPayments,lend:lendLoans+lendAlloc,savings:savingsLoans+savingsAlloc,transactions:account.transactions||[]};
+  clearInterval(portfolioTimer);
+  document.querySelectorAll('.bank-hover').forEach(x => x.remove());
+  const ORDER = ['SBI', 'KOTAK', 'ICICI', 'AXIS', 'CASH'];
+  let signature = '', updated = null;
+  const tip = document.createElement('div');
+  tip.className = 'bank-hover'; tip.hidden = true; tip.setAttribute('role', 'tooltip');
+  document.body.append(tip);
+  const hideTip = () => { tip.hidden = true; };
+  const render = overview => {
+    const accounts = overview.accounts || [], loans = data.loans || [], allocations = data.allocations || [];
+    const up = v => String(v || 'CASH').trim().toUpperCase();
+    const names = [...new Set([...ORDER, ...accounts.map(x => up(x.bank_name)), ...loans.map(x => up(x.bank_name)), ...allocations.map(x => up(x.bank_name))])]
+      .sort((x, y) => (ORDER.indexOf(x) < 0 ? 99 : ORDER.indexOf(x)) - (ORDER.indexOf(y) < 0 ? 99 : ORDER.indexOf(y)));
+    const num = (v, d = 0) => Number(v ?? d) || 0;
+    const metrics = bank => {
+      const bl = loans.filter(x => up(x.bank_name) === bank), ba = allocations.filter(x => up(x.bank_name) === bank);
+      const interestLoans = bl.filter(x => (x.money_type || 'Interest') === 'Interest');
+      const principal = interestLoans.reduce((t, x) => t + num(x.outstanding, x.principal), 0);
+      // Interest belongs to the bank selected on each recorded payment, not the loan's disbursement bank.
+      const interestPayments = (overview.interestPayments || []).filter(q => up(q.bank_name) === bank);
+      const interest = interestPayments.reduce((t, q) => t + num(q.amount), 0);
+      const lendLoans = bl.filter(x => x.money_type === 'Lend'), lendAlloc = ba.filter(x => x.money_type === 'Lend');
+      const lend = lendLoans.reduce((t, x) => t + num(x.outstanding, x.principal), 0) + lendAlloc.reduce((t, x) => t + Math.max(0, num(x.pending, x.amount)), 0);
+      const saveLoans = bl.filter(x => x.money_type === 'Saving'), saveAlloc = ba.filter(x => x.money_type === 'Saving');
+      const savings = saveLoans.reduce((t, x) => t + num(x.outstanding, x.principal), 0) + saveAlloc.reduce((t, x) => t + num(x.amount), 0);
+      const account = accounts.find(x => up(x.bank_name) === bank) || {};
+      return {bank, principal, interest, lend, savings, total: principal + lend + savings, interestLoans, lendCount: lendLoans.length + lendAlloc.length, saveCount: saveLoans.length + saveAlloc.length, transactions: account.transactions || []};
+    };
+    const rows = names.map(metrics), total = k => rows.reduce((t, x) => t + x[k], 0);
+    const clock = updated ? updated.toLocaleTimeString('en-IN', {hour: '2-digit', minute: '2-digit', second: '2-digit'}) : '';
+    main.innerHTML = '<div class="bar"><h1>Bank portfolio <small>Capital deployed · lending · savings · interest earned</small></h1><span class="section-chip live-chip" id="liveChip">LIVE · updated ' + clock + '</span></div>' +
+      '<p class="hint">Hover over a bank to see its details. This view updates by itself when you change anything in EOD, Borrowers or Lending. Bank cash balances are on the EOD page.</p>' +
+      '<div class="kpis">' + kpi('Principal outstanding', rs(total('principal')), 'Across all banks') + kpi('Lend outstanding', rs(total('lend')), 'Unrecovered lending') + kpi('Savings / investments', rs(total('savings')), 'Recorded savings and RDs') + kpi('Interest earned', rs(total('interest')), 'Actually received · shown separately', 'rev') + '</div>' +
+      '<div class="card"><div class="finance-section-head"><h2>Bank-wise portfolio</h2><span>Hover a bank for its breakdown</span></div><div class="table scroll"><table><thead><tr><th>Bank</th><th class="num">Principal outstanding</th><th class="num">Lend outstanding</th><th class="num">Savings / investments</th><th class="num">Interest earned</th><th class="num">Total portfolio</th></tr></thead><tbody>' +
+      rows.map(x => '<tr class="bank-row" tabindex="0" data-bank-row="' + esc(x.bank) + '"><td><b>' + esc(x.bank) + '</b></td><td class="num">' + rs(x.principal) + '</td><td class="num">' + rs(x.lend) + '</td><td class="num">' + rs(x.savings) + '</td><td class="num">' + rs(x.interest) + '</td><td class="num"><b>' + rs(x.total) + '</b></td></tr>').join('') +
+      '<tr class="finance-total"><td>Total</td><td class="num">' + rs(total('principal')) + '</td><td class="num">' + rs(total('lend')) + '</td><td class="num">' + rs(total('savings')) + '</td><td class="num">' + rs(total('interest')) + '</td><td class="num">' + rs(total('total')) + '</td></tr></tbody></table></div></div>' +
+      '<p class="hint">Total portfolio = principal outstanding + lend outstanding + savings / investments. Interest earned is actual received income and is shown separately, not added to invested capital.</p>';
+    const show = (row, x) => {
+      const top = x.interestLoans.filter(l => num(l.outstanding) > 0).sort((p, q) => num(q.outstanding) - num(p.outstanding)).slice(0, 3);
+      const last = x.transactions.slice().sort((p, q) => String(q.date).localeCompare(p.date)).slice(0, 3);
+      const share = total('total') ? (x.total * 100 / total('total')).toFixed(1) : '0.0';
+      tip.innerHTML = '<h4>' + esc(x.bank) + ' <small>' + share + '% of portfolio</small></h4>' +
+        '<dl><dt>Principal outstanding</dt><dd>' + rs(x.principal) + '</dd><dt>Lend outstanding</dt><dd>' + rs(x.lend) + '</dd><dt>Savings / investments</dt><dd>' + rs(x.savings) + '</dd><dt>Interest earned</dt><dd class="bank-credit">' + rs(x.interest) + '</dd><dt>Total portfolio</dt><dd><b>' + rs(x.total) + '</b></dd></dl>' +
+        '<p class="bank-hover-meta">' + x.interestLoans.filter(l => num(l.outstanding) > 0).length + ' active loan(s) · ' + x.lendCount + ' lending · ' + x.saveCount + ' saving(s)</p>' +
+        (top.length ? '<h5>Largest loans</h5>' + top.map(l => '<div class="bank-hover-row"><span>' + esc(l.name) + '</span><b>' + rs(num(l.outstanding)) + '</b></div>').join('') : '') +
+        (last.length ? '<h5>Latest bank activity</h5>' + last.map(t => '<div class="bank-hover-row"><span>' + dt(t.date) + ' · ' + esc(t.label) + '</span><b class="' + (num(t.amount) > 0 ? 'bank-credit' : 'bank-debit') + '">' + (num(t.amount) > 0 ? '+' : '−') + rs(Math.abs(num(t.amount))) + '</b></div>').join('') : '');
+      tip.hidden = false;
+      const r = row.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
+      tip.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, r.left + 24)) + 'px';
+      tip.style.top = Math.max(8, Math.min(r.bottom + 6, window.innerHeight - h - 8)) + 'px';
+    };
+    main.querySelectorAll('[data-bank-row]').forEach(row => {
+      const x = rows.find(v => v.bank === row.dataset.bankRow);
+      row.onmouseenter = row.onfocus = () => show(row, x);
+      row.onmouseleave = row.onblur = hideTip;
+      row.onclick = () => tip.hidden ? show(row, x) : hideTip();
+    });
   };
-  const rows=bankNames.map(metrics);
-  const total = key => rows.reduce((s,x)=>s+Number(x[key]||0),0);
-  main.innerHTML='<div class="bar"><h1>Bank portfolio <small>Capital deployed · lending · savings · interest earned</small></h1><p class="hint">This view tracks portfolio allocations and returns only. Bank cash balances are available separately in EOD / Bank Accounts.</p></div>'+
-    '<div class="kpis">'+kpi('Principal outstanding',rs(total('principal')),'Across all banks')+kpi('Lend outstanding',rs(total('lend')),'Unrecovered lending')+kpi('Savings / investments',rs(total('savings')),'Recorded savings and RDs')+kpi('Interest earned',rs(total('interest')),'Actually received · shown separately','rev')+'</div>'+
-    '<div class="card"><div class="finance-section-head"><h2>Bank-wise portfolio</h2><span>Select a bank to open its complete breakdown</span></div><div class="table scroll"><table><thead><tr><th>Bank</th><th class="num">Principal outstanding</th><th class="num">Lend outstanding</th><th class="num">Savings / investments</th><th class="num">Interest earned</th><th class="num">Total portfolio</th></tr></thead><tbody>'+
-    rows.map(x=>'<tr><td><button type="button" class="bank-person-pay" data-bank-portfolio="'+esc(x.bank)+'"><b>'+esc(x.bank)+'</b> · View details</button></td><td class="num">'+rs(x.principal)+'</td><td class="num">'+rs(x.lend)+'</td><td class="num">'+rs(x.savings)+'</td><td class="num">'+rs(x.interest)+'</td><td class="num"><b>'+rs(x.principal+x.lend+x.savings)+'</b></td></tr>').join('')+
-    '<tr class="finance-total"><td>Total</td><td class="num">'+rs(total('principal'))+'</td><td class="num">'+rs(total('lend'))+'</td><td class="num">'+rs(total('savings'))+'</td><td class="num">'+rs(total('interest'))+'</td><td class="num">'+rs(total('principal')+total('lend')+total('savings'))+'</td></tr></tbody></table></div></div>'+
-    '<p class="hint">Total portfolio = principal outstanding + lend outstanding + savings / investments. Interest earned is actual received income and is shown separately, not added to invested capital. Live bank cash is intentionally excluded from this view.</p>';
-  const table=(items,headers,row,empty)=>'<div class="table scroll"><table><thead><tr>'+headers.map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>'+(items.length?items.map(row).join(''):'<tr><td colspan="'+headers.length+'" class="panel-empty">'+empty+'</td></tr>')+'</tbody></table></div>';
-  const openBank=bank=>{
-    const x=metrics(bank);
-    const portfolioRows=[
-      ...x.bankLoans.filter(l=>(l.money_type||'Interest')==='Interest').map(l=>({date:l.start,name:l.name,kind:'Interest loan · principal',detail:l.code,amount:Number(l.outstanding??l.principal??0),received:Number(l.principal_paid||0),pending:Number(l.outstanding??l.principal??0)})),
-      ...x.bankLoans.filter(l=>l.money_type==='Lend').map(l=>({date:l.start,name:l.name,kind:'Lend loan',detail:l.code,amount:Number(l.principal||0),received:Number(l.principal_paid||0),pending:Number(l.outstanding??l.principal??0)})),
-      ...x.bankAllocations.map(a=>({date:a.date,name:a.name,kind:a.money_type==='Saving'?'Savings · '+(a.saving_type||'Investment'):'Lending allocation',detail:a.phone||'',amount:Number(a.amount||0),received:Number(a.received||0),pending:Number(a.pending??a.amount??0)}))
-    ].sort((a,b)=>String(b.date).localeCompare(String(a.date)));
-    const tx=x.transactions.slice().sort((a,b)=>String(b.date).localeCompare(String(a.date))||Number(b.id||0)-Number(a.id||0));
-    const content='<div class="kpis">'+kpi('Principal outstanding',rs(x.principal),'Interest loans')+kpi('Lend outstanding',rs(x.lend),'Unrecovered')+kpi('Savings / investments',rs(x.savings),'Invested')+kpi('Interest earned',rs(x.interest),'Actually received · separate from capital','rev')+'</div>'+
-      '<h3 style="margin:18px 0 8px">Principal, lending & investments</h3>'+
-      table(portfolioRows,['Date','Name','Category','Reference','Amount','Received','Outstanding / value'],r=>'<tr><td>'+dt(r.date)+'</td><td><b>'+esc(r.name)+'</b></td><td>'+esc(r.kind)+'</td><td>'+esc(r.detail)+'</td><td class="num">'+rs(r.amount)+'</td><td class="num">'+rs(r.received)+'</td><td class="num">'+rs(r.pending)+'</td></tr>','No principal, lending or investment records for this bank.')+
-      '<h3 style="margin:18px 0 8px">Interest earned by loan</h3>'+
-      table([...new Map(x.interestPayments.map(p=>[p.loan_id,p])).values()],['Borrower','Loan ID','Principal outstanding','Interest received in '+esc(bank),'Interest due'],l=>{const loan=loans.find(v=>Number(v.id)===Number(l.loan_id));const received=x.interestPayments.filter(p=>Number(p.loan_id)===Number(l.loan_id)).reduce((s,p)=>s+Number(p.amount||0),0);return '<tr><td><b>'+esc(l.name)+'</b></td><td>'+esc(l.code)+'</td><td class="num">'+rs(loan?.outstanding||0)+'</td><td class="num">'+rs(received)+'</td><td class="num">'+rs(loan?.interest_due||0)+'</td></tr>';},'No interest payments have been received into this bank.')+
-      '<h3 style="margin:18px 0 8px">Bank transactions</h3>'+
-      table(tx,['Date','Transaction','Credit','Debit'],t=>'<tr><td>'+dt(t.date)+'</td><td><b>'+esc(t.label)+'</b><small>'+esc(t.source||t.detail||'')+'</small></td><td class="num bank-credit">'+(Number(t.amount)>0?rs(t.amount):'—')+'</td><td class="num bank-debit">'+(Number(t.amount)<0?rs(Math.abs(Number(t.amount))):'—')+'</td></tr>','No bank cash transactions recorded for this bank.');
-    modal(bank+' · complete bank details',content,'Close',async()=>dlg.close());
+  const load = async () => {
+    const [d, al, ov] = await Promise.all([call('dashboard'), call('money-allocations'), call('finance-overview')]);
+    const sig = JSON.stringify([d.loans, al, ov.accounts, ov.interestPayments]);
+    if (sig === signature) return;
+    signature = sig; data = d; data.allocations = al; updated = new Date();
+    hideTip(); render(ov);
   };
-  main.querySelectorAll('[data-bank-portfolio]').forEach(b=>b.onclick=()=>openBank(b.dataset.bankPortfolio));
+  const stop = () => { clearInterval(portfolioTimer); document.removeEventListener('visibilitychange', onVisible); tip.remove(); };
+  const alive = () => document.body.contains(main) && location.hash.slice(1).split('/')[0] === 'bank-portfolio';
+  const tick = async () => { if (!alive()) return stop(); if (document.hidden) return; try { await load(); } catch {} };
+  const onVisible = () => { if (!document.hidden) tick(); };
+  document.addEventListener('visibilitychange', onVisible);
+  portfolioTimer = setInterval(tick, 8000);
+  await load();
 }
 
 async function activity(main) {
