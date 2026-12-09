@@ -217,7 +217,7 @@ const route = safely(async () => {
 });
 window.onhashchange = () => { dlg.close(); closePrincipalPanel(); route(); };
 
-const kpi = (label, value, note, cls = '') => `<div class="card kpi ${cls}"><small>${label}</small><b>${value}</b><em>${note}</em></div>`;
+const kpi = (label, value, note, cls = '', attrs = '') => `<div class="card kpi ${cls}" ${attrs}><small>${label}</small><b>${value}</b><em>${note}</em></div>`;
 function emptyState(main) {
   main.innerHTML = `<div class="card empty"><h2>Add your first loan</h2><p>Your records are visible only to your account.</p>
   <button class="btn" id="add">+ New loan</button> <button class="btn alt" id="demo">Load sample data</button></div>`;
@@ -706,6 +706,80 @@ function openPrincipalPanel() {
   $('#sidePanelClose', wrap).focus();
 }
 
+function mountSidePanel(label, wide) {
+  closePrincipalPanel();
+  const wrap = document.createElement('div');
+  wrap.className = 'side-panel-backdrop';
+  wrap.innerHTML = '<aside class="side-panel' + (wide ? ' wide' : '') + '" role="dialog" aria-modal="true" aria-label="' + esc(label) + '"></aside>';
+  document.body.append(wrap);
+  const panel = wrap.firstChild;
+  const onKey = e => { if (e.key === 'Escape') close(); };
+  const close = () => { closePrincipalPanel(); document.removeEventListener('keydown', onKey); };
+  document.addEventListener('keydown', onKey);
+  wrap.onclick = e => { if (e.target === wrap) close(); };
+  return { panel, close };
+}
+const panelHead = (title, sub, back) => '<div class="side-panel-head"><div>' + (back ? '<button type="button" class="th-link" data-panel-back>← All banks</button>' : '') + '<h2>' + esc(title) + '</h2><p>' + sub + '</p></div><button type="button" class="btn alt small" data-panel-close aria-label="Close panel">✕</button></div>';
+function openLendPanel() {
+  const { panel, close } = mountSidePanel('Lending: paid and not paid');
+  const recv = x => Number(x.received || 0), pend = x => Math.max(0, Number(x.pending ?? x.amount));
+  const rows = [
+    ...(data.allocations || []).filter(x => x.money_type === 'Lend').map(x => ({id: x.id, name: x.name, sub: [x.phone, x.bank_name, dt(x.date)].filter(Boolean).join(' · '), total: Number(x.amount), paid: recv(x), left: pend(x)})),
+    ...(data.loans || []).filter(l => (l.money_type || 'Interest') === 'Lend').map(l => ({id: l.id, loan: true, name: l.name, sub: [l.code, l.phone].filter(Boolean).join(' · '), total: Number(l.principal), paid: Number(l.principal_paid || 0), left: Math.max(0, Number(l.outstanding ?? l.principal))}))];
+  const paid = rows.filter(r => r.paid > 0).sort((a, b) => b.paid - a.paid), unpaid = rows.filter(r => r.paid <= 0).sort((a, b) => b.left - a.left);
+  let view = 'unpaid';
+  const sum = (l, k) => l.reduce((t, r) => t + r[k], 0);
+  const draw = () => {
+    const list = view === 'paid' ? paid : unpaid;
+    panel.innerHTML = panelHead('Lending status', rows.length + ' lending records') +
+      '<div class="interest-tabs" role="group"><button type="button" data-v="paid" aria-pressed="' + (view === 'paid') + '">Paid (' + paid.length + ')</button><button type="button" data-v="unpaid" aria-pressed="' + (view === 'unpaid') + '">Not paid (' + unpaid.length + ')</button></div>' +
+      '<div class="side-panel-total">' + (view === 'paid' ? 'Received <b>' + rs(sum(paid, 'paid')) + '</b> · still due <b>' + rs(sum(paid, 'left')) + '</b>' : 'Yet to receive <b>' + rs(sum(unpaid, 'left')) + '</b> from ' + unpaid.length + ' record(s)') + '</div>' +
+      '<div class="side-panel-list">' + (list.map(r => '<' + (r.loan ? 'a href="#loan/' + r.id + '"' : 'div') + ' class="side-panel-row"><div><b>' + esc(r.name) + '</b><small>' + esc(r.sub) + '</small></div><div class="side-panel-amt">' +
+        (view === 'paid' ? '<b>' + rs(r.paid) + '</b><small>paid · ' + (r.left > 0 ? rs(r.left) + ' due' : 'fully repaid') + '</small>' : '<b>' + rs(r.left) + '</b><small>of ' + rs(r.total) + ' due</small>') + '</div></' + (r.loan ? 'a' : 'div') + '>').join('') || '<p class="panel-empty">' + (view === 'paid' ? 'No repayments received yet.' : 'Everyone has paid something.') + '</p>') + '</div>';
+    panel.querySelectorAll('[data-v]').forEach(b => b.onclick = () => { view = b.dataset.v; draw(); });
+    panel.querySelector('[data-panel-close]').onclick = close;
+  };
+  draw();
+}
+function openSavingsPanel() {
+  const { panel, close } = mountSidePanel('Savings and investments');
+  const items = [
+    ...(data.allocations || []).filter(x => x.money_type === 'Saving').map(x => ({name: x.name, sub: [x.bank_name, dt(x.date)].filter(Boolean).join(' · '), amount: Number(x.amount || 0)})),
+    ...(data.loans || []).filter(l => (l.money_type || 'Interest') === 'Saving').map(l => ({name: l.name, loan: l.id, sub: [l.code, 'savings loan'].join(' · '), amount: Math.max(0, Number(l.outstanding ?? l.principal))}))
+  ].sort((a, b) => b.amount - a.amount);
+  const total = items.reduce((t, r) => t + r.amount, 0);
+  panel.innerHTML = panelHead('Savings and investments', items.length + ' item(s)') + '<div class="side-panel-total">Total invested <b>' + rs(total) + '</b></div><div class="side-panel-list">' +
+    (items.map(r => '<' + (r.loan ? 'a href="#loan/' + r.loan + '"' : 'div') + ' class="side-panel-row"><div><b>' + esc(r.name) + '</b><small>' + esc(r.sub) + '</small></div><div class="side-panel-amt"><b>' + rs(r.amount) + '</b><small>' + (total ? (r.amount * 100 / total).toFixed(1) : 0) + '% of savings</small></div></' + (r.loan ? 'a' : 'div') + '>').join('') || '<p class="panel-empty">No savings or investments recorded yet.</p>') + '</div>';
+  panel.querySelector('[data-panel-close]').onclick = close;
+}
+const NON_EXPENSE = ['Lend', 'Transfer', 'Savings / RD', 'Cash withdrawal', 'EMI / Loan repayment'];
+function openBankPanel(banks, only) {
+  const { panel, close } = mountSidePanel('Bank statement', true);
+  const chooser = () => {
+    panel.innerHTML = panelHead('Which bank?', 'Pick a bank to see its credits, debits and latest transactions') +
+      '<div class="side-panel-list">' + banks.map(b => '<button type="button" class="side-panel-row bank-choice" data-bank="' + esc(b.bank_name) + '"><div><b>' + esc(b.bank_name) + '</b><small>' + (b.transactions || []).length + ' entries since start</small></div><div class="side-panel-amt"><b>' + rs(Number(b.live_balance || 0)) + '</b><small>live balance</small></div></button>').join('') + '</div>';
+    panel.querySelectorAll('[data-bank]').forEach(b => b.onclick = () => detail(b.dataset.bank));
+    panel.querySelector('[data-panel-close]').onclick = close;
+  };
+  const detail = name => {
+    const b = banks.find(x => x.bank_name === name), tx = b.transactions || [];
+    const cr = tx.filter(x => x.amount > 0), dr = tx.filter(x => x.amount < 0);
+    const sum = l => l.reduce((t, x) => t + Math.abs(Number(x.amount)), 0);
+    const spend = dr.filter(x => x.source === 'Daily transaction' && !NON_EXPENSE.includes(x.category));
+    const spendTotal = sum(spend), byCat = {};
+    spend.forEach(x => { byCat[x.category] = (byCat[x.category] || 0) + Math.abs(Number(x.amount)); });
+    const top = Object.entries(byCat).sort((a, c) => c[1] - a[1]).slice(0, 5);
+    const last = [...tx].sort((a, c) => String(c.date).localeCompare(a.date)).slice(0, 10);
+    panel.innerHTML = panelHead(name + ' statement', 'Baseline ' + rs(Number(b.baseline_balance || 0)) + ' · live balance <b>' + rs(Number(b.live_balance || 0)) + '</b>', !only) +
+      '<div class="bank-cards"><div class="bank-card cr"><small>Credit · CR</small><b>' + rs(sum(cr)) + '</b><em>' + cr.length + ' entries</em></div><div class="bank-card dr"><small>Debit · DR</small><b>' + rs(sum(dr)) + '</b><em>' + dr.length + ' entries</em></div><div class="bank-card ex"><small>Expenditure</small><b>' + rs(spendTotal) + '</b><em>' + spend.length + ' spends · excludes lending, transfers and savings</em></div></div>' +
+      '<div class="side-panel-total">' + (top.length ? 'Top spends: ' + top.map(([k, v]) => esc(k) + ' <b>' + rs(v) + '</b>').join(' · ') : 'No expenditure recorded for this bank yet.') + '</div>' +
+      '<h3>Last 10 transactions</h3><div class="side-panel-list">' + (last.map(x => '<div class="side-panel-row"><div><b>' + esc(x.label) + '</b><small>' + dt(x.date) + ' · ' + esc(x.source) + '</small></div><div class="side-panel-amt"><b class="' + (x.amount > 0 ? 'bank-credit' : 'bank-debit') + '">' + (x.amount > 0 ? '+' : '−') + rs(Math.abs(Number(x.amount))) + '</b><small>' + (x.amount > 0 ? 'CR' : 'DR') + '</small></div></div>').join('') || '<p class="panel-empty">No transactions for this bank yet.</p>') + '</div>';
+    panel.querySelector('[data-panel-close]').onclick = close;
+    const back = panel.querySelector('[data-panel-back]'); if (back) back.onclick = chooser;
+  };
+  only ? detail(only) : chooser();
+}
+
 async function eodPage(main) {
   const overview = await call('finance-overview');
   const accounts = overview.accounts || [];
@@ -723,21 +797,21 @@ async function eodPage(main) {
     <div class="bank-page-head"><div><div class="eyebrow">END OF DAY</div><h1>EOD summary</h1><p class="page-subtitle">${dt(data.today)} · what you are owed, what is saved, and what is in each bank</p></div></div>
     <div class="kpis">
       ${kpi('Principal yet to receive', rs(principalDue), 'Outstanding on interest loans', 'due')}
-      ${kpi('Lend amount due', rs(lendDue), 'Lending records and lend loans still to be received')}
-      ${kpi('Savings', rs(savings), 'Savings records and savings loans')}
-      ${kpi('Total live bank balance', rs(totalLive), banks.length + ' accounts', 'rev')}
+      ${kpi('Lend amount due', rs(lendDue), 'Click to see who has paid and who has not', 'clickable', 'id="eodLendCard" role="button" tabindex="0"')}
+      ${kpi('Savings', rs(savings), 'Click to see what you have invested', 'clickable', 'id="eodSavingsCard" role="button" tabindex="0"')}
+      ${kpi('Total live bank balance', rs(totalLive), 'Click to open a bank statement', 'rev clickable', 'id="eodBankCard" role="button" tabindex="0"')}
     </div>
     <div class="card eod-banks"><div class="finance-section-head"><div><h2>Live balance by bank</h2><p class="hint">Enter the real closing balance from your bank app and save. The live balance will match it and keep updating from today's entries.</p></div></div>
-      <div class="table"><table><thead><tr><th>Bank</th><th class="num">Baseline</th><th class="num">Activity</th><th class="num">Live balance</th><th>Today's closing balance (₹)</th><th></th></tr></thead><tbody>
-      ${banks.map(b => '<tr><td><b>' + esc(b.bank_name) + '</b></td><td class="num">' + rs(Number(b.baseline_balance || 0)) + '</td><td class="num">' + rs(Number(b.live_balance || 0) - Number(b.baseline_balance || 0)) + '</td><td class="num"><b>' + rs(Number(b.live_balance || 0)) + '</b></td><td><input type="number" step="0.01" data-eod-input="' + esc(b.bank_name) + '" value="' + (Number(b.live_balance || 0) / 100).toFixed(2) + '" aria-label="Closing balance for ' + esc(b.bank_name) + '"></td><td><button type="button" class="btn small" data-eod-save="' + esc(b.bank_name) + '">Update</button></td></tr>').join('')}
+      <div class="table"><table><thead><tr><th>Bank</th><th class="num"><button type="button" class="th-link" id="eodBaselineHead">Baseline ▾</button></th><th class="num">Activity</th><th class="num">Live balance</th><th>Today's closing balance (₹)</th><th></th></tr></thead><tbody>
+      ${banks.map(b => '<tr><td><button type="button" class="bank-person-pay" data-eod-open="' + esc(b.bank_name) + '"><b>' + esc(b.bank_name) + '</b></button></td><td class="num">' + rs(Number(b.baseline_balance || 0)) + '</td><td class="num">' + rs(Number(b.live_balance || 0) - Number(b.baseline_balance || 0)) + '</td><td class="num"><b>' + rs(Number(b.live_balance || 0)) + '</b></td><td><input type="number" step="0.01" data-eod-input="' + esc(b.bank_name) + '" value="' + (Number(b.live_balance || 0) / 100).toFixed(2) + '" aria-label="Closing balance for ' + esc(b.bank_name) + '"></td><td><button type="button" class="btn small" data-eod-save="' + esc(b.bank_name) + '">Update</button></td></tr>').join('')}
       </tbody><tfoot><tr><td>Total</td><td class="num">${rs(banks.reduce((a, b) => a + Number(b.baseline_balance || 0), 0))}</td><td class="num">${rs(banks.reduce((a, b) => a + Number(b.live_balance || 0) - Number(b.baseline_balance || 0), 0))}</td><td class="num">${rs(totalLive)}</td><td colspan="2"></td></tr></tfoot></table></div>
-      <p class="hint" style="margin-top:10px">Live balance = baseline + activity. Activity is every transaction below plus loan and lending payments received since 02 Dec 2026. <button type="button" class="bank-person-pay" id="eodResetBaselines">Reset all baselines to ₹0</button></p></div>
-    <div class="card eod-tx" style="margin-top:18px"><h2>Add transaction</h2><p class="hint" style="margin-bottom:6px">Credit adds to the selected bank, debit takes from it. Entries dated before 02 Dec 2026 do not change bank balances.</p>
+      <p class="hint" style="margin-top:10px">Live balance = baseline + activity. Activity is every transaction below plus loan and lending payments received since ${dt(overview.ledger_start)}. <button type="button" class="bank-person-pay" id="eodResetBaselines">Reset all baselines to ₹0</button></p></div>
+    <div class="card eod-tx" style="margin-top:18px"><h2>Add transaction</h2><p class="hint" style="margin-bottom:6px">Credit adds to the selected bank, debit takes from it. Entries dated before ${dt(overview.ledger_start)} do not change bank balances.</p>
       <form id="eodTxForm" class="fields"><div class="err wide" hidden></div>
         <label>Name<input name="name" maxlength="100" required></label>
         <label>Credit / Debit<select name="type" required><option value="credit">CR · Credit (money in)</option><option value="debit">DR · Debit (money out)</option></select></label>
         <label>Bank<select name="bank_name" required>${['SBI', 'AXIS', 'KOTAK', 'ICICI', 'CASH'].map(x => '<option>' + x + '</option>').join('')}</select></label>
-        <label>Date<input name="date" type="date" value="${today()}" min="2026-12-02" max="${today()}" required></label>
+        <label>Date<input name="date" type="date" value="${today()}" min="${overview.ledger_start}" max="${today()}" required></label>
         <label>Amount (₹)<input name="amount" type="number" min="0.01" step="0.01" required></label>
         <label>Purpose<select name="category" required>${TX_CATEGORIES.map(x => '<option>' + esc(x) + '</option>').join('')}</select></label>
         <label class="wide">Note<input name="note" maxlength="200" placeholder="Optional"></label>
@@ -745,6 +819,12 @@ async function eodPage(main) {
     <div class="card" style="margin-top:18px"><h2>Recent transactions</h2><div class="table scroll"><table><thead><tr><th>Date</th><th>Name</th><th>Bank</th><th>Purpose</th><th>CR / DR</th><th class="num">Amount</th><th></th></tr></thead><tbody>
       ${recent.map(x => '<tr><td>' + dt(x.date) + '</td><td><b>' + esc(x.name) + '</b></td><td>' + esc(x.bank_name || '—') + '</td><td>' + esc(x.category) + '</td><td><span class="' + (x.type === 'credit' ? 'bank-credit' : 'bank-debit') + '">' + (x.type === 'credit' ? 'CR' : 'DR') + '</span></td><td class="num">' + rs(x.amount) + '</td><td><button type="button" class="btn danger small" data-eod-del="' + x.id + '">Delete</button></td></tr>').join('') || '<tr><td colspan="7" class="panel-empty">No transactions yet.</td></tr>'}
       </tbody></table></div></div>`;
+  const openCard = (id, fn) => { const el = $(id); el.onclick = fn; el.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fn(); } }; };
+  openCard('#eodLendCard', () => openLendPanel());
+  openCard('#eodSavingsCard', () => openSavingsPanel());
+  openCard('#eodBankCard', () => openBankPanel(banks));
+  $('#eodBaselineHead').onclick = () => openBankPanel(banks);
+  main.querySelectorAll('[data-eod-open]').forEach(b => b.onclick = () => openBankPanel(banks, b.dataset.eodOpen));
   submit($('#eodTxForm'), async f => { await call('daily-transactions', 'POST', f); toast('Transaction saved'); await route(); });
   main.querySelectorAll('[data-eod-del]').forEach(btn => btn.onclick = safely(async () => { if (!confirm('Delete this transaction? The bank balance will change.')) return; await call('daily-transactions/' + btn.dataset.eodDel, 'DELETE'); await route(); }));
   $('#eodResetBaselines').onclick = safely(async () => {

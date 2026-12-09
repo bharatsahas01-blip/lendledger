@@ -19,7 +19,9 @@ const dbReady = db.init();
 
 const today = () => new Date(Date.now() + 5.5 * 36e5).toISOString().slice(0, 10); // India time
 // Bank cash ledger cutover: count actual receipts and daily transactions from this date onward.
-const BANK_LEDGER_START_DATE = '2026-12-02';
+// Bank balances count only entries on/after this date. Override on the server with the
+// BANK_LEDGER_START_DATE environment variable (YYYY-MM-DD) to move the fresh start.
+const BANK_LEDGER_START_DATE = /^\d{4}-\d{2}-\d{2}$/.test(process.env.BANK_LEDGER_START_DATE || '') ? process.env.BANK_LEDGER_START_DATE : '2026-12-08';
 const DAILY_CATEGORIES = ['Lend','Interest','Principal received','Savings / RD','Salary / Income','Business','Transfer','Cash withdrawal','Bills & Utilities','Rent','Internet','Electricity','Water','Mobile recharge','Groceries','Food & Dining','Zomato / Swiggy','Fuel','Travel','Shopping','Medical','Insurance','EMI / Loan repayment','Education','Entertainment','Subscriptions','Repairs & Maintenance','Taxes','Donation','Other'];
 const flag = (name, def = '0') => (process.env[name] ?? def) === '1';
 const now = () => Math.floor(Date.now() / 1000);
@@ -493,7 +495,7 @@ async function api(req, method, url, body, headers) {
     for(const x of configured)names.add(String(x.bank_name||'').trim().toUpperCase());
     const eventMap=new Map();
     const pushEvent=(bank,event)=>{const key=String(bank||'CASH').trim().toUpperCase();if(!eventMap.has(key))eventMap.set(key,[]);eventMap.get(key).push(event);names.add(key);};
-    for(const x of daily)pushEvent(x.bank_name,{date:x.date,amount:x.type==='credit'?Number(x.amount):-Number(x.amount),label:(x.type==='credit'?'CR':'DR')+' · '+(x.category||'Other')+' · '+x.name,detail:x.note||'',source:'Daily transaction'});
+    for(const x of daily)pushEvent(x.bank_name,{date:x.date,amount:x.type==='credit'?Number(x.amount):-Number(x.amount),label:(x.type==='credit'?'CR':'DR')+' · '+(x.category||'Other')+' · '+x.name,detail:x.note||'',source:'Daily transaction',category:x.category||'Other'});
     // Cash position includes actual daily cash movements and payments received only.
     // New loans and portfolio allocations are displayed separately in the allocation dashboard.
     for(const x of borrowerPayments)pushEvent(x.bank_name,{date:x.date,amount:Number(x.amount),label:(x.kind==='interest'?'Interest received':'Principal received')+' · '+x.name+' · '+x.code,detail:'Borrower payment',source:'Borrowers · Record payment'});
@@ -509,7 +511,7 @@ async function api(req, method, url, body, headers) {
     });
     const banks=configured.map(b=>({...b,live_balance:accounts.find(x=>x.bank_name===String(b.bank_name||'').trim().toUpperCase())?.live_balance??Number(b.baseline_balance||0)}));
     const inflows = await all('SELECT id,date,source,amount,lend,interest,expenses,investment,savings,personal,note FROM finance_inflows WHERE user_id=? ORDER BY date DESC,id DESC', uid);
-    return { banks, inflows, accounts };
+    return { banks, inflows, accounts, ledger_start: BANK_LEDGER_START_DATE };
   }
   if (is('POST', '/api/finance/banks')) {
     const bank_name = choice(body, 'bank_name', ['SBI','KOTAK','ICICI','AXIS','CASH']);
