@@ -132,8 +132,8 @@ const route = safely(async () => {
   if (!me) return;
   if (location.hash === '#bank-portfolio') { location.hash = '#eod'; return; }
   const [page, id] = location.hash.slice(1).split('/');
-  const current = ['borrowers', 'lending', 'loan', 'activity', 'daily-transactions', 'finance', 'bank-portfolio', 'statements', 'account', 'follow-ups', 'eod'].includes(page) ? page : 'overview';
-  const navItems = [['overview', 'Dashboard'], ['eod', 'Accounts'], ['statements', 'Statements'], ['borrowers', 'Loans'], ['lending', 'Lending'], ['follow-ups', 'Reminders'], ['activity', 'Activity log'], ['account', 'Profile & security']];
+  const current = ['borrowers', 'lending', 'loan', 'activity', 'daily-transactions', 'finance', 'bank-portfolio', 'statements', 'bank-tools', 'account', 'follow-ups', 'eod'].includes(page) ? page : 'overview';
+  const navItems = [['overview', 'Dashboard'], ['eod', 'Accounts'], ['statements', 'Statements'], ['bank-tools', 'Bank tools'], ['borrowers', 'Loans'], ['lending', 'Lending'], ['follow-ups', 'Reminders'], ['activity', 'Activity log'], ['account', 'Profile & security']];
   root.innerHTML = `<header class="bank-sidebar sfdc-global-header">
     <button type="button" class="mobile-menu-toggle" id="mobileNavToggle" aria-label="Open navigation" aria-expanded="false">☰</button>
     <div class="sfdc-header-right"><span class="sfdc-context">LOAN LEDGER WORKSPACE</span><button type="button" class="appearance-toggle" id="refreshData" aria-label="Refresh all data" title="Refresh all data"><span aria-hidden="true">↻</span></button><button type="button" class="notification-bell" id="notificationBell" aria-label="Follow-up notifications" title="Follow-up notifications"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg><span class="notification-count" id="notificationCount" hidden>0</span></button><button type="button" class="appearance-toggle" id="appearanceToggle" aria-label="Switch to dark appearance" title="Switch to dark appearance"><span aria-hidden="true">${currentTheme === 'dark' ? '☀' : '☾'}</span></button><button class="sfdc-signout" id="out" title="Sign out" aria-label="Sign out">⇥</button></div>
@@ -234,6 +234,7 @@ const route = safely(async () => {
   if (current === 'finance') return financeOverview(main);
   if (current === 'eod') return eodPage(main);
   if (current === 'statements') return statementsPage(main);
+  if (current === 'bank-tools') return bankToolsPage(main);
   if (current === 'activity') return activity(main);
   if (current === 'account') return account(main);
   if (current === 'follow-ups') return followUps(main);
@@ -745,6 +746,58 @@ function openPrincipalPanel() {
   $('#sidePanelClose', wrap).onclick = close;
   draw();
   $('#sidePanelClose', wrap).focus();
+}
+
+async function bankToolsPage(main) {
+  const [overview, toolsData] = await Promise.all([call('finance-overview'), call('banking-tools')]);
+  const accounts = overview.accounts || [];
+  const names = [...new Set([...['SBI','KOTAK','ICICI','AXIS','CASH'], ...accounts.map(a=>String(a.bank_name||'').toUpperCase())])];
+  const receipts = toolsData.receipts || [], recs = toolsData.reconciliations || [];
+  const opt = names.map(n=>'<option value="'+esc(n)+'">'+esc(n)+'</option>').join('');
+  main.innerHTML = `
+    <div class="bank-page-head"><div><div class="eyebrow">BANKING WORKSPACE</div><h1>Bank tools</h1><p class="page-subtitle">Transfers, payment receipts and statement reconciliation. Each record stays within your account.</p></div></div>
+    <div class="bank-tools-grid">
+      <section class="card bank-tool-card"><h2>Inter-bank transfer</h2><p class="hint">Creates a matching debit and credit entry together. Both balances update from the same transfer.</p>
+        <form id="transferForm" class="fields bank-tool-form"><div class="err" hidden></div>
+          <label>From account<select name="from_bank" id="transferFrom" required>${opt}</select></label>
+          <label>To account<select name="to_bank" id="transferTo" required>${opt}</select></label>
+          <label>Amount (₹)<input name="amount" type="number" min="0.01" step="0.01" required></label>
+          <label>Date<input name="date" type="date" value="${today()}" min="2026-12-02" required></label>
+          <label class="wide">Note<input name="note" maxlength="160" placeholder="Optional transfer reference"></label>
+          <div class="wide" id="transferBalance" aria-live="polite"></div><button class="btn">Transfer money</button>
+        </form>
+      </section>
+      <section class="card bank-tool-card"><h2>Bank reconciliation</h2><p class="hint">Compare the statement closing balance with the ledger. Saving a reconciliation never edits transactions or balances.</p>
+        <form id="reconcileForm" class="fields bank-tool-form"><div class="err" hidden></div>
+          <label>Bank<select name="bank_name" id="reconBank" required>${opt}</select></label>
+          <label>Statement date<input name="date" type="date" value="${today()}" required></label>
+          <label class="wide">Statement closing balance (₹)<input name="statement_balance" type="number" min="0" step="0.01" required></label>
+          <label class="wide">Note<input name="note" maxlength="200" placeholder="Optional"></label>
+          <div class="wide" id="reconLedger" aria-live="polite"></div><button class="btn">Compare & save</button>
+        </form>
+      </section>
+    </div>
+    <section class="card bank-tool-card"><div class="bank-tool-heading"><div><h2>Payment receipts</h2><p class="hint">Print a receipt for any recorded borrower payment.</p></div><span class="tag Current">${receipts.length} recent</span></div>
+      <div class="table scroll"><table><thead><tr><th>Receipt</th><th>Date</th><th>Borrower</th><th>Loan ID</th><th>Mode</th><th class="num">Amount</th><th></th></tr></thead><tbody>
+      ${receipts.map(p=>'<tr><td><b>LL-RCP-'+p.id+'</b></td><td>'+dt(p.date)+'</td><td>'+esc(p.name)+'</td><td>'+esc(p.code)+'</td><td>'+esc(p.mode||'Cash')+'</td><td class="num">'+rs(p.amount)+'</td><td><button class="btn alt small" data-receipt="'+p.id+'">Print receipt</button></td></tr>').join('')||'<tr><td colspan="7">No borrower payments recorded yet.</td></tr>'}
+      </tbody></table></div>
+    </section>
+    <section class="card bank-tool-card"><div class="bank-tool-heading"><div><h2>Reconciliation history</h2><p class="hint">Saved comparisons, newest first.</p></div></div>
+      <div class="table scroll"><table><thead><tr><th>Date</th><th>Bank</th><th class="num">Statement</th><th class="num">Ledger</th><th class="num">Difference</th><th>Note</th></tr></thead><tbody>
+      ${recs.map(r=>'<tr><td>'+dt(r.date)+'</td><td><b>'+esc(r.bank_name)+'</b></td><td class="num">'+rs(r.statement_balance)+'</td><td class="num">'+rs(r.ledger_balance)+'</td><td class="num '+(Number(r.difference)===0?'bank-credit':'bank-debit')+'">'+rs(r.difference)+'</td><td>'+esc(r.note||'—')+'</td></tr>').join('')||'<tr><td colspan="6">No reconciliations saved yet.</td></tr>'}
+      </tbody></table></div>
+    </section>`;
+  const balanceFor = name => Number(accounts.find(a=>String(a.bank_name).toUpperCase()===name)?.live_balance||0);
+  const updateTransfer = () => { const from=$('#transferFrom').value; $('#transferBalance').innerHTML='<small>Available in '+esc(from)+': <b>'+rs(balanceFor(from))+'</b></small>'; };
+  const updateRecon = () => { const name=$('#reconBank').value; $('#reconLedger').innerHTML='<small>Current ledger balance for '+esc(name)+': <b>'+rs(balanceFor(name))+'</b></small>'; };
+  $('#transferFrom').onchange=updateTransfer; $('#reconBank').onchange=updateRecon; updateTransfer(); updateRecon();
+  submit($('#transferForm'),async f=>{if(f.from_bank===f.to_bank)throw new Error('Choose two different accounts.');const result=await call('bank-transfer','POST',f);toast('Transfer saved · '+result.reference);await bankToolsPage(main);});
+  submit($('#reconcileForm'),async f=>{const result=await call('bank-reconciliation','POST',f);toast('Reconciliation saved · difference '+rs(result.difference));await bankToolsPage(main);});
+  document.querySelectorAll('[data-receipt]').forEach(btn=>btn.onclick=()=>{
+    const p=receipts.find(x=>Number(x.id)===Number(btn.dataset.receipt)); if(!p)return;
+    const html='<main class="receipt-print"><div class="eyebrow">LOAN LEDGER · PAYMENT RECEIPT</div><h1>Receipt LL-RCP-'+p.id+'</h1><hr><p><b>Received from:</b> '+esc(p.name)+'</p><p><b>Phone:</b> '+esc(p.phone||'—')+'</p><p><b>Loan ID:</b> '+esc(p.code)+'</p><p><b>Date:</b> '+dt(p.date)+'</p><p><b>Payment mode:</b> '+esc(p.mode||'Cash')+'</p><p><b>Bank:</b> '+esc(p.bank_name||'—')+'</p><h2>Amount received: '+rs(p.amount)+'</h2><p><b>Allocation:</b> '+esc(p.kind||'Payment')+'</p><p><b>Note:</b> '+esc(p.note||'—')+'</p><hr><p>Thank you. This is a computer-generated receipt.</p></main>';
+    const w=window.open('','_blank','noopener'); if(!w){toast('Allow pop-ups to print the receipt.');return;} w.document.write('<!doctype html><html><head><title>Receipt LL-RCP-'+p.id+'</title><style>body{font:16px Arial,sans-serif;color:#17243a;padding:36px}.receipt-print{max-width:650px;margin:auto;border:1px solid #d7deea;padding:32px;border-radius:12px}h1{font-size:26px}.eyebrow{letter-spacing:2px;color:#9b741e;font-weight:bold}hr{border:0;border-top:1px solid #d7deea;margin:22px 0}@media print{body{padding:0}}</style></head><body>'+html+'<script>window.onload=()=>window.print()<\/script></body></html>'); w.document.close();
+  });
 }
 
 async function statementsPage(main) {
