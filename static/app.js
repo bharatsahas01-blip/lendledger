@@ -52,6 +52,8 @@ const navIcon = key => {
     account: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
     eod: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
     finance: '<path d="M3 10h18M5 10v10m4-10v10m6-10v10m4-10v10M2 20h20M12 3 2 8h20z"/>',
+    collections: '<path d="M4 5h16v14H4z"/><path d="M8 10h8M8 14h5"/><path d="M4 5l8 6 8-6"/>',
+    calculator: '<rect x="5" y="2" width="14" height="20" rx="2"/><path d="M8 6h8M8 11h2m4 0h2M8 15h2m4 0h2M8 19h2m4 0h2"/>',
     statements: '<path d="M6 2h9l5 5v15H6z"/><path d="M14 2v6h6M9 13h8M9 17h8"/>',
     'bank-portfolio': '<path d="M3 21h18M4 18h16M5 18V9m4 9V9m6 9V9m4 9V9M2 9h20L12 3 2 9z"/>',
     'follow-ups': '<path d="M8 2v4m8-4v4M3 10h18"/><rect x="3" y="4" width="18" height="18" rx="2"/><path d="m8 15 2.5 2.5L16 12"/>'
@@ -133,8 +135,8 @@ const route = safely(async () => {
   if (location.hash === '#bank-portfolio') { location.hash = '#eod'; return; }
   root.classList.remove('more-open');
   const [page, id] = location.hash.slice(1).split('/');
-  const current = ['borrowers', 'lending', 'loan', 'activity', 'daily-transactions', 'finance', 'bank-portfolio', 'statements', 'bank-tools', 'account', 'follow-ups', 'eod'].includes(page) ? page : 'overview';
-  const navItems = [['overview', 'Dashboard'], ['eod', 'Accounts'], ['statements', 'Statements'], ['bank-tools', 'Bank tools'], ['borrowers', 'Loans'], ['lending', 'Lending'], ['follow-ups', 'Reminders'], ['activity', 'Activity log'], ['account', 'Profile & security']];
+  const current = ['borrowers', 'lending', 'loan', 'activity', 'daily-transactions', 'finance', 'bank-portfolio', 'statements', 'bank-tools', 'collections', 'calculator', 'account', 'follow-ups', 'eod'].includes(page) ? page : 'overview';
+  const navItems = [['overview', 'Dashboard'], ['collections', 'Collections'], ['eod', 'Accounts'], ['statements', 'Statements'], ['bank-tools', 'Bank tools'], ['borrowers', 'Loans'], ['lending', 'Lending'], ['follow-ups', 'Reminders'], ['calculator', 'Loan calculator'], ['activity', 'Activity log'], ['account', 'Profile & security']];
   root.innerHTML = `<header class="bank-sidebar sfdc-global-header">
     <button type="button" class="mobile-menu-toggle" id="mobileNavToggle" aria-label="Open navigation" aria-expanded="false">☰</button>
     <div class="sfdc-header-right"><span class="sfdc-context">LOAN LEDGER WORKSPACE</span><button type="button" class="appearance-toggle" id="refreshData" aria-label="Refresh all data" title="Refresh all data"><span aria-hidden="true">↻</span></button><button type="button" class="notification-bell" id="notificationBell" aria-label="Follow-up notifications" title="Follow-up notifications"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg><span class="notification-count" id="notificationCount" hidden>0</span></button><button type="button" class="appearance-toggle" id="appearanceToggle" aria-label="Switch to dark appearance" title="Switch to dark appearance"><span aria-hidden="true">${currentTheme === 'dark' ? '☀' : '☾'}</span></button><button class="sfdc-signout" id="out" title="Sign out" aria-label="Sign out">⇥</button></div>
@@ -242,6 +244,8 @@ const route = safely(async () => {
   if (current === 'eod') return eodPage(main);
   if (current === 'statements') return statementsPage(main);
   if (current === 'bank-tools') return bankToolsPage(main);
+  if (current === 'collections') return collectionsPage(main);
+  if (current === 'calculator') return calculatorPage(main);
   if (current === 'activity') return activity(main);
   if (current === 'account') return account(main);
   if (current === 'follow-ups') return followUps(main);
@@ -798,6 +802,77 @@ function openPrincipalPanel() {
   $('#sidePanelClose', wrap).onclick = close;
   draw();
   $('#sidePanelClose', wrap).focus();
+}
+
+// ---------- Collections desk: who to chase today, with ready-made messages, ratings and a forecast ----------
+function borrowerRating(l) {
+  const d = Number(l.dpd || 0);
+  return d <= 0 ? ['A', 'Excellent', 'rate-a'] : d <= 7 ? ['B', 'Good', 'rate-b'] : d <= 30 ? ['C', 'Watch', 'rate-c'] : ['D', 'High risk', 'rate-d'];
+}
+async function collectionsPage(main) {
+  const loans = (data.loans || []).filter(l => l.status !== 'Closed');
+  const day = data.today, soon = new Date(Date.parse(day) + 3 * 864e5).toISOString().slice(0, 10);
+  const amt = l => Number(l.overdue_amount || l.next_amount || 0);
+  const overdue = loans.filter(l => Number(l.overdue_amount) > 0).sort((a, b) => Number(b.dpd) - Number(a.dpd));
+  const dueSoon = loans.filter(l => !(Number(l.overdue_amount) > 0) && l.next_date && l.next_date <= soon && Number(l.next_amount) > 0).sort((a, b) => String(a.next_date).localeCompare(b.next_date));
+  const key = 'll-contacted-' + day, getDone = () => { try { return JSON.parse(localStorage.getItem(key) || '[]'); } catch { return []; } };
+  const setDone = list => { try { localStorage.setItem(key, JSON.stringify(list)); } catch {} };
+  let tone = 'friendly';
+  const who = me.business || me.name;
+  const message = l => {
+    const a = rs(amt(l)), late = Number(l.overdue_amount) > 0, when = late ? 'overdue by ' + l.dpd + ' day(s)' : 'due on ' + dt(l.next_date);
+    return tone === 'friendly' ? `Hello ${l.name}, a gentle reminder that ${a} on loan ${l.code} is ${when}. Please pay when convenient. Thank you. - ${who}`
+      : tone === 'firm' ? `Dear ${l.name}, your payment of ${a} on loan ${l.code} is ${when}. Please pay today and send the confirmation. - ${who}`
+      : `Final reminder: ${l.name}, ${a} on loan ${l.code} is ${when}. Please clear it today or call me to settle. - ${who}`;
+  };
+  const phone = l => { let d = String(l.phone || '').replace(/\D/g, ''); if (d.length === 10) d = '91' + d; return d; };
+  const row = l => { const [g, label, cls] = borrowerRating(l), done = getDone().includes(l.id), late = Number(l.overdue_amount) > 0;
+    return '<div class="collect-row' + (done ? ' done' : '') + '"><span class="rate ' + cls + '" title="' + label + '">' + g + '</span><div class="collect-main"><a href="#loan/' + l.id + '"><b>' + esc(l.name) + '</b></a><small>' + esc(l.code) + ' · ' + (late ? l.dpd + ' days late' : 'due ' + dt(l.next_date)) + ' · ' + label + '</small></div><div class="collect-amt"><b>' + rs(amt(l)) + '</b><small>' + (late ? 'overdue' : 'upcoming') + '</small></div><div class="collect-actions">' +
+      '<a class="btn alt small" href="tel:+' + phone(l) + '">Call</a><a class="btn small" target="_blank" rel="noopener noreferrer" href="https://wa.me/' + phone(l) + '?text=' + encodeURIComponent(message(l)) + '">WhatsApp</a><button type="button" class="btn alt small" data-copy="' + l.id + '">Copy</button><button type="button" class="btn alt small" data-done="' + l.id + '">' + (done ? 'Undo' : 'Done') + '</button></div></div>'; };
+  // 6-month interest forecast at current rates (estimate)
+  const months = Array.from({length: 6}, (_, n) => { const d = new Date(Date.UTC(+day.slice(0, 4), +day.slice(5, 7) - 1 + n, 1)); return d.toISOString().slice(0, 7); });
+  const forecast = months.map(m => loans.filter(l => (l.money_type || 'Interest') === 'Interest').reduce((t, l) => {
+    const end = l.tenure ? new Date(Date.UTC(+String(l.start).slice(0, 4), +String(l.start).slice(5, 7) - 1 + Number(l.tenure), 1)).toISOString().slice(0, 7) : '9999-12';
+    return m <= end ? t + monthlyInterestEstimate(l) : t; }, 0));
+  const fmax = Math.max(1, ...forecast);
+  const render = () => {
+    const done = getDone(), total = [...overdue, ...dueSoon].reduce((t, l) => t + amt(l), 0), pend = [...overdue, ...dueSoon].filter(l => !done.includes(l.id)).length;
+    main.innerHTML = '<div class="bank-page-head"><div><div class="eyebrow">COLLECTIONS DESK</div><h1>Who to collect from today</h1><p class="page-subtitle">Overdue borrowers and dues in the next 3 days, with ready-to-send messages. Nothing here changes your records.</p></div></div>' +
+      '<div class="kpis">' + kpi('To collect', rs(total), overdue.length + ' overdue · ' + dueSoon.length + ' due soon') + kpi('Still to contact', String(pend), (overdue.length + dueSoon.length - pend) + ' marked done today') + kpi('Overdue', rs(overdue.reduce((t, l) => t + amt(l), 0)), overdue.length + ' borrower(s)', 'due') + kpi('Next 6 months', rs(forecast.reduce((a, b) => a + b, 0)), 'Estimated interest at current rates', 'rev') + '</div>' +
+      '<div class="card collect-tools"><label>Message tone<select id="tone"><option value="friendly">Friendly reminder</option><option value="firm">Firm reminder</option><option value="final">Final reminder</option></select></label><span class="hint">Pick a tone, then tap WhatsApp or Copy. "Done" marks are saved on this device for today only.</span></div>' +
+      '<div class="section-title"><h2>Overdue now</h2><span class="hint">Most days late first</span></div><div class="card collect-list">' + (overdue.map(row).join('') || '<div class="panel-empty">No overdue borrowers. Well done.</div>') + '</div>' +
+      '<div class="section-title"><h2>Due in the next 3 days</h2></div><div class="card collect-list">' + (dueSoon.map(row).join('') || '<div class="panel-empty">Nothing due in the next 3 days.</div>') + '</div>' +
+      '<div class="section-title"><h2>Interest forecast</h2><span class="hint">Estimate from current rates and loan tenure, before late interest</span></div><div class="card forecast">' + months.map((m, n) => '<div class="forecast-col"><b>' + rs(forecast[n]) + '</b><div class="forecast-bar"><i style="height:' + Math.max(4, Math.round(forecast[n] * 100 / fmax)) + '%"></i></div><small>' + monthName(m) + '</small></div>').join('') + '</div>' +
+      '<div class="section-title"><h2>Borrower ratings</h2></div><div class="card rating-key"><span><i class="rate rate-a">A</i> On time</span><span><i class="rate rate-b">B</i> 1–7 days late</span><span><i class="rate rate-c">C</i> 8–30 days late</span><span><i class="rate rate-d">D</i> Over 30 days late</span></div>';
+    $('#tone').value = tone; $('#tone').onchange = e => { tone = e.target.value; render(); };
+    main.querySelectorAll('[data-copy]').forEach(b => b.onclick = async () => { const l = loans.find(x => x.id === Number(b.dataset.copy)); try { await navigator.clipboard.writeText(message(l)); toast('Message copied'); } catch { toast('Copy not allowed here'); } });
+    main.querySelectorAll('[data-done]').forEach(b => b.onclick = () => { const id = Number(b.dataset.done), cur = getDone(); setDone(cur.includes(id) ? cur.filter(x => x !== id) : [...cur, id]); render(); });
+  };
+  render();
+}
+
+// ---------- Loan calculator: quote a borrower before lending (nothing is saved) ----------
+async function calculatorPage(main) {
+  main.innerHTML = '<div class="bank-page-head"><div><div class="eyebrow">QUOTE A LOAN</div><h1>Loan calculator</h1><p class="page-subtitle">Work out interest before you lend. Nothing is saved or recorded.</p></div></div>' +
+    '<div class="calc-grid"><div class="card"><div class="fields"><label>Principal (₹)<input id="cPrincipal" type="number" min="0" step="1" value="50000" inputmode="decimal"></label><label>Interest rate (%)<input id="cRate" type="number" min="0" step="0.01" value="3" inputmode="decimal"></label>' +
+    '<label>Rate is per<select id="cPer"><option value="month">Month</option><option value="year">Year</option></select></label><label>Period (months)<input id="cMonths" type="number" min="1" step="1" value="12" inputmode="numeric"></label>' +
+    '<label class="wide">Interest method<select id="cMethod"><option value="flat">Flat · interest on the full principal every month</option><option value="reducing">Reducing · interest on the balance, principal repaid in equal parts</option><option value="emi">EMI · equal monthly instalments on the reducing balance</option></select></label></div></div>' +
+    '<div><div class="kpis" id="cOut"></div><div class="card"><div class="table scroll" id="cTable"></div></div></div></div>';
+  const calc = () => {
+    const P = Number($('#cPrincipal').value) || 0, n = Math.max(1, Math.round(Number($('#cMonths').value) || 1)), r = (Number($('#cRate').value) || 0) / 100 / ($('#cPer').value === 'year' ? 12 : 1), m = $('#cMethod').value;
+    let bal = P, rows = [], paidI = 0;
+    const emi = r ? P * r * Math.pow(1 + r, n) / (Math.pow(1 + r, n) - 1) : P / n;
+    for (let i = 1; i <= n; i++) {
+      const interest = m === 'flat' ? P * r : bal * r;
+      const principal = m === 'emi' ? emi - interest : m === 'reducing' ? P / n : (i === n ? P : 0);
+      bal = Math.max(0, bal - principal); paidI += interest;
+      rows.push({i, interest, principal, total: interest + principal, bal});
+    }
+    const total = P + paidI;
+    $('#cOut').innerHTML = kpi('First month', rs(Math.round((rows[0]?.total || 0) * 100)), m === 'flat' ? 'Interest only until the last month' : 'Interest + principal') + kpi('Total interest', rs(Math.round(paidI * 100)), n + ' months', 'rev') + kpi('Total to receive', rs(Math.round(total * 100)), 'Principal + interest') + kpi('Effective yearly rate', P ? (paidI * 100 / P * 12 / n).toFixed(1) + '%' : '0%', 'On the original principal');
+    $('#cTable').innerHTML = '<table><thead><tr><th>Month</th><th class="num">Interest</th><th class="num">Principal</th><th class="num">Payment</th><th class="num">Balance</th></tr></thead><tbody>' + rows.map(x => '<tr><td>' + x.i + '</td><td class="num">' + rs(Math.round(x.interest * 100)) + '</td><td class="num">' + rs(Math.round(x.principal * 100)) + '</td><td class="num"><b>' + rs(Math.round(x.total * 100)) + '</b></td><td class="num">' + rs(Math.round(x.bal * 100)) + '</td></tr>').join('') + '</tbody></table>';
+  };
+  main.querySelectorAll('input,select').forEach(el => el.oninput = calc); calc();
 }
 
 async function bankToolsPage(main) {
