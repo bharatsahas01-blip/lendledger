@@ -51,6 +51,13 @@ CREATE TABLE IF NOT EXISTS finance_inflows(
  investment INTEGER NOT NULL DEFAULT 0, savings INTEGER NOT NULL DEFAULT 0, personal INTEGER NOT NULL DEFAULT 0, note TEXT NOT NULL DEFAULT '');
 CREATE INDEX IF NOT EXISTS ix_daily_tx_user_date ON daily_transactions(user_id,date,id);
 CREATE INDEX IF NOT EXISTS ix_loans_user ON loans(user_id);
+CREATE TABLE IF NOT EXISTS borrower_kyc(
+ id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+ loan_id INTEGER NOT NULL REFERENCES loans(id) ON DELETE CASCADE,
+ identity_status TEXT NOT NULL DEFAULT 'Pending', address_status TEXT NOT NULL DEFAULT 'Pending',
+ pan_status TEXT NOT NULL DEFAULT 'Pending', guarantor_status TEXT NOT NULL DEFAULT 'Not applicable',
+ notes TEXT NOT NULL DEFAULT '', updated TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, UNIQUE(user_id,loan_id));
+
 CREATE INDEX IF NOT EXISTS ix_pay_loan ON payments(loan_id);
 CREATE TABLE IF NOT EXISTS money_allocations(
  id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -111,6 +118,13 @@ CREATE TABLE IF NOT EXISTS finance_inflows(
  investment BIGINT NOT NULL DEFAULT 0, savings BIGINT NOT NULL DEFAULT 0, personal BIGINT NOT NULL DEFAULT 0, note TEXT NOT NULL DEFAULT '');
 CREATE INDEX IF NOT EXISTS ix_daily_tx_user_date ON daily_transactions(user_id,date,id);
 CREATE INDEX IF NOT EXISTS ix_loans_user ON loans(user_id);
+CREATE TABLE IF NOT EXISTS borrower_kyc(
+ id BIGSERIAL PRIMARY KEY, user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+ loan_id BIGINT NOT NULL REFERENCES loans(id) ON DELETE CASCADE,
+ identity_status TEXT NOT NULL DEFAULT 'Pending', address_status TEXT NOT NULL DEFAULT 'Pending',
+ pan_status TEXT NOT NULL DEFAULT 'Pending', guarantor_status TEXT NOT NULL DEFAULT 'Not applicable',
+ notes TEXT NOT NULL DEFAULT '', updated TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP::text), UNIQUE(user_id,loan_id));
+
 CREATE INDEX IF NOT EXISTS ix_pay_loan ON payments(loan_id);
 CREATE TABLE IF NOT EXISTS money_allocations(
  id BIGSERIAL PRIMARY KEY, user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
