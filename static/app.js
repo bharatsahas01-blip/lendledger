@@ -398,7 +398,7 @@ function overview(main) {
       b.textContent = (view === 'paid' ? 'Paid' : 'Pending') + ' (' + lists[view].length + ')';
       b.setAttribute('aria-pressed', String(view === interestView));
     });
-    const status = x => x.expected <= x.collected ? ['Current','Paid in full'] : x.collected > 0 ? ['SMA-0','Part paid'] : ['SMA-2','Not paid'];
+    const status = x => x.expected <= x.collected ? ['Current','Paid in full'] : x.collected > 0 ? ['SMA-0','Part paid'] : (x.due_date && x.due_date > data.today ? ['Current','Due later'] : ['SMA-2','Not paid']);
     $('#interestCollectionRows').innerHTML = lists[interestView].map(x=>'<tr><td><a href="#loan/'+x.id+'"><b>'+esc(x.name)+'</b></a><small>'+esc(x.phone||'')+'</small></td><td>'+esc(x.code)+'</td><td class="num">'+rs(x.expected)+'</td><td class="num">'+rs(x.collected)+'</td><td class="num">'+(x.shortfall > 0 ? '<b class="interest-shortfall">'+rs(x.shortfall)+'</b>' : rs(0))+'</td><td><span class="tag '+status(x)[0]+'">'+status(x)[1]+'</span></td></tr>').join('') || '<tr><td colspan="6" class="interest-no-offenders">'+(paidView ? 'No interest has been collected for this month yet.' : 'No borrowers are below expected interest for this month.')+'</td></tr>';
   };
   interestToggle.onclick = () => {
