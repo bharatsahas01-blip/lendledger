@@ -566,6 +566,45 @@ async function api(req, method, url, body, headers) {
     await log(uid, 'Cash inflow deleted', financeInflow[1]);
     return { ok: true };
   }
+  if (is('GET', '/api/banking-tools')) {
+    const receipts = await all("SELECT p.id,p.date,p.amount,p.kind,p.mode,p.bank_name,p.note,l.id AS loan_id,l.code,l.name,l.phone FROM payments p JOIN loans l ON l.id=p.loan_id WHERE l.user_id=? ORDER BY p.date DESC,p.id DESC LIMIT 100", uid);
+    const reconciliations = await all("SELECT id,bank_name,date,statement_balance,ledger_balance,difference,note,created FROM bank_reconciliations WHERE user_id=? ORDER BY date DESC,id DESC LIMIT 100", uid);
+    return { receipts, reconciliations };
+  }
+  if (is('POST', '/api/bank-transfer')) {
+    const from = choice(body, 'from_bank', ['SBI','KOTAK','ICICI','AXIS','CASH']);
+    const to = choice(body, 'to_bank', ['SBI','KOTAK','ICICI','AXIS','CASH']);
+    if (from === to) throw bad('Choose two different bank accounts.');
+    const amount = money(body, 'amount', 'Transfer amount');
+    const date = day(body.date, 'Transfer date');
+    if (date < BANK_LEDGER_START_DATE) throw bad('Transfers must be dated on or after ' + BANK_LEDGER_START_DATE + '.');
+    const note = text(body, 'note', 160);
+    await requireBankFunds(uid, from, amount, 'This transfer');
+    const ref = 'TRF-' + crypto.randomBytes(5).toString('hex').toUpperCase();
+    await run('INSERT INTO daily_transactions(user_id,date,name,phone,amount,type,bank_id,bank_name,baseline_balance,category,note) VALUES(?,?,?,?,?,?,?,?,?,?,?) RETURNING id',
+      uid,date,'Transfer to '+to,'',amount,'debit',null,from,0,'Transfer',ref+(note?' · '+note:''));
+    await run('INSERT INTO daily_transactions(user_id,date,name,phone,amount,type,bank_id,bank_name,baseline_balance,category,note) VALUES(?,?,?,?,?,?,?,?,?,?,?) RETURNING id',
+      uid,date,'Transfer from '+from,'',amount,'credit',null,to,0,'Transfer',ref+(note?' · '+note:''));
+    await log(uid,'Inter-bank transfer',ref+' · '+from+' → '+to+' · Rs '+(amount/100).toFixed(2));
+    return {ok:true,reference:ref};
+  }
+  if (is('POST', '/api/bank-reconciliation')) {
+    const bank_name = choice(body, 'bank_name', ['SBI','KOTAK','ICICI','AXIS','CASH']);
+    const date = day(body.date, 'Statement date');
+    const statement_balance = money(body, 'statement_balance', 'Statement closing balance', 0);
+    const note = text(body, 'note', 200);
+    const snapshot = await all('SELECT id,bank_name,saving_type,baseline_balance,total_disbursed,total_recovered FROM finance_banks WHERE user_id=?', uid);
+    const daily = await all("SELECT amount,type FROM daily_transactions WHERE user_id=? AND date>=? AND UPPER(COALESCE(NULLIF(bank_name,''),'CASH'))=? AND date<=?", uid, BANK_LEDGER_START_DATE, bank_name, date);
+    const baselineRows = snapshot.filter(x=>String(x.bank_name||'').toUpperCase()===bank_name);
+    const base = Number((baselineRows.find(x=>!String(x.saving_type||'').trim())||baselineRows[0])?.baseline_balance||0);
+    const pays = await all("SELECT p.amount FROM payments p JOIN loans l ON l.id=p.loan_id WHERE l.user_id=? AND p.date>=? AND p.date<=? AND UPPER(COALESCE(NULLIF(p.bank_name,''),l.bank_name,'CASH'))=?", uid,BANK_LEDGER_START_DATE,date,bank_name);
+    const lendPays = await all("SELECT p.amount FROM money_allocation_payments p JOIN money_allocations a ON a.id=p.allocation_id AND a.user_id=p.user_id WHERE p.user_id=? AND p.date>=? AND p.date<=? AND a.money_type='Lend' AND UPPER(COALESCE(NULLIF(p.bank_name,''),a.bank_name,'CASH'))=?",uid,BANK_LEDGER_START_DATE,date,bank_name);
+    const ledger_balance = base + daily.reduce((s,x)=>s+(x.type==='credit'?1:-1)*Number(x.amount),0) + pays.reduce((s,x)=>s+Number(x.amount),0) + lendPays.reduce((s,x)=>s+Number(x.amount),0);
+    const difference = statement_balance - ledger_balance;
+    const result = await run('INSERT INTO bank_reconciliations(user_id,bank_name,date,statement_balance,ledger_balance,difference,note) VALUES(?,?,?,?,?,?,?) RETURNING id',uid,bank_name,date,statement_balance,ledger_balance,difference,note);
+    await log(uid,'Bank reconciliation saved',bank_name+' · '+date+' · difference Rs '+(difference/100).toFixed(2));
+    return {id:Number(result.lastInsertRowid),ledger_balance,difference};
+  }
   if (is('GET', '/api/activity')) return await all('SELECT at,action,detail FROM audit WHERE user_id=? ORDER BY at DESC,id DESC LIMIT 250', uid);
   if (is('GET', '/api/daily-transactions')) {
     return await all("SELECT t.id,t.date,t.name,t.phone,t.amount,t.type,t.bank_id,COALESCE(NULLIF(t.bank_name,''),b.bank_name,'') AS bank_name,COALESCE(t.baseline_balance,0) AS baseline_balance,t.category,t.note,b.saving_type FROM daily_transactions t LEFT JOIN finance_banks b ON b.id=t.bank_id AND b.user_id=t.user_id WHERE t.user_id=? ORDER BY t.date DESC,t.id DESC", uid);
