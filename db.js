@@ -58,11 +58,6 @@ CREATE TABLE IF NOT EXISTS money_allocations(
  date TEXT NOT NULL, bank_name TEXT NOT NULL, money_type TEXT NOT NULL CHECK(money_type IN ('Lend','Saving')), transaction_type TEXT NOT NULL DEFAULT 'debit' CHECK(transaction_type IN ('credit','debit')));
 CREATE INDEX IF NOT EXISTS ix_money_allocations_user ON money_allocations(user_id,date,id);
  CREATE TABLE IF NOT EXISTS bank_reconciliations(
-  id BIGSERIAL PRIMARY KEY, user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  bank_name TEXT NOT NULL, date TEXT NOT NULL, statement_balance BIGINT NOT NULL,
-  ledger_balance BIGINT NOT NULL, difference BIGINT NOT NULL, note TEXT NOT NULL DEFAULT '',
-  created TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP::text));
- CREATE TABLE IF NOT EXISTS bank_reconciliations(
   id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   bank_name TEXT NOT NULL, date TEXT NOT NULL, statement_balance INTEGER NOT NULL,
   ledger_balance INTEGER NOT NULL, difference INTEGER NOT NULL, note TEXT NOT NULL DEFAULT '',
