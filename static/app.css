@@ -545,3 +545,30 @@ th{font-size:11px;letter-spacing:.08em}
 .acct-card{min-height:128px;padding:14px 16px;border-radius:14px;gap:8px}
 .acct-bal{font-size:23px}
 .acct-top{font-size:14px}
+
+
+/* Compact, non-horizontal-scrolling collection widget on phones */
+@media(max-width:600px){
+  html,body{max-width:100%;overflow-x:hidden}
+  #interestCollectionDetail{padding:12px}
+  #interestCollectionDetail .interest-collection-detail-head{align-items:stretch}
+  #interestCollectionDetail .interest-collection-detail-head label{width:100%;min-width:0}
+  #interestCollectionDetail .interest-collection-detail-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+  #interestCollectionDetail .interest-collection-detail-summary span{min-width:0;padding:8px;font-size:11px}
+  #interestCollectionDetail .interest-tabs{display:flex;width:100%}
+  #interestCollectionDetail .interest-tabs button{flex:1;min-width:0;padding:9px 6px}
+  #interestCollectionDetail .table{max-height:none;overflow:visible;border:0;background:transparent}
+  #interestCollectionDetail table,#interestCollectionDetail tbody{display:block;width:100%}
+  #interestCollectionDetail thead{display:none}
+  #interestCollectionDetail tbody tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 12px;margin:0 0 9px;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--card)}
+  #interestCollectionDetail tbody td{display:flex;min-width:0;flex-direction:column;gap:2px;padding:5px 2px;border:0;text-align:left!important;white-space:normal;overflow-wrap:anywhere;font-size:12px}
+  #interestCollectionDetail tbody td:first-child{grid-column:1/-1}
+  #interestCollectionDetail tbody td:nth-child(1)::before{content:"Borrower"}
+  #interestCollectionDetail tbody td:nth-child(2)::before{content:"Loan ID"}
+  #interestCollectionDetail tbody td:nth-child(3)::before{content:"Expected"}
+  #interestCollectionDetail tbody td:nth-child(4)::before{content:"Collected"}
+  #interestCollectionDetail tbody td:nth-child(5)::before{content:"Pending"}
+  #interestCollectionDetail tbody td:nth-child(6)::before{content:"Status"}
+  #interestCollectionDetail tbody td::before{color:var(--muted);font-size:10px;font-weight:700;letter-spacing:.04em;text-transform:uppercase}
+  #interestCollectionDetail tbody td small{font-size:11px}
+}
