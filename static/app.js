@@ -131,6 +131,7 @@ async function start() {
 const route = safely(async () => {
   if (!me) return;
   if (location.hash === '#bank-portfolio') { location.hash = '#eod'; return; }
+  root.classList.remove('more-open');
   const [page, id] = location.hash.slice(1).split('/');
   const current = ['borrowers', 'lending', 'loan', 'activity', 'daily-transactions', 'finance', 'bank-portfolio', 'statements', 'bank-tools', 'account', 'follow-ups', 'eod'].includes(page) ? page : 'overview';
   const navItems = [['overview', 'Dashboard'], ['eod', 'Accounts'], ['statements', 'Statements'], ['bank-tools', 'Bank tools'], ['borrowers', 'Loans'], ['lending', 'Lending'], ['follow-ups', 'Reminders'], ['activity', 'Activity log'], ['account', 'Profile & security']];
@@ -192,6 +193,12 @@ const route = safely(async () => {
     mobileToggle.textContent = open ? '×' : '☰';
   };
   document.querySelectorAll('.sfdc-nav a').forEach(a => { a.title = a.textContent.trim(); });
+  const nav = $('.sfdc-nav'), more = document.createElement('button');
+  more.type = 'button'; more.className = 'nav-more'; more.id = 'moreNav'; more.setAttribute('aria-expanded', 'false');
+  more.innerHTML = '<span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></span><span>More</span>';
+  more.onclick = e => { e.stopPropagation(); more.setAttribute('aria-expanded', String(root.classList.toggle('more-open'))); };
+  nav.append(more);
+  nav.addEventListener('click', e => { if (e.target.closest('a')) root.classList.remove('more-open'); });
   const syncSidebar = collapsed => {
     sidebarToggle.setAttribute('aria-label', collapsed ? 'Expand sidebar' : 'Collapse sidebar');
     sidebarToggle.setAttribute('aria-expanded', String(!collapsed));
@@ -363,7 +370,7 @@ function overview(main) {
           <label>Month <select id="interestCollectionMonth">${interestMonths.slice().reverse().map(m=>'<option value="'+m.month+'" '+(m.month===selectedInterestMonth.month?'selected':'')+'>'+esc(monthName(m.month))+'</option>').join('')}</select></label>
         </div>
         <div class="interest-collection-detail-summary" id="interestCollectionTotals"></div>
-        <div class="interest-tabs" role="group" aria-label="Borrower list"><button type="button" data-interest-view="pending"></button><button type="button" data-interest-view="paid"></button></div>
+        <div class="interest-tabs" role="group" aria-label="Borrower list"><button type="button" data-interest-view="pending"></button><button type="button" data-interest-view="paid"></button><button type="button" data-interest-view="upcoming"></button></div>
         <div class="table scroll"><table><thead><tr><th>Borrower</th><th>Loan ID</th><th class="num">Expected</th><th class="num">Collected</th><th class="num">Pending</th><th>Status</th></tr></thead><tbody id="interestCollectionRows"></tbody></table></div>
       </div>
     </section>
@@ -389,17 +396,23 @@ function overview(main) {
     const loans = m.loans || [];
     const lists = {
       pending: loans.filter(x => x.expected > x.collected).sort((a,b)=>b.shortfall-a.shortfall || a.name.localeCompare(b.name)),
-      paid: loans.filter(x => x.collected > 0).sort((a,b)=>b.collected-a.collected || a.name.localeCompare(b.name))
+      paid: loans.filter(x => x.collected > 0).sort((a,b)=>b.collected-a.collected || a.name.localeCompare(b.name)),
+      // Active loans with no interest due or received yet this month (first charge still ahead). Display only.
+      upcoming: (data.loans || []).filter(l => l.status !== 'Closed' && String(l.start).slice(0, 7) <= m.month && !loans.some(x => x.id === l.id)).sort((a,b)=>String(a.next_date||'9').localeCompare(b.next_date||'9') || a.name.localeCompare(b.name))
     };
-    const paidView = interestView === 'paid';
-    $('#interestListTitle').textContent = paidView ? 'Who has paid' : 'Monthly interest shortfall';
-    $('#interestListNote').textContent = paidView ? 'Borrowers who paid any interest in the selected month, in full or in part' : 'Borrowers who paid less than the interest expected for the selected month';
+    const paidView = interestView === 'paid', upcomingView = interestView === 'upcoming';
+    $('#interestListTitle').textContent = upcomingView ? 'Interest not yet due' : paidView ? 'Who has paid' : 'Monthly interest shortfall';
+    $('#interestListNote').textContent = upcomingView ? 'Active loans whose next interest is still ahead, so they are not counted as pending yet' : paidView ? 'Borrowers who paid any interest in the selected month, in full or in part' : 'Borrowers who paid less than the interest expected for the selected month';
     document.querySelectorAll('[data-interest-view]').forEach(b => {
       const view = b.dataset.interestView;
-      b.textContent = (view === 'paid' ? 'Paid' : 'Pending') + ' (' + lists[view].length + ')';
+      b.textContent = (view === 'paid' ? 'Paid' : view === 'upcoming' ? 'Not yet due' : 'Pending') + ' (' + lists[view].length + ')';
       b.setAttribute('aria-pressed', String(view === interestView));
     });
     const status = x => x.expected <= x.collected ? ['Current','Paid in full'] : x.collected > 0 ? ['SMA-0','Part paid'] : (x.due_date && x.due_date > data.today ? ['Current','Due later'] : ['SMA-2','Not paid']);
+    if (upcomingView) {
+      $('#interestCollectionRows').innerHTML = lists.upcoming.map(l => '<tr><td><a href="#loan/'+l.id+'"><b>'+esc(l.name)+'</b></a><small>'+esc(l.phone||'')+'</small></td><td>'+esc(l.code)+'</td><td class="num">'+rs(l.next_amount || monthlyInterestEstimate(l))+'</td><td class="num">'+rs(0)+'</td><td class="num">—</td><td><span class="tag SMA-0">Due '+(l.next_date ? dt(l.next_date) : 'later')+'</span></td></tr>').join('') || '<tr><td colspan="6" class="interest-no-offenders">Every active loan already has interest due or received for this month.</td></tr>';
+      return;
+    }
     $('#interestCollectionRows').innerHTML = lists[interestView].map(x=>'<tr><td><a href="#loan/'+x.id+'"><b>'+esc(x.name)+'</b></a><small>'+esc(x.phone||'')+'</small></td><td>'+esc(x.code)+'</td><td class="num">'+rs(x.expected)+'</td><td class="num">'+rs(x.collected)+'</td><td class="num">'+(x.shortfall > 0 ? '<b class="interest-shortfall">'+rs(x.shortfall)+'</b>' : rs(0))+'</td><td><span class="tag '+status(x)[0]+'">'+status(x)[1]+'</span></td></tr>').join('') || '<tr><td colspan="6" class="interest-no-offenders">'+(paidView ? 'No interest has been collected for this month yet.' : 'No borrowers are below expected interest for this month.')+'</td></tr>';
   };
   interestToggle.onclick = () => {
@@ -882,7 +895,8 @@ let eodTimer = null;
 async function eodPage(main) {
   let overview = await call('finance-overview');
   let accounts = overview.accounts || [];
-  const recent = (await call('daily-transactions')).sort((a, b) => String(b.date).localeCompare(a.date) || b.id - a.id).slice(0, 25);
+  let allTx = (await call('daily-transactions')).sort((a, b) => String(b.date).localeCompare(a.date) || b.id - a.id);
+  const recent = allTx.slice(0, 25);
   let loans = data.loans || [], allocs = data.allocations || [];
   const left = l => Math.max(0, Number(l.outstanding ?? l.principal));
   const byType = t => loans.filter(l => (l.money_type || 'Interest') === t).reduce((a, l) => a + left(l), 0);
@@ -904,6 +918,8 @@ async function eodPage(main) {
     <div class="quick-actions" role="group" aria-label="Quick actions"><a class="qa" href="#eod-tx" id="qaTx"><span>＋</span>Add transaction</a><button type="button" class="qa" id="qaLoan"><span>₹</span>New loan</button><a class="qa" href="#borrowers"><span>⇄</span>Record payment</a><button type="button" class="qa" id="qaMini"><span>≡</span>Mini statement</button><a class="qa" href="#statements"><span>⭳</span>Statements</a><a class="qa" href="#follow-ups"><span>⏰</span>Reminders</a></div>
     <div class="section-title"><h2>My accounts</h2><span class="hint">Hover a card for the bank summary · click for full details · <b id="liveStamp">live</b></span></div>
     <div class="acct-cards" id="acctCards"></div>
+    <div class="section-title"><h2>Insights &amp; alerts</h2><span class="hint">Upcoming collections · spending analysis · low-balance alerts</span></div>
+    <div class="insight-grid" id="acctInsights"></div>
     <div class="kpis eod-action-kpis">
       <button type="button" class="metric-card eod-detail-card" id="eodPrincipalCard"><span class="metric-label">Principal yet to receive</span><b data-k="principal">${rs(principalDue)}</b><small>Outstanding on interest loans</small></button>
       <button type="button" class="metric-card eod-detail-card" id="eodLendCard"><span class="metric-label">Lend amount due</span><b data-k="lend">${rs(lendDue)}</b><small>Click to see who paid and who has pending dues</small></button>
@@ -1005,11 +1021,37 @@ async function eodPage(main) {
       '<h3 style="margin:18px 0 8px">Interest earned by loan</h3>' + tbl(loanIds, ['Borrower', 'Loan ID', 'Principal outstanding', 'Interest received in ' + esc(bank), 'Interest due'], l => { const loan = loans.find(v => Number(v.id) === Number(l.loan_id)); const got = x.interestPayments.filter(q => Number(q.loan_id) === Number(l.loan_id)).reduce((t, q) => t + num(q.amount), 0); return '<tr><td><b>' + esc(l.name) + '</b></td><td>' + esc(l.code) + '</td><td class="num">' + rs(loan?.outstanding || 0) + '</td><td class="num">' + rs(got) + '</td><td class="num">' + rs(loan?.interest_due || 0) + '</td></tr>'; }, 'No interest payments have been received into this bank.');
     hideTip(); modal(bank + ' · account details', body, 'Close', async () => dlg.close());
   };
+  // ---- bank-style insights: upcoming collections, spending analysis, low-balance alerts (read-only) ----
+  const minBal = () => { try { return JSON.parse(localStorage.getItem('ll-minbal') || '{}') || {}; } catch { return {}; } };
+  const setMinBal = (bank, rupees) => { try { const m = minBal(); if (rupees > 0) m[bank] = Math.round(rupees * 100); else delete m[bank]; localStorage.setItem('ll-minbal', JSON.stringify(m)); } catch {} };
+  const NON_SPEND = ['Lend', 'Transfer', 'Savings / RD', 'Cash withdrawal', 'EMI / Loan repayment'];
+  const renderInsights = () => {
+    const box = $('#acctInsights'); if (!box) return;
+    const nowDay = data.today, horizon = new Date(Date.parse(nowDay) + 30 * 864e5).toISOString().slice(0, 10);
+    const due = loans.filter(l => l.status !== 'Closed' && l.next_date && l.next_date <= horizon).sort((a, b) => String(a.next_date).localeCompare(b.next_date));
+    const dueTotal = due.reduce((t, l) => t + num(l.next_amount), 0);
+    const ym = nowDay.slice(0, 7), prev = new Date(Date.UTC(+ym.slice(0, 4), +ym.slice(5) - 2, 1)).toISOString().slice(0, 7);
+    const spend = m => allTx.filter(x => x.type === 'debit' && String(x.date).slice(0, 7) === m && !NON_SPEND.includes(x.category));
+    const cur = spend(ym), last = spend(prev), curTotal = cur.reduce((t, x) => t + num(x.amount), 0), lastTotal = last.reduce((t, x) => t + num(x.amount), 0);
+    const byCat = {}; cur.forEach(x => { byCat[x.category || 'Other'] = (byCat[x.category || 'Other'] || 0) + num(x.amount); });
+    const cats = Object.entries(byCat).sort((a, b) => b[1] - a[1]).slice(0, 5), top = cats.length ? cats[0][1] : 1;
+    const credits = allTx.filter(x => x.type === 'credit' && String(x.date).slice(0, 7) === ym).reduce((t, x) => t + num(x.amount), 0);
+    const mins = minBal();
+    box.innerHTML =
+      '<section class="bank-panel insight"><div class="panel-heading"><div><h3>Upcoming collections</h3><p>Next 30 days · ' + rs(dueTotal) + ' expected</p></div><span class="panel-period">' + due.length + ' DUE</span></div>' +
+        (due.slice(0, 6).map(l => '<a class="account-row" href="#loan/' + l.id + '"><span class="account-avatar">' + esc((l.name || '?').slice(0, 1).toUpperCase()) + '</span><span class="account-details"><b>' + esc(l.name) + '</b><small>' + esc(l.code) + ' · ' + (l.next_date < nowDay ? 'overdue since ' : 'due ') + dt(l.next_date) + '</small></span><span class="account-balance"><b>' + rs(num(l.next_amount)) + '</b><small>' + (l.next_date < nowDay ? 'overdue' : 'upcoming') + '</small></span><span class="account-chevron">›</span></a>').join('') || '<div class="panel-empty">Nothing falls due in the next 30 days.</div>') + '</section>' +
+      '<section class="bank-panel insight"><div class="panel-heading"><div><h3>Spending this month</h3><p>' + rs(curTotal) + ' spent · ' + rs(credits) + ' received</p></div><span class="panel-period">' + (lastTotal ? (curTotal >= lastTotal ? '▲ ' : '▼ ') + Math.abs(Math.round((curTotal - lastTotal) * 100 / lastTotal)) + '% VS LAST' : 'THIS MONTH') + '</span></div>' +
+        (cats.map(([k, v]) => '<div class="spend-row"><span>' + esc(k) + '</span><div class="spend-bar"><i style="width:' + Math.max(4, Math.round(v * 100 / top)) + '%"></i></div><b>' + rs(v) + '</b></div>').join('') || '<div class="panel-empty">No spending recorded this month. Lending, transfers and savings are not counted as spending.</div>') + '</section>' +
+      '<section class="bank-panel insight"><div class="panel-heading"><div><h3>Low-balance alerts</h3><p>Warn me when an account drops below</p></div><span class="panel-period">THIS DEVICE</span></div>' +
+        banks.map(b => { const n = up(b.bank_name), min = mins[n] || 0, low = min > 0 && num(b.live_balance) < min;
+          return '<label class="alert-row' + (low ? ' low' : '') + '"><span><b>' + esc(n) + '</b><small>' + (low ? 'Low · ' : '') + rs(num(b.live_balance)) + '</small></span><input type="number" min="0" step="1" inputmode="numeric" placeholder="Minimum ₹" value="' + (min ? min / 100 : '') + '" data-minbal="' + esc(n) + '" aria-label="Minimum balance for ' + esc(n) + '"></label>'; }).join('') + '</section>';
+    box.querySelectorAll('[data-minbal]').forEach(inp => inp.onchange = () => { setMinBal(inp.dataset.minbal, Number(inp.value)); renderAccounts(); renderInsights(); });
+  };
   const renderAccounts = () => {
     const box = $('#acctCards'); if (!box) return;
     const cardOrder = [...new Set([...order, ...banks.map(b => up(b.bank_name))])];
-    box.innerHTML = cardOrder.map((name, n) => { const x = bankMetrics(name);
-      return '<button type="button" class="acct-card t' + (n % 5) + '" data-acct="' + esc(name) + '"><span class="acct-top"><b>' + esc(name) + '</b><i class="acct-chip" aria-hidden="true"></i></span><span class="acct-label">Available balance</span><span class="acct-bal">' + rs(x.live) + '</span><span class="acct-foot"><span>•••• ' + esc(name.slice(0, 4)) + '</span><span>Portfolio ' + rs(x.total) + '</span></span></button>'; }).join('');
+    box.innerHTML = cardOrder.map((name, n) => { const x = bankMetrics(name); const min = minBal()[name] || 0; const low = min > 0 && x.live < min;
+      return '<button type="button" class="acct-card t' + (n % 5) + (low ? ' low' : '') + '" data-acct="' + esc(name) + '"><span class="acct-top"><b>' + esc(name) + '</b><i class="acct-chip" aria-hidden="true"></i></span><span class="acct-label">' + (low ? '⚠ Low balance' : 'Available balance') + '</span><span class="acct-bal">' + rs(x.live) + '</span><span class="acct-foot"><span>•••• ' + esc(name.slice(0, 4)) + '</span><span>Portfolio ' + rs(x.total) + '</span></span></button>'; }).join('');
     box.querySelectorAll('[data-acct]').forEach(el => {
       const name = el.dataset.acct;
       el.onmouseenter = el.onfocus = () => showTip(el, bankMetrics(name));
@@ -1017,7 +1059,7 @@ async function eodPage(main) {
       el.onclick = () => openBankDetails(name);
     });
   };
-  renderAccounts();
+  renderAccounts(); renderInsights();
   $('#qaLoan').onclick = () => loanForm(null, 'Lend');
   $('#qaMini').onclick = () => {
     const all = accounts.flatMap(a => (a.transactions || []).map(t => ({...t, bank: a.bank_name}))).sort((p, q) => String(q.date).localeCompare(p.date)).slice(0, 10);
@@ -1026,17 +1068,17 @@ async function eodPage(main) {
   };
   $('#qaTx').onclick = e => { e.preventDefault(); $('#eod-tx').scrollIntoView({behavior: 'smooth', block: 'start'}); $('#eodTxForm [name=name]').focus({preventScroll: true}); };
   // ---- live refresh: any change made elsewhere updates the cards and totals without a reload ----
-  let signature = JSON.stringify([data.loans, data.allocations, overview.accounts, overview.interestPayments]);
+  let signature = JSON.stringify([data.loans, data.allocations, overview.accounts, overview.interestPayments, allTx.length]);
   const setK = (k, v) => { const el = main.querySelector('[data-k="' + k + '"]'); if (el) el.textContent = rs(v); };
   const alive = () => document.body.contains(main) && location.hash.slice(1).split('/')[0] === 'eod';
   const stop = () => { clearInterval(eodTimer); document.removeEventListener('visibilitychange', onVisible); tip.remove(); };
   const tick = async () => {
     if (!alive()) return stop(); if (document.hidden) return;
     try {
-      const [d, al, ov] = await Promise.all([call('dashboard'), call('money-allocations'), call('finance-overview')]);
-      const sig = JSON.stringify([d.loans, al, ov.accounts, ov.interestPayments]);
+      const [d, al, ov, tx] = await Promise.all([call('dashboard'), call('money-allocations'), call('finance-overview'), call('daily-transactions')]);
+      const sig = JSON.stringify([d.loans, al, ov.accounts, ov.interestPayments, tx.length]);
       if (sig === signature) return;
-      signature = sig; data = d; data.allocations = al; overview = ov; recompute(); hideTip(); renderAccounts();
+      signature = sig; data = d; data.allocations = al; overview = ov; allTx = tx; recompute(); hideTip(); renderAccounts(); renderInsights();
       setK('position', totalPosition); setK('principal', principalDue); setK('lend', lendDue); setK('savings', savings); setK('live', totalLive);
       const st = $('#liveStamp'); if (st) st.textContent = 'updated ' + new Date().toLocaleTimeString('en-IN', {hour: '2-digit', minute: '2-digit', second: '2-digit'});
     } catch {}
@@ -1140,3 +1182,18 @@ async function account(main) {
   }
 }
 fetch('/api/me').then(r => r.ok ? start() : showAuth());
+
+
+// Phones: give every table cell its column title so CSS can stack rows as compact cards (no sideways scrolling).
+(() => {
+  let queued = false;
+  const label = () => {
+    queued = false;
+    document.querySelectorAll('table').forEach(t => {
+      const heads = [...t.querySelectorAll('thead th')].map(h => h.textContent.replace(/[▲▼]/g, '').trim());
+      if (!heads.length) return;
+      t.querySelectorAll('tbody tr').forEach(tr => [...tr.children].forEach((td, i) => { if (td.tagName === 'TD' && !td.hasAttribute('data-label') && heads[i]) td.setAttribute('data-label', heads[i]); }));
+    });
+  };
+  new MutationObserver(() => { if (!queued) { queued = true; requestAnimationFrame(label); } }).observe(document.body, {childList: true, subtree: true});
+})();
