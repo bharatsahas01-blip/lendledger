@@ -804,10 +804,10 @@ async function bankToolsPage(main) {
   const [overview, toolsData] = await Promise.all([call('finance-overview'), call('banking-tools')]);
   const accounts = overview.accounts || [];
   const names = [...new Set([...['SBI','KOTAK','ICICI','AXIS','CASH'], ...accounts.map(a=>String(a.bank_name||'').toUpperCase())])];
-  const receipts = toolsData.receipts || [], recs = toolsData.reconciliations || [];
+  const receipts = toolsData.receipts || [];
   const opt = names.map(n=>'<option value="'+esc(n)+'">'+esc(n)+'</option>').join('');
   main.innerHTML = `
-    <div class="bank-page-head"><div><div class="eyebrow">BANKING WORKSPACE</div><h1>Bank tools</h1><p class="page-subtitle">Transfers, payment receipts and statement reconciliation. Each record stays within your account.</p></div></div>
+    <div class="bank-page-head"><div><div class="eyebrow">BANKING WORKSPACE</div><h1>Bank tools</h1><p class="page-subtitle">Move money between your accounts and print payment receipts. Each record stays within your account.</p></div></div>
     <div class="bank-tools-grid">
       <section class="card bank-tool-card"><h2>Inter-bank transfer</h2><p class="hint">Creates a matching debit and credit entry together. Both balances update from the same transfer.</p>
         <form id="transferForm" class="fields bank-tool-form"><div class="err" hidden></div>
@@ -816,16 +816,7 @@ async function bankToolsPage(main) {
           <label>Amount (₹)<input name="amount" type="number" min="0.01" step="0.01" required></label>
           <label>Date<input name="date" type="date" value="${today()}" min="2026-12-02" required></label>
           <label class="wide">Note<input name="note" maxlength="160" placeholder="Optional transfer reference"></label>
-          <div class="wide" id="transferBalance" aria-live="polite"></div><button class="btn">Transfer money</button>
-        </form>
-      </section>
-      <section class="card bank-tool-card"><h2>Bank reconciliation</h2><p class="hint">Compare the statement closing balance with the ledger. Saving a reconciliation never edits transactions or balances.</p>
-        <form id="reconcileForm" class="fields bank-tool-form"><div class="err" hidden></div>
-          <label>Bank<select name="bank_name" id="reconBank" required>${opt}</select></label>
-          <label>Statement date<input name="date" type="date" value="${today()}" required></label>
-          <label class="wide">Statement closing balance (₹)<input name="statement_balance" type="number" min="0" step="0.01" required></label>
-          <label class="wide">Note<input name="note" maxlength="200" placeholder="Optional"></label>
-          <div class="wide" id="reconLedger" aria-live="polite"></div><button class="btn">Compare & save</button>
+          <div class="wide transfer-balances" id="transferBalance" aria-live="polite"></div><button class="btn">Transfer money</button>
         </form>
       </section>
     </div>
@@ -834,17 +825,19 @@ async function bankToolsPage(main) {
       ${receipts.map(p=>'<tr><td><b>LL-RCP-'+p.id+'</b></td><td>'+dt(p.date)+'</td><td>'+esc(p.name)+'</td><td>'+esc(p.code)+'</td><td>'+esc(p.mode||'Cash')+'</td><td class="num">'+rs(p.amount)+'</td><td><button class="btn alt small" data-receipt="'+p.id+'">Print receipt</button></td></tr>').join('')||'<tr><td colspan="7">No borrower payments recorded yet.</td></tr>'}
       </tbody></table></div>
     </section>
-    <section class="card bank-tool-card"><div class="bank-tool-heading"><div><h2>Reconciliation history</h2><p class="hint">Saved comparisons, newest first.</p></div></div>
-      <div class="table scroll"><table><thead><tr><th>Date</th><th>Bank</th><th class="num">Statement</th><th class="num">Ledger</th><th class="num">Difference</th><th>Note</th></tr></thead><tbody>
-      ${recs.map(r=>'<tr><td>'+dt(r.date)+'</td><td><b>'+esc(r.bank_name)+'</b></td><td class="num">'+rs(r.statement_balance)+'</td><td class="num">'+rs(r.ledger_balance)+'</td><td class="num '+(Number(r.difference)===0?'bank-credit':'bank-debit')+'">'+rs(r.difference)+'</td><td>'+esc(r.note||'—')+'</td></tr>').join('')||'<tr><td colspan="6">No reconciliations saved yet.</td></tr>'}
-      </tbody></table></div>
-    </section>`;
+`;
   const balanceFor = name => Number(accounts.find(a=>String(a.bank_name).toUpperCase()===name)?.live_balance||0);
-  const updateTransfer = () => { const from=$('#transferFrom').value; $('#transferBalance').innerHTML='<small>Available in '+esc(from)+': <b>'+rs(balanceFor(from))+'</b></small>'; };
-  const updateRecon = () => { const name=$('#reconBank').value; $('#reconLedger').innerHTML='<small>Current ledger balance for '+esc(name)+': <b>'+rs(balanceFor(name))+'</b></small>'; };
-  $('#transferFrom').onchange=updateTransfer; $('#reconBank').onchange=updateRecon; updateTransfer(); updateRecon();
+  const updateTransfer = () => {
+    const from=$('#transferFrom').value, to=$('#transferTo').value, amt=Math.round(Number($('#transferForm [name=amount]').value||0)*100);
+    const fb=balanceFor(from), tb=balanceFor(to), same=from===to, over=amt>fb;
+    const tile=(role,name,bal,after,cls)=>'<div class="tb-tile '+cls+'"><small>'+role+' · '+esc(name)+'</small><b>'+rs(bal)+'</b><em>'+(amt>0&&!same?'After transfer: <b>'+rs(after)+'</b>':'Available balance')+'</em></div>';
+    $('#transferBalance').innerHTML=tile('From',from,fb,fb-amt,over&&!same?'warn':'')+'<span class="tb-arrow" aria-hidden="true">→</span>'+tile('To',to,tb,tb+amt,'')+
+      (same?'<p class="tb-note warn">Choose two different accounts.</p>':over&&amt>0?'<p class="tb-note warn">Amount is more than the available balance in '+esc(from)+'.</p>':'');
+  };
+  $('#transferFrom').onchange=$('#transferTo').onchange=updateTransfer; $('#transferForm [name=amount]').oninput=updateTransfer;
+  if($('#transferTo').value===$('#transferFrom').value && $('#transferTo').options.length>1) $('#transferTo').selectedIndex=1;
+  updateTransfer();
   submit($('#transferForm'),async f=>{if(f.from_bank===f.to_bank)throw new Error('Choose two different accounts.');const result=await call('bank-transfer','POST',f);toast('Transfer saved · '+result.reference);await bankToolsPage(main);});
-  submit($('#reconcileForm'),async f=>{const result=await call('bank-reconciliation','POST',f);toast('Reconciliation saved · difference '+rs(result.difference));await bankToolsPage(main);});
   document.querySelectorAll('[data-receipt]').forEach(btn=>btn.onclick=()=>{
     const p=receipts.find(x=>Number(x.id)===Number(btn.dataset.receipt)); if(!p)return;
     const html='<main class="receipt-print"><div class="eyebrow">LOAN LEDGER · PAYMENT RECEIPT</div><h1>Receipt LL-RCP-'+p.id+'</h1><hr><p><b>Received from:</b> '+esc(p.name)+'</p><p><b>Phone:</b> '+esc(p.phone||'—')+'</p><p><b>Loan ID:</b> '+esc(p.code)+'</p><p><b>Date:</b> '+dt(p.date)+'</p><p><b>Payment mode:</b> '+esc(p.mode||'Cash')+'</p><p><b>Bank:</b> '+esc(p.bank_name||'—')+'</p><h2>Amount received: '+rs(p.amount)+'</h2><p><b>Allocation:</b> '+esc(p.kind||'Payment')+'</p><p><b>Note:</b> '+esc(p.note||'—')+'</p><hr><p>Thank you. This is a computer-generated receipt.</p></main>';

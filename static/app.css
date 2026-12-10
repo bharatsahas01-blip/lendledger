@@ -685,3 +685,60 @@ th{font-size:11px;letter-spacing:.08em}
   /* keep each stacked loan row short: low-value columns stay on desktop and in the loan page */
   td[data-label="Collateral" i],td[data-label="Guarantor" i],td[data-label="Start date" i],td[data-label="Next follow-up" i],td[data-label^="Interest cover" i]{display:none}
 }
+
+/* =====================================================================
+   Executive private-bank theme (deep blue + crimson accent, burgundy cards).
+   Palette only: change the tokens below to restyle everything at once.
+   ===================================================================== */
+:root{
+  --bg:#f2f5f9;--card:#fff;--soft:#f5f8fc;--ink:#10233b;--muted:#5b6b80;--line:#dbe3ee;
+  --brand:#004c8f;--brand-soft:#e5eef8;--accent:#e0242b;--deep:#00264d;--deep-2:#004c8f;
+  --good:#0f7a55;--bad:#c4161c;
+  --g1a:#00264d;--g1b:#004c8f;--g2a:#004c8f;--g2b:#1f78c8;--g3a:#5c0f2f;--g3b:#97144d;--g4a:#16344f;--g4b:#3b6c9c;--g5a:#0f4c5c;--g5b:#2a8a9e;
+}
+body{font-family:"Segoe UI",system-ui,-apple-system,Roboto,"Helvetica Neue",Arial,sans-serif}
+h1{font-weight:650;letter-spacing:-.015em;color:var(--deep)}
+body[data-theme="dark"] h1,:root[data-theme="dark"] h1{color:inherit}
+.eyebrow{color:var(--accent);font-weight:700;letter-spacing:.18em}
+th{color:var(--deep);background:#eef3f9;font-weight:700}
+.btn{background:var(--brand);border-color:var(--brand);font-weight:650;letter-spacing:.01em}
+.btn:hover{background:#003a70}
+.btn.alt{background:var(--card);color:var(--brand);border-color:#b9cbe0}
+input:focus,select:focus,textarea:focus{border-color:var(--brand);box-shadow:0 0 0 3px #004c8f26}
+.card,.bank-panel{border-color:var(--line)}
+
+@media (min-width:900px){
+  .sfdc-nav-bar{background:linear-gradient(180deg,#00264d,#003566 75%,#00417f)}
+  .sfdc-nav a.on{background:#ffffff1c;box-shadow:inset 3px 0 0 var(--accent)}
+  header.bank-sidebar{background:#fff;border-bottom:1px solid var(--line);box-shadow:inset 0 3px 0 var(--accent)}
+}
+.sfdc-nav a.on{color:#fff}
+@media (max-width:899px){.sfdc-nav a.on{color:var(--brand)}}
+
+/* card colours: blue family plus burgundy */
+.kpis>:nth-child(5n+1),.bank-metrics>:nth-child(5n+1),.balance-hero-side>:nth-child(5n+1),.acct-card.t0{background:linear-gradient(135deg,var(--g1a),var(--g1b))}
+.kpis>:nth-child(5n+2),.bank-metrics>:nth-child(5n+2),.balance-hero-side>:nth-child(5n+2),.acct-card.t1{background:linear-gradient(135deg,var(--g2a),var(--g2b))}
+.kpis>:nth-child(5n+3),.bank-metrics>:nth-child(5n+3),.balance-hero-side>:nth-child(5n+3),.acct-card.t2{background:linear-gradient(135deg,var(--g3a),var(--g3b))}
+.kpis>:nth-child(5n+4),.bank-metrics>:nth-child(5n+4),.balance-hero-side>:nth-child(5n+4),.acct-card.t3{background:linear-gradient(135deg,var(--g4a),var(--g4b))}
+.kpis>:nth-child(5n+5),.bank-metrics>:nth-child(5n+5),.balance-hero-side>:nth-child(5n+5),.acct-card.t4{background:linear-gradient(135deg,var(--g5a),var(--g5b))}
+.kpi.rev{background:linear-gradient(135deg,#0b5d44,#1b9b72)!important}
+.kpi.due{background:linear-gradient(135deg,var(--g3a),var(--g3b))!important}
+.balance-hero-main,.eod-page-head .eod-total-kpi{background:linear-gradient(135deg,#00264d,#004c8f)}
+.acct-chip,.kpi::before,.metric-card::before,.hero-mini::before,.eod-detail-card::before,.eod-total-kpi::before{background:linear-gradient(135deg,#f4e1aa,#c8a24a)}
+.spend-bar i{background:linear-gradient(90deg,var(--brand),#1f78c8)}
+.bank-hover{border-top-color:var(--accent)}
+.qa span{background:var(--brand-soft);color:var(--brand)}
+.qa:hover{border-color:var(--accent)}
+
+/* transfer: both balances side by side */
+.transfer-balances{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:10px;align-items:stretch}
+.tb-tile{padding:12px 14px;border:1px solid var(--line);border-left:4px solid var(--brand);border-radius:10px;background:var(--soft)}
+.tb-tile.warn{border-left-color:var(--bad);background:#fdf0f0}
+.tb-tile small{display:block;color:var(--muted);font-weight:650;font-size:11.5px;letter-spacing:.04em;text-transform:uppercase}
+.tb-tile b{display:block;margin:3px 0;font-size:20px;letter-spacing:-.01em}
+.tb-tile em{font-style:normal;font-size:12px;color:var(--muted)}
+.tb-tile em b{display:inline;font-size:12px;margin:0;color:var(--ink)}
+.tb-arrow{align-self:center;color:var(--brand);font-size:22px;font-weight:700}
+.tb-note{grid-column:1/-1;margin:2px 0 0;font-size:12.5px}.tb-note.warn{color:var(--bad);font-weight:650}
+@media (max-width:640px){.transfer-balances{grid-template-columns:minmax(0,1fr)}.tb-arrow{transform:rotate(90deg);justify-self:center}}
+.acct-foot span{white-space:nowrap}.acct-foot span:last-child{overflow:hidden;text-overflow:ellipsis}
