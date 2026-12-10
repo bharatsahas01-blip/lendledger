@@ -129,9 +129,10 @@ async function start() {
 }
 const route = safely(async () => {
   if (!me) return;
+  if (location.hash === '#bank-portfolio') { location.hash = '#eod'; return; }
   const [page, id] = location.hash.slice(1).split('/');
   const current = ['borrowers', 'lending', 'loan', 'activity', 'daily-transactions', 'finance', 'bank-portfolio', 'account', 'follow-ups', 'eod'].includes(page) ? page : 'overview';
-  const navItems = [['overview', 'Home'], ['borrowers', 'Borrowers'], ['lending', 'Lending'], ['follow-ups', 'Follow-ups'], ['eod', 'EOD'], ['bank-portfolio', 'Bank portfolio'], ['activity', 'Activity'], ['account', 'Settings']];
+  const navItems = [['overview', 'Dashboard'], ['eod', 'Accounts'], ['borrowers', 'Loans'], ['lending', 'Lending'], ['follow-ups', 'Reminders'], ['activity', 'Activity log'], ['account', 'Profile & security']];
   root.innerHTML = `<header class="bank-sidebar sfdc-global-header">
     <button type="button" class="mobile-menu-toggle" id="mobileNavToggle" aria-label="Open navigation" aria-expanded="false">☰</button>
     <div class="sfdc-header-right"><span class="sfdc-context">LOAN LEDGER WORKSPACE</span><button type="button" class="appearance-toggle" id="refreshData" aria-label="Refresh all data" title="Refresh all data"><span aria-hidden="true">↻</span></button><button type="button" class="notification-bell" id="notificationBell" aria-label="Follow-up notifications" title="Follow-up notifications"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg><span class="notification-count" id="notificationCount" hidden>0</span></button><button type="button" class="appearance-toggle" id="appearanceToggle" aria-label="Switch to dark appearance" title="Switch to dark appearance"><span aria-hidden="true">${currentTheme === 'dark' ? '☀' : '☾'}</span></button><button class="sfdc-signout" id="out" title="Sign out" aria-label="Sign out">⇥</button></div>
@@ -222,7 +223,6 @@ const route = safely(async () => {
   if (current === 'lending') return allocationPage(main, 'Lend');
   if (current === 'daily-transactions') return dailyTransactions(main);
   if (current === 'finance') return financeOverview(main);
-  if (current === 'bank-portfolio') return bankPortfolio(main);
   if (current === 'eod') return eodPage(main);
   if (current === 'activity') return activity(main);
   if (current === 'account') return account(main);
@@ -737,34 +737,44 @@ function openPrincipalPanel() {
   $('#sidePanelClose', wrap).focus();
 }
 
+let eodTimer = null;
 async function eodPage(main) {
-  const overview = await call('finance-overview');
-  const accounts = overview.accounts || [];
+  let overview = await call('finance-overview');
+  let accounts = overview.accounts || [];
   const recent = (await call('daily-transactions')).sort((a, b) => String(b.date).localeCompare(a.date) || b.id - a.id).slice(0, 25);
-  const loans = data.loans || [], allocs = data.allocations || [];
+  let loans = data.loans || [], allocs = data.allocations || [];
   const left = l => Math.max(0, Number(l.outstanding ?? l.principal));
   const byType = t => loans.filter(l => (l.money_type || 'Interest') === t).reduce((a, l) => a + left(l), 0);
-  const principalDue = byType('Interest');
-  const savings = allocs.filter(x => x.money_type === 'Saving').reduce((a, x) => a + Number(x.amount || 0), 0) + byType('Saving');
-  const lendDue = allocs.filter(x => x.money_type === 'Lend').reduce((a, x) => a + Math.max(0, Number(x.pending ?? x.amount)), 0) + byType('Lend');
-  const order = ['SBI', 'AXIS', 'KOTAK', 'ICICI', 'CASH'];
-  const banks = [...accounts].sort((a, b) => (order.indexOf(a.bank_name) < 0 ? 99 : order.indexOf(a.bank_name)) - (order.indexOf(b.bank_name) < 0 ? 99 : order.indexOf(b.bank_name)));
-  const totalLive = banks.reduce((a, b) => a + Number(b.live_balance || 0), 0);
-  const totalPosition = principalDue + savings + lendDue + totalLive;
+  let principalDue, savings, lendDue, banks, totalLive, totalPosition;
+  const order = ['SBI', 'KOTAK', 'ICICI', 'AXIS', 'CASH'];
+  const recompute = () => {
+    accounts = overview.accounts || []; loans = data.loans || []; allocs = data.allocations || [];
+    principalDue = byType('Interest');
+    savings = allocs.filter(x => x.money_type === 'Saving').reduce((a, x) => a + Number(x.amount || 0), 0) + byType('Saving');
+    lendDue = allocs.filter(x => x.money_type === 'Lend').reduce((a, x) => a + Math.max(0, Number(x.pending ?? x.amount)), 0) + byType('Lend');
+    banks = [...accounts].sort((a, b) => (order.indexOf(a.bank_name) < 0 ? 99 : order.indexOf(a.bank_name)) - (order.indexOf(b.bank_name) < 0 ? 99 : order.indexOf(b.bank_name)));
+    totalLive = banks.reduce((a, b) => a + Number(b.live_balance || 0), 0);
+    totalPosition = principalDue + savings + lendDue + totalLive;
+  };
+  recompute();
   main.innerHTML = `
-    <div class="bank-page-head eod-page-head"><div><div class="eyebrow">END OF DAY</div><h1>EOD summary</h1><p class="page-subtitle">${dt(data.today)} · what you are owed, what is saved, and what is in each bank</p><button type="button" class="metric-card eod-total-kpi" id="eodTotalPositionCard"><span class="metric-label">Total balance</span><b>${rs(totalPosition)}</b><small>Principal + Savings + Lend + Live bank balance</small></button></div></div>
+    <div class="bank-page-head eod-page-head"><div><div class="eyebrow">ACCOUNTS OVERVIEW</div><h1>Good ${new Date(Date.now() + 5.5 * 36e5).getUTCHours() < 12 ? 'morning' : new Date(Date.now() + 5.5 * 36e5).getUTCHours() < 17 ? 'afternoon' : 'evening'}, ${esc(me.business || me.name)}</h1><p class="page-subtitle">${dt(data.today)} · all your accounts, what you are owed and what you have saved</p></div>
+      <button type="button" class="eod-total-kpi" id="eodTotalPositionCard"><span class="metric-label">Total net position</span><b data-k="position">${rs(totalPosition)}</b><small>Principal + Savings + Lend + Live bank balance</small></button></div>
+    <div class="quick-actions" role="group" aria-label="Quick actions"><a class="qa" href="#eod-tx" id="qaTx"><span>＋</span>Add transaction</a><button type="button" class="qa" id="qaLoan"><span>₹</span>New loan</button><a class="qa" href="#borrowers"><span>⇄</span>Record payment</a><a class="qa" href="/api/export.csv"><span>⭳</span>Download statement</a><a class="qa" href="#follow-ups"><span>⏰</span>Reminders</a></div>
+    <div class="section-title"><h2>My accounts</h2><span class="hint">Hover a card for the bank summary · click for full details · <b id="liveStamp">live</b></span></div>
+    <div class="acct-cards" id="acctCards"></div>
     <div class="kpis eod-action-kpis">
-      <button type="button" class="metric-card eod-detail-card" id="eodPrincipalCard"><span class="metric-label">Principal yet to receive</span><b>${rs(principalDue)}</b><small>Outstanding on interest loans</small></button>
-      <button type="button" class="metric-card eod-detail-card" id="eodLendCard"><span class="metric-label">Lend amount due</span><b>${rs(lendDue)}</b><small>Click to see who paid and who has pending dues</small></button>
-      <button type="button" class="metric-card eod-detail-card" id="eodSavingsCard"><span class="metric-label">Savings</span><b>${rs(savings)}</b><small>Click to see each savings / RD investment</small></button>
-      <button type="button" class="metric-card eod-detail-card" id="eodBankCard"><span class="metric-label">Live bank balance</span><b>${rs(totalLive)}</b><small>Click to choose a bank and view credit, debit & last 10 transactions</small></button>
+      <button type="button" class="metric-card eod-detail-card" id="eodPrincipalCard"><span class="metric-label">Principal yet to receive</span><b data-k="principal">${rs(principalDue)}</b><small>Outstanding on interest loans</small></button>
+      <button type="button" class="metric-card eod-detail-card" id="eodLendCard"><span class="metric-label">Lend amount due</span><b data-k="lend">${rs(lendDue)}</b><small>Click to see who paid and who has pending dues</small></button>
+      <button type="button" class="metric-card eod-detail-card" id="eodSavingsCard"><span class="metric-label">Savings</span><b data-k="savings">${rs(savings)}</b><small>Click to see each savings / RD investment</small></button>
+      <button type="button" class="metric-card eod-detail-card" id="eodBankCard"><span class="metric-label">Live bank balance</span><b data-k="live">${rs(totalLive)}</b><small>Click to choose a bank and view credit, debit & last 10 transactions</small></button>
     </div>
     <div class="card eod-banks"><div class="finance-section-head eod-bank-heading"><div><h2>Live balance by bank</h2><p class="hint">Balances update automatically from recorded credits, debits and payments received. Baselines remain at ₹0.</p></div></div>
       <div class="table"><table><thead><tr><th>Bank</th><th class="num"><button type="button" class="bank-person-pay" id="eodBaselinePicker">Baseline · choose bank</button></th><th class="num">Activity</th><th class="num">Live balance</th></tr></thead><tbody>
       ${banks.map(b => '<tr><td><b>' + esc(b.bank_name) + '</b></td><td class="num">' + rs(Number(b.baseline_balance || 0)) + '</td><td class="num">' + rs(Number(b.live_balance || 0) - Number(b.baseline_balance || 0)) + '</td><td class="num"><b>' + rs(Number(b.live_balance || 0)) + '</b></td></tr>').join('')}
       </tbody><tfoot><tr><td>Total</td><td class="num">${rs(banks.reduce((a, b) => a + Number(b.baseline_balance || 0), 0))}</td><td class="num">${rs(banks.reduce((a, b) => a + Number(b.live_balance || 0) - Number(b.baseline_balance || 0), 0))}</td><td class="num">${rs(totalLive)}</td></tr></tfoot></table></div>
       <p class="hint" style="margin-top:10px">Live balance = ₹0 baseline + recorded credits/debits + payments received. <button type="button" class="bank-person-pay" id="eodResetBaselines">Reset all baselines to ₹0</button></p></div>
-    <div class="card eod-tx" style="margin-top:18px"><h2>Add transaction</h2><p class="hint" style="margin-bottom:6px">Credit adds to the selected bank, debit takes from it. Entries dated before 02 Dec 2026 do not change bank balances.</p>
+    <div class="card eod-tx" id="eod-tx" style="margin-top:18px"><h2>Add transaction</h2><p class="hint" style="margin-bottom:6px">Credit adds to the selected bank, debit takes from it. Entries dated before 02 Dec 2026 do not change bank balances.</p>
       <form id="eodTxForm" class="fields"><div class="err wide" hidden></div>
         <label>Name<input name="name" maxlength="100" required></label>
         <label>Credit / Debit<select name="type" required><option value="credit">CR · Credit (money in)</option><option value="debit">DR · Debit (money out)</option></select></label>
@@ -798,6 +808,95 @@ async function eodPage(main) {
   ],['Component','Amount'],x=>'<tr><td><b>'+esc(x.label)+'</b></td><td class="num">'+rs(x.amount)+'</td></tr>','No balance components found.'));
   $('#eodBaselinePicker').onclick=chooseBank;
   $('#eodPrincipalCard').onclick=()=>detailDialog('Principal yet to receive',moneyTable(loans.filter(x=>(x.money_type||'Interest')==='Interest'&&Number(x.outstanding??x.principal)>0),['Borrower','Loan ID','Start date','Principal outstanding'],x=>'<tr><td><b>'+esc(x.name)+'</b></td><td>'+esc(x.code)+'</td><td>'+dt(x.start)+'</td><td class="num">'+rs(x.outstanding??x.principal)+'</td></tr>','No outstanding principal.'));
+  // ---- account cards: hover summary + click for complete details (shared by the whole page) ----
+  const num = v => Number(v ?? 0) || 0;
+  const up = v => String(v || 'CASH').trim().toUpperCase();
+  const bankMetrics = bank => {
+    const bl = loans.filter(x => up(x.bank_name) === bank), ba = allocs.filter(x => up(x.bank_name) === bank);
+    const interestLoans = bl.filter(x => (x.money_type || 'Interest') === 'Interest');
+    const principal = interestLoans.reduce((t, x) => t + num(x.outstanding ?? x.principal), 0);
+    // Interest belongs to the bank selected on each recorded payment, not the loan's disbursement bank.
+    const interestPayments = (overview.interestPayments || []).filter(q => up(q.bank_name) === bank);
+    const interest = interestPayments.reduce((t, q) => t + num(q.amount), 0);
+    const lendLoans = bl.filter(x => x.money_type === 'Lend'), lendAlloc = ba.filter(x => x.money_type === 'Lend');
+    const lend = lendLoans.reduce((t, x) => t + num(x.outstanding ?? x.principal), 0) + lendAlloc.reduce((t, x) => t + Math.max(0, num(x.pending ?? x.amount)), 0);
+    const saveLoans = bl.filter(x => x.money_type === 'Saving'), saveAlloc = ba.filter(x => x.money_type === 'Saving');
+    const sav = saveLoans.reduce((t, x) => t + num(x.outstanding ?? x.principal), 0) + saveAlloc.reduce((t, x) => t + num(x.amount), 0);
+    const account = accounts.find(x => up(x.bank_name) === bank) || {};
+    return {bank, bl, ba, interestLoans, principal, interest, interestPayments, lend, savings: sav, total: principal + lend + sav,
+      live: num(account.live_balance), baseline: num(account.baseline_balance), transactions: account.transactions || [],
+      lendCount: lendLoans.length + lendAlloc.length, saveCount: saveLoans.length + saveAlloc.length};
+  };
+  const tip = document.createElement('div');
+  tip.className = 'bank-hover'; tip.hidden = true; tip.setAttribute('role', 'tooltip');
+  document.querySelectorAll('.bank-hover').forEach(x => x.remove());
+  document.body.append(tip);
+  const hideTip = () => { tip.hidden = true; };
+  const showTip = (el, x) => {
+    const top = x.interestLoans.filter(l => num(l.outstanding) > 0).sort((p, q) => num(q.outstanding) - num(p.outstanding)).slice(0, 3);
+    const last = x.transactions.slice().sort((p, q) => String(q.date).localeCompare(p.date)).slice(0, 3);
+    tip.innerHTML = '<h4>' + esc(x.bank) + ' <small>Live ' + rs(x.live) + '</small></h4>' +
+      '<dl><dt>Principal outstanding</dt><dd>' + rs(x.principal) + '</dd><dt>Lend outstanding</dt><dd>' + rs(x.lend) + '</dd><dt>Savings / investments</dt><dd>' + rs(x.savings) + '</dd><dt>Interest earned</dt><dd class="bank-credit">' + rs(x.interest) + '</dd><dt>Total portfolio</dt><dd><b>' + rs(x.total) + '</b></dd></dl>' +
+      '<p class="bank-hover-meta">' + x.interestLoans.filter(l => num(l.outstanding) > 0).length + ' active loan(s) · ' + x.lendCount + ' lending · ' + x.saveCount + ' saving(s)</p>' +
+      (top.length ? '<h5>Largest loans</h5>' + top.map(l => '<div class="bank-hover-row"><span>' + esc(l.name) + '</span><b>' + rs(num(l.outstanding)) + '</b></div>').join('') : '') +
+      (last.length ? '<h5>Latest activity</h5>' + last.map(t => '<div class="bank-hover-row"><span>' + dt(t.date) + ' · ' + esc(t.label) + '</span><b class="' + (num(t.amount) > 0 ? 'bank-credit' : 'bank-debit') + '">' + (num(t.amount) > 0 ? '+' : '−') + rs(Math.abs(num(t.amount))) + '</b></div>').join('') : '') +
+      '<p class="bank-hover-meta">Click the card for complete details</p>';
+    tip.hidden = false;
+    const r = el.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
+    tip.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, r.left)) + 'px';
+    tip.style.top = Math.max(8, Math.min(r.bottom + 8, window.innerHeight - h - 8)) + 'px';
+  };
+  const openBankDetails = bank => {
+    const x = bankMetrics(bank);
+    const rows = [
+      ...x.interestLoans.map(l => ({date: l.start, name: l.name, kind: 'Interest loan · principal', detail: l.code, amount: num(l.outstanding ?? l.principal), received: num(l.principal_paid), pending: num(l.outstanding ?? l.principal)})),
+      ...x.bl.filter(l => l.money_type === 'Lend').map(l => ({date: l.start, name: l.name, kind: 'Lend loan', detail: l.code, amount: num(l.principal), received: num(l.principal_paid), pending: num(l.outstanding ?? l.principal)})),
+      ...x.ba.map(a => ({date: a.date, name: a.name, kind: a.money_type === 'Saving' ? 'Savings · ' + (a.saving_type || 'Investment') : 'Lending allocation', detail: a.phone || '', amount: num(a.amount), received: num(a.received), pending: num(a.pending ?? a.amount)}))
+    ].sort((p, q) => String(q.date).localeCompare(p.date));
+    const tx = x.transactions.slice().sort((p, q) => String(q.date).localeCompare(p.date) || num(q.id) - num(p.id));
+    const credits = tx.filter(t => num(t.amount) > 0).reduce((t, v) => t + num(v.amount), 0), debits = tx.filter(t => num(t.amount) < 0).reduce((t, v) => t + Math.abs(num(v.amount)), 0);
+    const tbl = (items, headers, row, empty) => '<div class="table scroll"><table><thead><tr>' + headers.map(h => '<th>' + h + '</th>').join('') + '</tr></thead><tbody>' + (items.length ? items.map(row).join('') : '<tr><td colspan="' + headers.length + '" class="panel-empty">' + empty + '</td></tr>') + '</tbody></table></div>';
+    const loanIds = [...new Map(x.interestPayments.map(q => [q.loan_id, q])).values()];
+    const body = '<div class="kpis">' + kpi('Live balance', rs(x.live), 'Baseline ' + rs(x.baseline)) + kpi('Credit received', rs(credits), 'All CR entries') + kpi('Debit / expenditure', rs(debits), 'All DR entries') + kpi('Interest earned', rs(x.interest), 'Received in ' + esc(bank), 'rev') + '</div>' +
+      '<div class="kpis">' + kpi('Principal outstanding', rs(x.principal), 'Interest loans') + kpi('Lend outstanding', rs(x.lend), 'Unrecovered') + kpi('Savings / investments', rs(x.savings), 'Invested') + kpi('Total portfolio', rs(x.total), 'Principal + lend + savings') + '</div>' +
+      '<h3 style="margin:18px 0 8px">Last 10 transactions</h3>' + tbl(tx.slice(0, 10), ['Date', 'Transaction', 'Credit', 'Debit'], t => '<tr><td>' + dt(t.date) + '</td><td><b>' + esc(t.label) + '</b><small>' + esc(t.source || t.detail || '') + '</small></td><td class="num bank-credit">' + (num(t.amount) > 0 ? rs(t.amount) : '—') + '</td><td class="num bank-debit">' + (num(t.amount) < 0 ? rs(Math.abs(num(t.amount))) : '—') + '</td></tr>', 'No transactions recorded for this bank.') +
+      '<h3 style="margin:18px 0 8px">Principal, lending & investments</h3>' + tbl(rows, ['Date', 'Name', 'Category', 'Reference', 'Amount', 'Received', 'Outstanding / value'], r => '<tr><td>' + dt(r.date) + '</td><td><b>' + esc(r.name) + '</b></td><td>' + esc(r.kind) + '</td><td>' + esc(r.detail) + '</td><td class="num">' + rs(r.amount) + '</td><td class="num">' + rs(r.received) + '</td><td class="num">' + rs(r.pending) + '</td></tr>', 'No principal, lending or investment records for this bank.') +
+      '<h3 style="margin:18px 0 8px">Interest earned by loan</h3>' + tbl(loanIds, ['Borrower', 'Loan ID', 'Principal outstanding', 'Interest received in ' + esc(bank), 'Interest due'], l => { const loan = loans.find(v => Number(v.id) === Number(l.loan_id)); const got = x.interestPayments.filter(q => Number(q.loan_id) === Number(l.loan_id)).reduce((t, q) => t + num(q.amount), 0); return '<tr><td><b>' + esc(l.name) + '</b></td><td>' + esc(l.code) + '</td><td class="num">' + rs(loan?.outstanding || 0) + '</td><td class="num">' + rs(got) + '</td><td class="num">' + rs(loan?.interest_due || 0) + '</td></tr>'; }, 'No interest payments have been received into this bank.');
+    hideTip(); modal(bank + ' · account details', body, 'Close', async () => dlg.close());
+  };
+  const renderAccounts = () => {
+    const box = $('#acctCards'); if (!box) return;
+    const cardOrder = [...new Set([...order, ...banks.map(b => up(b.bank_name))])];
+    box.innerHTML = cardOrder.map((name, n) => { const x = bankMetrics(name);
+      return '<button type="button" class="acct-card t' + (n % 5) + '" data-acct="' + esc(name) + '"><span class="acct-top"><b>' + esc(name) + '</b><i class="acct-chip" aria-hidden="true"></i></span><span class="acct-label">Available balance</span><span class="acct-bal">' + rs(x.live) + '</span><span class="acct-foot"><span>•••• ' + esc(name.slice(0, 4)) + '</span><span>Portfolio ' + rs(x.total) + '</span></span></button>'; }).join('');
+    box.querySelectorAll('[data-acct]').forEach(el => {
+      const name = el.dataset.acct;
+      el.onmouseenter = el.onfocus = () => showTip(el, bankMetrics(name));
+      el.onmouseleave = el.onblur = hideTip;
+      el.onclick = () => openBankDetails(name);
+    });
+  };
+  renderAccounts();
+  $('#qaLoan').onclick = () => loanForm(null, 'Lend');
+  $('#qaTx').onclick = e => { e.preventDefault(); $('#eod-tx').scrollIntoView({behavior: 'smooth', block: 'start'}); $('#eodTxForm [name=name]').focus({preventScroll: true}); };
+  // ---- live refresh: any change made elsewhere updates the cards and totals without a reload ----
+  let signature = JSON.stringify([data.loans, data.allocations, overview.accounts, overview.interestPayments]);
+  const setK = (k, v) => { const el = main.querySelector('[data-k="' + k + '"]'); if (el) el.textContent = rs(v); };
+  const alive = () => document.body.contains(main) && location.hash.slice(1).split('/')[0] === 'eod';
+  const stop = () => { clearInterval(eodTimer); document.removeEventListener('visibilitychange', onVisible); tip.remove(); };
+  const tick = async () => {
+    if (!alive()) return stop(); if (document.hidden) return;
+    try {
+      const [d, al, ov] = await Promise.all([call('dashboard'), call('money-allocations'), call('finance-overview')]);
+      const sig = JSON.stringify([d.loans, al, ov.accounts, ov.interestPayments]);
+      if (sig === signature) return;
+      signature = sig; data = d; data.allocations = al; overview = ov; recompute(); hideTip(); renderAccounts();
+      setK('position', totalPosition); setK('principal', principalDue); setK('lend', lendDue); setK('savings', savings); setK('live', totalLive);
+      const st = $('#liveStamp'); if (st) st.textContent = 'updated ' + new Date().toLocaleTimeString('en-IN', {hour: '2-digit', minute: '2-digit', second: '2-digit'});
+    } catch {}
+  };
+  const onVisible = () => { if (!document.hidden) tick(); };
+  clearInterval(eodTimer); document.addEventListener('visibilitychange', onVisible); eodTimer = setInterval(tick, 8000);
   const eodTxBank=$('#eod-tx-bank'), eodTxBalance=$('#eod-tx-current-balance');
   const refreshEodTxBalance=()=>{const account=banks.find(b=>b.bank_name===eodTxBank.value);eodTxBalance.value=rs(Number(account?.live_balance||0));};
   eodTxBank.addEventListener('change',refreshEodTxBalance);
@@ -858,82 +957,6 @@ async function financeOverview(main) {
   submit($('#inflowForm'),async v=>{await call('finance/inflows','POST',v);toast('Inflow added');await financeOverview(main);});
   document.querySelectorAll('[data-bank]').forEach(b=>b.onclick=safely(async()=>{if(confirm('Delete this bank / cash account?')){await call('finance/banks/'+b.dataset.bank,'DELETE');await financeOverview(main);}}));
   document.querySelectorAll('[data-inflow]').forEach(b=>b.onclick=safely(async()=>{if(confirm('Delete this inflow entry?')){await call('finance/inflows/'+b.dataset.inflow,'DELETE');await financeOverview(main);}}));
-}
-
-let portfolioTimer = null;
-async function bankPortfolio(main) {
-  clearInterval(portfolioTimer);
-  document.querySelectorAll('.bank-hover').forEach(x => x.remove());
-  const ORDER = ['SBI', 'KOTAK', 'ICICI', 'AXIS', 'CASH'];
-  let signature = '', updated = null;
-  const tip = document.createElement('div');
-  tip.className = 'bank-hover'; tip.hidden = true; tip.setAttribute('role', 'tooltip');
-  document.body.append(tip);
-  const hideTip = () => { tip.hidden = true; };
-  const render = overview => {
-    const accounts = overview.accounts || [], loans = data.loans || [], allocations = data.allocations || [];
-    const up = v => String(v || 'CASH').trim().toUpperCase();
-    const names = [...new Set([...ORDER, ...accounts.map(x => up(x.bank_name)), ...loans.map(x => up(x.bank_name)), ...allocations.map(x => up(x.bank_name))])]
-      .sort((x, y) => (ORDER.indexOf(x) < 0 ? 99 : ORDER.indexOf(x)) - (ORDER.indexOf(y) < 0 ? 99 : ORDER.indexOf(y)));
-    const num = (v, d = 0) => Number(v ?? d) || 0;
-    const metrics = bank => {
-      const bl = loans.filter(x => up(x.bank_name) === bank), ba = allocations.filter(x => up(x.bank_name) === bank);
-      const interestLoans = bl.filter(x => (x.money_type || 'Interest') === 'Interest');
-      const principal = interestLoans.reduce((t, x) => t + num(x.outstanding, x.principal), 0);
-      // Interest belongs to the bank selected on each recorded payment, not the loan's disbursement bank.
-      const interestPayments = (overview.interestPayments || []).filter(q => up(q.bank_name) === bank);
-      const interest = interestPayments.reduce((t, q) => t + num(q.amount), 0);
-      const lendLoans = bl.filter(x => x.money_type === 'Lend'), lendAlloc = ba.filter(x => x.money_type === 'Lend');
-      const lend = lendLoans.reduce((t, x) => t + num(x.outstanding, x.principal), 0) + lendAlloc.reduce((t, x) => t + Math.max(0, num(x.pending, x.amount)), 0);
-      const saveLoans = bl.filter(x => x.money_type === 'Saving'), saveAlloc = ba.filter(x => x.money_type === 'Saving');
-      const savings = saveLoans.reduce((t, x) => t + num(x.outstanding, x.principal), 0) + saveAlloc.reduce((t, x) => t + num(x.amount), 0);
-      const account = accounts.find(x => up(x.bank_name) === bank) || {};
-      return {bank, principal, interest, lend, savings, total: principal + lend + savings, interestLoans, lendCount: lendLoans.length + lendAlloc.length, saveCount: saveLoans.length + saveAlloc.length, transactions: account.transactions || []};
-    };
-    const rows = names.map(metrics), total = k => rows.reduce((t, x) => t + x[k], 0);
-    const clock = updated ? updated.toLocaleTimeString('en-IN', {hour: '2-digit', minute: '2-digit', second: '2-digit'}) : '';
-    main.innerHTML = '<div class="bar"><h1>Bank portfolio <small>Capital deployed · lending · savings · interest earned</small></h1><span class="section-chip live-chip" id="liveChip">LIVE · updated ' + clock + '</span></div>' +
-      '<p class="hint">Hover over a bank to see its details. This view updates by itself when you change anything in EOD, Borrowers or Lending. Bank cash balances are on the EOD page.</p>' +
-      '<div class="kpis">' + kpi('Principal outstanding', rs(total('principal')), 'Across all banks') + kpi('Lend outstanding', rs(total('lend')), 'Unrecovered lending') + kpi('Savings / investments', rs(total('savings')), 'Recorded savings and RDs') + kpi('Interest earned', rs(total('interest')), 'Actually received · shown separately', 'rev') + '</div>' +
-      '<div class="card"><div class="finance-section-head"><h2>Bank-wise portfolio</h2><span>Hover a bank for its breakdown</span></div><div class="table scroll"><table><thead><tr><th>Bank</th><th class="num">Principal outstanding</th><th class="num">Lend outstanding</th><th class="num">Savings / investments</th><th class="num">Interest earned</th><th class="num">Total portfolio</th></tr></thead><tbody>' +
-      rows.map(x => '<tr class="bank-row" tabindex="0" data-bank-row="' + esc(x.bank) + '"><td><b>' + esc(x.bank) + '</b></td><td class="num">' + rs(x.principal) + '</td><td class="num">' + rs(x.lend) + '</td><td class="num">' + rs(x.savings) + '</td><td class="num">' + rs(x.interest) + '</td><td class="num"><b>' + rs(x.total) + '</b></td></tr>').join('') +
-      '<tr class="finance-total"><td>Total</td><td class="num">' + rs(total('principal')) + '</td><td class="num">' + rs(total('lend')) + '</td><td class="num">' + rs(total('savings')) + '</td><td class="num">' + rs(total('interest')) + '</td><td class="num">' + rs(total('total')) + '</td></tr></tbody></table></div></div>' +
-      '<p class="hint">Total portfolio = principal outstanding + lend outstanding + savings / investments. Interest earned is actual received income and is shown separately, not added to invested capital.</p>';
-    const show = (row, x) => {
-      const top = x.interestLoans.filter(l => num(l.outstanding) > 0).sort((p, q) => num(q.outstanding) - num(p.outstanding)).slice(0, 3);
-      const last = x.transactions.slice().sort((p, q) => String(q.date).localeCompare(p.date)).slice(0, 3);
-      const share = total('total') ? (x.total * 100 / total('total')).toFixed(1) : '0.0';
-      tip.innerHTML = '<h4>' + esc(x.bank) + ' <small>' + share + '% of portfolio</small></h4>' +
-        '<dl><dt>Principal outstanding</dt><dd>' + rs(x.principal) + '</dd><dt>Lend outstanding</dt><dd>' + rs(x.lend) + '</dd><dt>Savings / investments</dt><dd>' + rs(x.savings) + '</dd><dt>Interest earned</dt><dd class="bank-credit">' + rs(x.interest) + '</dd><dt>Total portfolio</dt><dd><b>' + rs(x.total) + '</b></dd></dl>' +
-        '<p class="bank-hover-meta">' + x.interestLoans.filter(l => num(l.outstanding) > 0).length + ' active loan(s) · ' + x.lendCount + ' lending · ' + x.saveCount + ' saving(s)</p>' +
-        (top.length ? '<h5>Largest loans</h5>' + top.map(l => '<div class="bank-hover-row"><span>' + esc(l.name) + '</span><b>' + rs(num(l.outstanding)) + '</b></div>').join('') : '') +
-        (last.length ? '<h5>Latest bank activity</h5>' + last.map(t => '<div class="bank-hover-row"><span>' + dt(t.date) + ' · ' + esc(t.label) + '</span><b class="' + (num(t.amount) > 0 ? 'bank-credit' : 'bank-debit') + '">' + (num(t.amount) > 0 ? '+' : '−') + rs(Math.abs(num(t.amount))) + '</b></div>').join('') : '');
-      tip.hidden = false;
-      const r = row.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
-      tip.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, r.left + 24)) + 'px';
-      tip.style.top = Math.max(8, Math.min(r.bottom + 6, window.innerHeight - h - 8)) + 'px';
-    };
-    main.querySelectorAll('[data-bank-row]').forEach(row => {
-      const x = rows.find(v => v.bank === row.dataset.bankRow);
-      row.onmouseenter = row.onfocus = () => show(row, x);
-      row.onmouseleave = row.onblur = hideTip;
-      row.onclick = () => tip.hidden ? show(row, x) : hideTip();
-    });
-  };
-  const load = async () => {
-    const [d, al, ov] = await Promise.all([call('dashboard'), call('money-allocations'), call('finance-overview')]);
-    const sig = JSON.stringify([d.loans, al, ov.accounts, ov.interestPayments]);
-    if (sig === signature) return;
-    signature = sig; data = d; data.allocations = al; updated = new Date();
-    hideTip(); render(ov);
-  };
-  const stop = () => { clearInterval(portfolioTimer); document.removeEventListener('visibilitychange', onVisible); tip.remove(); };
-  const alive = () => document.body.contains(main) && location.hash.slice(1).split('/')[0] === 'bank-portfolio';
-  const tick = async () => { if (!alive()) return stop(); if (document.hidden) return; try { await load(); } catch {} };
-  const onVisible = () => { if (!document.hidden) tick(); };
-  document.addEventListener('visibilitychange', onVisible);
-  portfolioTimer = setInterval(tick, 8000);
-  await load();
 }
 
 async function activity(main) {
