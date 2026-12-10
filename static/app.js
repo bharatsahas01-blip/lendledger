@@ -52,6 +52,7 @@ const navIcon = key => {
     account: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
     eod: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
     finance: '<path d="M3 10h18M5 10v10m4-10v10m6-10v10m4-10v10M2 20h20M12 3 2 8h20z"/>',
+    statements: '<path d="M6 2h9l5 5v15H6z"/><path d="M14 2v6h6M9 13h8M9 17h8"/>',
     'bank-portfolio': '<path d="M3 21h18M4 18h16M5 18V9m4 9V9m6 9V9m4 9V9M2 9h20L12 3 2 9z"/>',
     'follow-ups': '<path d="M8 2v4m8-4v4M3 10h18"/><rect x="3" y="4" width="18" height="18" rx="2"/><path d="m8 15 2.5 2.5L16 12"/>'
   };
@@ -131,8 +132,8 @@ const route = safely(async () => {
   if (!me) return;
   if (location.hash === '#bank-portfolio') { location.hash = '#eod'; return; }
   const [page, id] = location.hash.slice(1).split('/');
-  const current = ['borrowers', 'lending', 'loan', 'activity', 'daily-transactions', 'finance', 'bank-portfolio', 'account', 'follow-ups', 'eod'].includes(page) ? page : 'overview';
-  const navItems = [['overview', 'Dashboard'], ['eod', 'Accounts'], ['borrowers', 'Loans'], ['lending', 'Lending'], ['follow-ups', 'Reminders'], ['activity', 'Activity log'], ['account', 'Profile & security']];
+  const current = ['borrowers', 'lending', 'loan', 'activity', 'daily-transactions', 'finance', 'bank-portfolio', 'statements', 'account', 'follow-ups', 'eod'].includes(page) ? page : 'overview';
+  const navItems = [['overview', 'Dashboard'], ['eod', 'Accounts'], ['statements', 'Statements'], ['borrowers', 'Loans'], ['lending', 'Lending'], ['follow-ups', 'Reminders'], ['activity', 'Activity log'], ['account', 'Profile & security']];
   root.innerHTML = `<header class="bank-sidebar sfdc-global-header">
     <button type="button" class="mobile-menu-toggle" id="mobileNavToggle" aria-label="Open navigation" aria-expanded="false">☰</button>
     <div class="sfdc-header-right"><span class="sfdc-context">LOAN LEDGER WORKSPACE</span><button type="button" class="appearance-toggle" id="refreshData" aria-label="Refresh all data" title="Refresh all data"><span aria-hidden="true">↻</span></button><button type="button" class="notification-bell" id="notificationBell" aria-label="Follow-up notifications" title="Follow-up notifications"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg><span class="notification-count" id="notificationCount" hidden>0</span></button><button type="button" class="appearance-toggle" id="appearanceToggle" aria-label="Switch to dark appearance" title="Switch to dark appearance"><span aria-hidden="true">${currentTheme === 'dark' ? '☀' : '☾'}</span></button><button class="sfdc-signout" id="out" title="Sign out" aria-label="Sign out">⇥</button></div>
@@ -190,11 +191,19 @@ const route = safely(async () => {
     mobileToggle.setAttribute('aria-label', open ? 'Close navigation' : 'Open navigation');
     mobileToggle.textContent = open ? '×' : '☰';
   };
+  document.querySelectorAll('.sfdc-nav a').forEach(a => { a.title = a.textContent.trim(); });
+  const syncSidebar = collapsed => {
+    sidebarToggle.setAttribute('aria-label', collapsed ? 'Expand sidebar' : 'Collapse sidebar');
+    sidebarToggle.setAttribute('aria-expanded', String(!collapsed));
+    sidebarToggle.title = collapsed ? 'Expand sidebar' : 'Collapse sidebar';
+    const t = $('.sidebar-toggle-text', sidebarToggle); if (t) t.textContent = collapsed ? 'Expand menu' : 'Collapse menu';
+  };
+  try { if (localStorage.getItem('ll-sidebar') === '1') root.classList.add('sidebar-collapsed'); } catch {}
+  syncSidebar(root.classList.contains('sidebar-collapsed'));
   sidebarToggle.onclick = () => {
     const collapsed = root.classList.toggle('sidebar-collapsed');
-    sidebarToggle.setAttribute('aria-label', collapsed ? 'Expand sidebar' : 'Collapse sidebar');
-    sidebarToggle.title = collapsed ? 'Expand sidebar' : 'Collapse sidebar';
-    $('.sidebar-toggle-text', sidebarToggle).textContent = collapsed ? 'Expand menu' : 'Collapse menu';
+    try { localStorage.setItem('ll-sidebar', collapsed ? '1' : '0'); } catch {}
+    syncSidebar(collapsed);
   };
   $('#crm-search').onkeydown = e => { if (e.key === 'Enter' && filter.q !== e.target.value.trim()) { filter.q = e.target.value.trim(); location.hash = 'borrowers'; } else if (e.key === 'Enter') location.hash = 'borrowers'; };
   $('#crm-search').onchange = e => { filter.q = e.target.value.trim(); };
@@ -224,6 +233,7 @@ const route = safely(async () => {
   if (current === 'daily-transactions') return dailyTransactions(main);
   if (current === 'finance') return financeOverview(main);
   if (current === 'eod') return eodPage(main);
+  if (current === 'statements') return statementsPage(main);
   if (current === 'activity') return activity(main);
   if (current === 'account') return account(main);
   if (current === 'follow-ups') return followUps(main);
@@ -737,6 +747,45 @@ function openPrincipalPanel() {
   $('#sidePanelClose', wrap).focus();
 }
 
+async function statementsPage(main) {
+  const overview = await call('finance-overview');
+  const accounts = overview.accounts || [], num = v => Number(v ?? 0) || 0;
+  const names = accounts.map(a => a.bank_name);
+  const f = {bank: names[0] || '', from: '', to: '', type: '', q: ''};
+  main.innerHTML = `<div class="bank-page-head"><div><div class="eyebrow">STATEMENTS</div><h1>Account statement</h1><p class="page-subtitle">Read-only view of every credit and debit on an account. Nothing here changes your records.</p></div>
+    <div class="bank-head-actions"><button type="button" class="btn alt" id="stCsv">Download CSV</button><button type="button" class="btn" id="stPrint">Print / save PDF</button></div></div>
+    <div class="card statement-filters"><div class="fields">
+      <label>Account<select id="stBank">${names.map(n => '<option>' + esc(n) + '</option>').join('')}<option value="">All accounts</option></select></label>
+      <label>From date<input id="stFrom" type="date"></label><label>To date<input id="stTo" type="date"></label>
+      <label>Type<select id="stType"><option value="">Credit and debit</option><option value="cr">Credit only</option><option value="dr">Debit only</option></select></label>
+      <label class="wide">Search description<input id="stQ" type="search" placeholder="Name, purpose, loan ID…"></label></div></div>
+    <div class="kpis" id="stKpis"></div><div class="card"><div class="table scroll" id="stTable"></div></div>`;
+  let rows = [];
+  const draw = () => {
+    const sel = f.bank ? accounts.filter(a => a.bank_name === f.bank) : accounts;
+    const ev = sel.flatMap(a => (a.transactions || []).map(t => ({...t, bank: a.bank_name, amount: num(t.amount)}))).sort((p, q) => String(p.date).localeCompare(q.date));
+    const opening0 = sel.reduce((t, a) => t + num(a.baseline_balance), 0);
+    const before = ev.filter(t => f.from && t.date < f.from).reduce((t, v) => t + v.amount, 0);
+    let bal = opening0 + before;
+    const opening = bal, q = f.q.toLowerCase();
+    rows = ev.filter(t => (!f.from || t.date >= f.from) && (!f.to || t.date <= f.to)).map(t => ({...t, bal: (bal += t.amount)}))
+      .filter(t => (!f.type || (f.type === 'cr' ? t.amount > 0 : t.amount < 0)) && (!q || [t.label, t.detail, t.source, t.bank].join(' ').toLowerCase().includes(q)));
+    const cr = rows.filter(t => t.amount > 0).reduce((t, v) => t + v.amount, 0), dr = rows.filter(t => t.amount < 0).reduce((t, v) => t + Math.abs(v.amount), 0);
+    $('#stKpis').innerHTML = kpi('Opening balance', rs(opening), f.from ? 'On ' + dt(f.from) : 'Baseline') + kpi('Total credits', rs(cr), rows.filter(t => t.amount > 0).length + ' entries', 'rev') + kpi('Total debits', rs(dr), rows.filter(t => t.amount < 0).length + ' entries', 'due') + kpi('Closing balance', rs(opening + (rows.length && !f.type && !f.q ? rows[rows.length - 1].bal - opening : cr - dr)), f.type || f.q ? 'Of the filtered entries' : 'After last entry');
+    $('#stTable').innerHTML = '<table><thead><tr><th>Date</th>' + (f.bank ? '' : '<th>Account</th>') + '<th>Description</th><th>Source</th><th class="num">Credit</th><th class="num">Debit</th>' + (f.bank && !f.type && !f.q ? '<th class="num">Balance</th>' : '') + '</tr></thead><tbody>' +
+      ([...rows].reverse().map(t => '<tr><td>' + dt(t.date) + '</td>' + (f.bank ? '' : '<td><b>' + esc(t.bank) + '</b></td>') + '<td><b>' + esc(t.label) + '</b></td><td>' + esc(t.source || t.detail || '') + '</td><td class="num bank-credit">' + (t.amount > 0 ? rs(t.amount) : '—') + '</td><td class="num bank-debit">' + (t.amount < 0 ? rs(Math.abs(t.amount)) : '—') + '</td>' + (f.bank && !f.type && !f.q ? '<td class="num"><b>' + rs(t.bal) + '</b></td>' : '') + '</tr>').join('') || '<tr><td colspan="7" class="panel-empty">No entries match these filters.</td></tr>') + '</tbody></table>';
+  };
+  const bind = (id, k) => { $(id).oninput = e => { f[k] = e.target.value; draw(); }; };
+  bind('#stBank', 'bank'); bind('#stFrom', 'from'); bind('#stTo', 'to'); bind('#stType', 'type'); bind('#stQ', 'q');
+  $('#stPrint').onclick = () => window.print();
+  $('#stCsv').onclick = () => {
+    const cell = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
+    const csv = ['Date,Account,Description,Source,Credit,Debit', ...rows.map(t => [t.date, t.bank, t.label, t.source || t.detail || '', t.amount > 0 ? (t.amount / 100).toFixed(2) : '', t.amount < 0 ? (Math.abs(t.amount) / 100).toFixed(2) : ''].map(cell).join(','))].join('\n');
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], {type: 'text/csv'})); a.download = 'statement-' + (f.bank || 'all') + '.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  };
+  draw();
+}
+
 let eodTimer = null;
 async function eodPage(main) {
   let overview = await call('finance-overview');
@@ -760,7 +809,7 @@ async function eodPage(main) {
   main.innerHTML = `
     <div class="bank-page-head eod-page-head"><div><div class="eyebrow">ACCOUNTS OVERVIEW</div><h1>Good ${new Date(Date.now() + 5.5 * 36e5).getUTCHours() < 12 ? 'morning' : new Date(Date.now() + 5.5 * 36e5).getUTCHours() < 17 ? 'afternoon' : 'evening'}, ${esc(me.business || me.name)}</h1><p class="page-subtitle">${dt(data.today)} · all your accounts, what you are owed and what you have saved</p></div>
       <button type="button" class="eod-total-kpi" id="eodTotalPositionCard"><span class="metric-label">Total net position</span><b data-k="position">${rs(totalPosition)}</b><small>Principal + Savings + Lend + Live bank balance</small></button></div>
-    <div class="quick-actions" role="group" aria-label="Quick actions"><a class="qa" href="#eod-tx" id="qaTx"><span>＋</span>Add transaction</a><button type="button" class="qa" id="qaLoan"><span>₹</span>New loan</button><a class="qa" href="#borrowers"><span>⇄</span>Record payment</a><a class="qa" href="/api/export.csv"><span>⭳</span>Download statement</a><a class="qa" href="#follow-ups"><span>⏰</span>Reminders</a></div>
+    <div class="quick-actions" role="group" aria-label="Quick actions"><a class="qa" href="#eod-tx" id="qaTx"><span>＋</span>Add transaction</a><button type="button" class="qa" id="qaLoan"><span>₹</span>New loan</button><a class="qa" href="#borrowers"><span>⇄</span>Record payment</a><button type="button" class="qa" id="qaMini"><span>≡</span>Mini statement</button><a class="qa" href="#statements"><span>⭳</span>Statements</a><a class="qa" href="#follow-ups"><span>⏰</span>Reminders</a></div>
     <div class="section-title"><h2>My accounts</h2><span class="hint">Hover a card for the bank summary · click for full details · <b id="liveStamp">live</b></span></div>
     <div class="acct-cards" id="acctCards"></div>
     <div class="kpis eod-action-kpis">
@@ -878,6 +927,11 @@ async function eodPage(main) {
   };
   renderAccounts();
   $('#qaLoan').onclick = () => loanForm(null, 'Lend');
+  $('#qaMini').onclick = () => {
+    const all = accounts.flatMap(a => (a.transactions || []).map(t => ({...t, bank: a.bank_name}))).sort((p, q) => String(q.date).localeCompare(p.date)).slice(0, 10);
+    modal('Mini statement · last 10 transactions across all accounts', '<div class="table scroll"><table><thead><tr><th>Date</th><th>Account</th><th>Description</th><th class="num">Credit</th><th class="num">Debit</th></tr></thead><tbody>' +
+      (all.map(t => '<tr><td>' + dt(t.date) + '</td><td><b>' + esc(t.bank) + '</b></td><td>' + esc(t.label) + '</td><td class="num bank-credit">' + (num(t.amount) > 0 ? rs(t.amount) : '—') + '</td><td class="num bank-debit">' + (num(t.amount) < 0 ? rs(Math.abs(num(t.amount))) : '—') + '</td></tr>').join('') || '<tr><td colspan="5" class="panel-empty">No transactions yet.</td></tr>') + '</tbody></table></div>', 'Close', async () => dlg.close());
+  };
   $('#qaTx').onclick = e => { e.preventDefault(); $('#eod-tx').scrollIntoView({behavior: 'smooth', block: 'start'}); $('#eodTxForm [name=name]').focus({preventScroll: true}); };
   // ---- live refresh: any change made elsewhere updates the cards and totals without a reload ----
   let signature = JSON.stringify([data.loans, data.allocations, overview.accounts, overview.interestPayments]);

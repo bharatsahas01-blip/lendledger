@@ -478,3 +478,70 @@ th{font-size:11px;letter-spacing:.08em}
 .bank-hover{border-radius:14px;border-top:4px solid var(--accent)}
 .bank-hover h4{font-size:17px}
 @media (max-width:899px){.eod-page-head .eod-total-kpi{width:100%}}
+
+/* =====================================================================
+   Collapsible sidebar (arrow) - desktop rail
+   ===================================================================== */
+@media (min-width:900px){
+  .sfdc-nav-meta{display:flex;align-items:center;gap:10px;order:5;margin-top:auto;padding:10px 12px;border:1px solid #ffffff22;border-radius:10px;background:#ffffff0d;color:#cfdcf0;font-size:13px;font-weight:600}
+  .sfdc-nav-meta:hover{background:#ffffff1c;color:#fff}
+  .loanledger-account-link{margin-top:0;order:6}
+  .sidebar-toggle-arrow{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#ffffff1f;transition:transform .2s}
+  .sidebar-toggle-arrow svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+  .sfdc-nav-bar,header.bank-sidebar,main{transition:width .2s,left .2s,margin-left .2s}
+  .sidebar-collapsed{--side:78px}
+  .sidebar-collapsed .loanledger-side-brand>span:last-child,.sidebar-collapsed .loanledger-side-search,.sidebar-collapsed .sfdc-nav a>span:not(.nav-icon),.sidebar-collapsed .loanledger-account-copy,.sidebar-collapsed .sidebar-toggle-text{display:none}
+  .sidebar-collapsed .sfdc-nav-bar{padding-inline:12px;align-items:center}
+  .sidebar-collapsed .sfdc-nav a{justify-content:center;padding:12px}
+  .sidebar-collapsed .sfdc-nav-meta{justify-content:center;padding:10px;width:44px}
+  .sidebar-collapsed .sidebar-toggle-arrow{transform:rotate(180deg)}
+  .sidebar-collapsed .loanledger-account-link{justify-content:center;padding-inline:0}
+}
+
+/* =====================================================================
+   Every summary tile is a small bank card (chip, gradient, rounded)
+   ===================================================================== */
+.kpis,.bank-metrics{grid-template-columns:repeat(auto-fill,minmax(188px,1fr));gap:14px}
+.kpi,.metric-card,.hero-mini,.balance-hero-main,.eod-detail-card,.eod-page-head .eod-total-kpi{
+  position:relative;overflow:hidden;min-height:104px;padding:14px 16px 13px;border:0;border-radius:14px;color:#fff;text-align:left;
+  background:linear-gradient(135deg,#0b3d91,#1565c0);box-shadow:0 12px 24px -16px #07213fb3;display:flex;flex-direction:column;justify-content:space-between;gap:4px}
+.kpi::before,.metric-card::before,.hero-mini::before,.eod-detail-card::before,.eod-page-head .eod-total-kpi::before{content:"";position:absolute;right:14px;top:12px;width:30px;height:22px;border-radius:5px;background:linear-gradient(135deg,#f6dc9b,#c9a24c);box-shadow:inset 0 0 0 1px #00000026}
+.kpi::after,.metric-card::after,.hero-mini::after,.balance-hero-main::after,.eod-detail-card::after,.eod-page-head .eod-total-kpi::after{content:"";position:absolute;right:-34px;bottom:-56px;width:130px;height:130px;border-radius:50%;background:#ffffff14;pointer-events:none}
+.kpi>*,.metric-card>*,.hero-mini>*,.eod-detail-card>*,.eod-total-kpi>*{position:relative;z-index:1}
+.kpi small,.kpi em,.metric-card small,.metric-label,.hero-mini span,.hero-mini small,.eod-total-kpi small,.eod-total-kpi .metric-label{color:#ffffffd0!important;font-size:11.5px;font-style:normal;font-weight:600;letter-spacing:.02em}
+.kpi small{text-transform:uppercase;letter-spacing:.08em;font-size:10.5px}
+.kpi b,.metric-card>b,.hero-mini b,.eod-total-kpi>b,.eod-detail-card>b{color:#fff!important;font-size:21px!important;font-weight:700;letter-spacing:-.01em;margin:2px 0}
+.metric-top{margin-bottom:2px;padding-right:44px}
+.metric-icon{width:22px;height:22px;flex-basis:22px;border-radius:50%;background:#ffffff26!important;color:#fff!important;font-size:12px}
+.kpis>:nth-child(5n+1),.bank-metrics>:nth-child(5n+1),.balance-hero-side>:nth-child(5n+1){background:linear-gradient(135deg,#0b3d91,#1565c0)}
+.kpis>:nth-child(5n+2),.bank-metrics>:nth-child(5n+2),.balance-hero-side>:nth-child(5n+2){background:linear-gradient(135deg,#0d6b5f,#16b3a0)}
+.kpis>:nth-child(5n+3),.bank-metrics>:nth-child(5n+3),.balance-hero-side>:nth-child(5n+3){background:linear-gradient(135deg,#5a1a73,#8e3fa8)}
+.kpis>:nth-child(5n+4),.bank-metrics>:nth-child(5n+4),.balance-hero-side>:nth-child(5n+4){background:linear-gradient(135deg,#8e1b3a,#c2185b)}
+.kpis>:nth-child(5n+5),.bank-metrics>:nth-child(5n+5),.balance-hero-side>:nth-child(5n+5){background:linear-gradient(135deg,#b25400,#ef8a17)}
+.kpi.rev{background:linear-gradient(135deg,#0d6b5f,#16b3a0)!important}
+.kpi.due{background:linear-gradient(135deg,#b25400,#ef8a17)!important}
+.eod-detail-card:hover,.eod-total-kpi:hover,.kpi.clickable:hover{transform:translateY(-2px);border:0}
+.eod-page-head .eod-total-kpi{min-width:220px;width:auto;background:linear-gradient(135deg,#07213f,#0b4a8f)}
+.eod-page-head .eod-total-kpi>b{font-size:24px!important}
+
+/* dashboard hero: principal card + three small cards */
+.balance-hero{grid-template-columns:minmax(0,1.5fr) minmax(0,3fr);gap:14px;background:none;border:0;box-shadow:none;overflow:visible}
+.balance-hero-main{min-height:0;padding:16px 18px;background:linear-gradient(135deg,#07213f,#0b4a8f);justify-content:flex-start;gap:2px}
+.balance-amount{font-size:clamp(22px,2.2vw,28px);margin:6px 0 2px}
+.balance-hero-actions{margin-top:10px}
+.balance-hero-side{gap:14px}
+.hero-mini{border:0}
+.hero-decoration{display:none}
+
+/* dark mode: keep text readable on the small cards */
+.interest-tabs{border-radius:999px}
+
+/* statements page */
+.statement-filters{margin-bottom:16px;padding:16px 18px}
+.statement-filters .fields{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
+.statement-filters .wide{grid-column:1/-1}
+@media print{.statement-filters,.bank-head-actions{display:none!important}.kpi{color:#000;background:#fff!important;border:1px solid #999}.kpi *{color:#000!important}}
+.acct-cards{grid-template-columns:repeat(auto-fill,minmax(204px,1fr));gap:14px}
+.acct-card{min-height:128px;padding:14px 16px;border-radius:14px;gap:8px}
+.acct-bal{font-size:23px}
+.acct-top{font-size:14px}
