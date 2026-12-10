@@ -572,3 +572,20 @@ th{font-size:11px;letter-spacing:.08em}
   #interestCollectionDetail tbody td::before{color:var(--muted);font-size:10px;font-weight:700;letter-spacing:.04em;text-transform:uppercase}
   #interestCollectionDetail tbody td small{font-size:11px}
 }
+
+/* Banking tools */
+.bank-tools-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-bottom:16px}
+.bank-tool-card{min-width:0;margin-bottom:16px}
+.bank-tool-card h2{margin:0 0 6px}
+.bank-tool-card .hint{margin:0 0 14px;color:var(--muted)}
+.bank-tool-form{grid-template-columns:repeat(2,minmax(0,1fr))}
+.bank-tool-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.receipt-print{color:#17243a}
+@media(max-width:720px){
+ .bank-tools-grid{grid-template-columns:minmax(0,1fr);gap:10px}
+ .bank-tool-card{padding:14px;margin-bottom:10px}
+ .bank-tool-form{grid-template-columns:minmax(0,1fr);gap:10px}
+ .bank-tool-form .wide{grid-column:auto}
+ .bank-tool-heading{align-items:flex-start;flex-wrap:wrap}
+ .bank-tool-card .table{max-width:100%;overflow-x:auto}
+}
