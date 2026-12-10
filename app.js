@@ -496,6 +496,33 @@ async function api(req, method, url, body, headers) {
     await log(uid, 'Money allocation deleted', String(allocationId));
     return { ok: true };
   }
+  if (is('GET', '/api/kyc')) {
+    return await all(`SELECT l.id AS loan_id,l.code,l.name,l.phone,l.guarantor_name,l.collateral_type,l.collateral_desc,l.collateral_value,
+      COALESCE(k.identity_status,'Pending') AS identity_status,COALESCE(k.address_status,'Pending') AS address_status,
+      COALESCE(k.pan_status,'Pending') AS pan_status,
+      COALESCE(k.guarantor_status,CASE WHEN l.guarantor_name='' THEN 'Not applicable' ELSE 'Pending' END) AS guarantor_status,
+      COALESCE(k.notes,'') AS kyc_notes,k.updated
+      FROM loans l LEFT JOIN borrower_kyc k ON k.loan_id=l.id AND k.user_id=l.user_id
+      WHERE l.user_id=? ORDER BY l.id DESC`,uid);
+  }
+  if (method==='PUT' && url.startsWith('/api/kyc/')) {
+    const loanId=Number(url.slice('/api/kyc/'.length));
+    if(!Number.isSafeInteger(loanId)||loanId<1)throw bad('Invalid loan ID.');
+    const loan=await get('SELECT id,name FROM loans WHERE id=? AND user_id=?',loanId,uid);
+    if(!loan)throw new HttpError(404,'Loan not found.');
+    const identity_status=choice(body,'identity_status',['Pending','Verified','Rejected']);
+    const address_status=choice(body,'address_status',['Pending','Verified','Rejected']);
+    const pan_status=choice(body,'pan_status',['Pending','Verified','Rejected','Not applicable']);
+    const guarantor_status=choice(body,'guarantor_status',['Pending','Verified','Rejected','Not applicable']);
+    const notes=text(body,'notes',500);
+    await run(`INSERT INTO borrower_kyc(user_id,loan_id,identity_status,address_status,pan_status,guarantor_status,notes,updated)
+      VALUES(?,?,?,?,?,?,?,CURRENT_TIMESTAMP)
+      ON CONFLICT(user_id,loan_id) DO UPDATE SET identity_status=excluded.identity_status,address_status=excluded.address_status,
+      pan_status=excluded.pan_status,guarantor_status=excluded.guarantor_status,notes=excluded.notes,updated=CURRENT_TIMESTAMP`,
+      uid,loanId,identity_status,address_status,pan_status,guarantor_status,notes);
+    await log(uid,'Borrower KYC checklist updated',loan.name+' · '+loanId);
+    return {ok:true};
+  }
   if (is('GET', '/api/dashboard')) return await dashboard(uid);
   if (is('GET', '/api/finance-overview')) {
     const configured = await all('SELECT id,bank_name,saving_type,baseline_balance,total_disbursed,total_recovered FROM finance_banks WHERE user_id=? ORDER BY id', uid);

@@ -132,8 +132,8 @@ const route = safely(async () => {
   if (!me) return;
   if (location.hash === '#bank-portfolio') { location.hash = '#eod'; return; }
   const [page, id] = location.hash.slice(1).split('/');
-  const current = ['borrowers', 'lending', 'loan', 'activity', 'daily-transactions', 'finance', 'bank-portfolio', 'statements', 'bank-tools', 'account', 'follow-ups', 'eod'].includes(page) ? page : 'overview';
-  const navItems = [['overview', 'Dashboard'], ['eod', 'Accounts'], ['statements', 'Statements'], ['bank-tools', 'Bank tools'], ['borrowers', 'Loans'], ['lending', 'Lending'], ['follow-ups', 'Reminders'], ['activity', 'Activity log'], ['account', 'Profile & security']];
+  const current = ['borrowers', 'lending', 'loan', 'activity', 'daily-transactions', 'finance', 'bank-portfolio', 'statements', 'bank-tools', 'risk-kyc', 'account', 'follow-ups', 'eod'].includes(page) ? page : 'overview';
+  const navItems = [['overview', 'Dashboard'], ['eod', 'Accounts'], ['statements', 'Statements'], ['bank-tools', 'Bank tools'], ['risk-kyc', 'Portfolio & KYC'], ['borrowers', 'Loans'], ['lending', 'Lending'], ['follow-ups', 'Reminders'], ['activity', 'Activity log'], ['account', 'Profile & security']];
   root.innerHTML = `<header class="bank-sidebar sfdc-global-header">
     <button type="button" class="mobile-menu-toggle" id="mobileNavToggle" aria-label="Open navigation" aria-expanded="false">☰</button>
     <div class="sfdc-header-right"><span class="sfdc-context">LOAN LEDGER WORKSPACE</span><button type="button" class="appearance-toggle" id="refreshData" aria-label="Refresh all data" title="Refresh all data"><span aria-hidden="true">↻</span></button><button type="button" class="notification-bell" id="notificationBell" aria-label="Follow-up notifications" title="Follow-up notifications"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg><span class="notification-count" id="notificationCount" hidden>0</span></button><button type="button" class="appearance-toggle" id="appearanceToggle" aria-label="Switch to dark appearance" title="Switch to dark appearance"><span aria-hidden="true">${currentTheme === 'dark' ? '☀' : '☾'}</span></button><button class="sfdc-signout" id="out" title="Sign out" aria-label="Sign out">⇥</button></div>
@@ -235,6 +235,7 @@ const route = safely(async () => {
   if (current === 'eod') return eodPage(main);
   if (current === 'statements') return statementsPage(main);
   if (current === 'bank-tools') return bankToolsPage(main);
+  if (current === 'risk-kyc') return riskKycPage(main);
   if (current === 'activity') return activity(main);
   if (current === 'account') return account(main);
   if (current === 'follow-ups') return followUps(main);
@@ -746,6 +747,38 @@ function openPrincipalPanel() {
   $('#sidePanelClose', wrap).onclick = close;
   draw();
   $('#sidePanelClose', wrap).focus();
+}
+
+async function riskKycPage(main){
+ const rows=await call('kyc');
+ const active=data.loans.filter(l=>l.status!=='Closed');
+ const total=active.reduce((s,l)=>s+Number(l.outstanding||0),0);
+ const overdue=active.filter(l=>Number(l.overdue_amount||0)>0);
+ const secured=active.filter(l=>l.collateral_type&&l.collateral_type!=='None');
+ const verified=rows.filter(x=>x.identity_status==='Verified'&&x.address_status==='Verified'&&(x.pan_status==='Verified'||x.pan_status==='Not applicable'));
+ const fmtStatus=v=>'<span class="tag '+(v==='Verified'?'Current':v==='Rejected'?'NPA':'SMA-0')+'">'+esc(v)+'</span>';
+ main.innerHTML=`<div class="bank-page-head"><div><div class="eyebrow">LENDER OPERATIONS</div><h1>Portfolio & KYC</h1><p class="page-subtitle">Portfolio risk, collateral register and borrower verification checklist. No loan or interest calculations are changed here.</p></div></div>
+ <div class="followup-summary-grid"><div class="card kpi"><small>Active principal exposure</small><b>${rs(total)}</b><em>Outstanding across active loans</em></div><div class="card kpi"><small>Overdue loans</small><b>${overdue.length}</b><em>Borrowers with unpaid overdue amount</em></div><div class="card kpi"><small>Secured loans</small><b>${secured.length}</b><em>Loans with collateral recorded</em></div><div class="card kpi"><small>KYC checklist complete</small><b>${verified.length} / ${rows.length}</b><em>Identity + address + PAN status</em></div></div>
+ <section class="card bank-tool-card"><div class="bank-tool-heading"><div><h2>Borrower verification checklist</h2><p class="hint">Track verification status only. Do not enter Aadhaar numbers, PAN numbers, passwords or upload identity documents here.</p></div></div>
+ <div class="table scroll"><table><thead><tr><th>Borrower / Loan</th><th>Identity</th><th>Address</th><th>PAN</th><th>Guarantor</th><th>Notes</th><th></th></tr></thead><tbody>
+ ${rows.map(x=>'<tr data-kyc="'+x.loan_id+'"><td><b>'+esc(x.name)+'</b><small>'+esc(x.code)+' · '+esc(x.phone||'')+'</small></td><td><select data-k="identity_status">'+['Pending','Verified','Rejected'].map(v=>'<option '+(x.identity_status===v?'selected':'')+'>'+v+'</option>').join('')+'</select></td><td><select data-k="address_status">'+['Pending','Verified','Rejected'].map(v=>'<option '+(x.address_status===v?'selected':'')+'>'+v+'</option>').join('')+'</select></td><td><select data-k="pan_status">'+['Pending','Verified','Rejected','Not applicable'].map(v=>'<option '+(x.pan_status===v?'selected':'')+'>'+v+'</option>').join('')+'</select></td><td><select data-k="guarantor_status">'+['Pending','Verified','Rejected','Not applicable'].map(v=>'<option '+(x.guarantor_status===v?'selected':'')+'>'+v+'</option>').join('')+'</select></td><td><input data-k="notes" maxlength="500" value="'+esc(x.kyc_notes||'')+'" placeholder="Checklist note"></td><td><button class="btn small" data-save-kyc="'+x.loan_id+'">Save</button></td></tr>').join('')||'<tr><td colspan="7">No borrower records yet.</td></tr>'}
+ </tbody></table></div></section>
+ <section class="card bank-tool-card"><div class="bank-tool-heading"><div><h2>Collateral register</h2><p class="hint">Collateral information already attached to each loan.</p></div><span class="tag Current">${secured.length} secured</span></div>
+ <div class="table scroll"><table><thead><tr><th>Borrower</th><th>Loan ID</th><th>Collateral type</th><th>Description</th><th class="num">Recorded value</th><th>Principal outstanding</th></tr></thead><tbody>
+ ${secured.map(l=>'<tr><td><b>'+esc(l.name)+'</b></td><td><a href="#loan/'+l.id+'">'+esc(l.code)+'</a></td><td>'+esc(l.collateral_type)+'</td><td>'+esc(l.collateral_desc||'—')+'</td><td class="num">'+rs(l.collateral_value||0)+'</td><td class="num">'+rs(l.outstanding||0)+'</td></tr>').join('')||'<tr><td colspan="6">No collateral has been recorded.</td></tr>'}
+ </tbody></table></div></section>
+ <section class="card bank-tool-card"><h2>Collections risk watchlist</h2><p class="hint">Prioritised by overdue amount. Open a borrower record for payment history and follow-up.</p>
+ <div class="table scroll"><table><thead><tr><th>Borrower</th><th>Loan</th><th>Days overdue</th><th class="num">Overdue interest</th><th class="num">Principal outstanding</th></tr></thead><tbody>
+ ${overdue.sort((a,b)=>Number(b.overdue_amount)-Number(a.overdue_amount)).map(l=>'<tr><td><a href="#loan/'+l.id+'"><b>'+esc(l.name)+'</b></a></td><td>'+esc(l.code)+'</td><td>'+Number(l.dpd||0)+'</td><td class="num bank-debit">'+rs(l.overdue_amount)+'</td><td class="num">'+rs(l.outstanding)+'</td></tr>').join('')||'<tr><td colspan="5">No overdue loans.</td></tr>'}
+ </tbody></table></div></section>`;
+ main.querySelectorAll('[data-save-kyc]').forEach(btn=>btn.onclick=async()=>{
+   const tr=btn.closest('tr'),payload={};
+   tr.querySelectorAll('[data-k]').forEach(el=>payload[el.dataset.k]=el.value);
+   btn.disabled=true;
+   try{await call('kyc/'+btn.dataset.saveKyc,'PUT',payload);toast('KYC checklist saved');}
+   catch(e){toast(e.message||'Could not save checklist');}
+   finally{btn.disabled=false;}
+ });
 }
 
 async function bankToolsPage(main) {

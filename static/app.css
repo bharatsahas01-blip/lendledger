@@ -589,3 +589,6 @@ th{font-size:11px;letter-spacing:.08em}
  .bank-tool-heading{align-items:flex-start;flex-wrap:wrap}
  .bank-tool-card .table{max-width:100%;overflow-x:auto}
 }
+
+.risk-kyc-page .table select,.table select[data-k],.table input[data-k]{min-width:112px;max-width:150px;padding:7px;font-size:12px}
+@media(max-width:720px){.risk-kyc-page .table{overflow-x:auto}.bank-tool-card .table{font-size:12px}}
