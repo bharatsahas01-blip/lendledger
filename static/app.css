@@ -424,23 +424,7 @@ th{font-size:11px;letter-spacing:.08em}
 .kpi,.metric-card{border-radius:var(--radius)}
 .kpi b,.metric-card b{letter-spacing:-.02em}
 
-@media (min-width:900px){
-  .sfdc-nav-bar{position:fixed;inset:0 auto 0 0;z-index:30;width:var(--side);display:flex;flex-direction:column;align-items:stretch;gap:18px;padding:22px 14px 16px;background:linear-gradient(180deg,#07213f,#0a2f5a 70%,#0b3b70);border:0;overflow-y:auto;scrollbar-width:none}
-  .loanledger-side-brand{padding:2px 8px 6px}
-  .loanledger-side-search{display:block}
-  .loanledger-search-input input{min-height:40px;border-radius:10px;background:#ffffff14;border-color:#ffffff22}
-  .sfdc-nav{flex-direction:column;overflow:visible;gap:3px}
-  .sfdc-nav a{padding:11px 14px;border:0;border-radius:10px;color:#b9c9de;font-size:14px;font-weight:600}
-  .sfdc-nav a:hover{background:#ffffff14;color:#fff}
-  .sfdc-nav a.on{background:#ffffff1f;color:#fff;box-shadow:inset 3px 0 0 var(--accent)}
-  .nav-icon{width:20px;height:20px;flex-basis:20px}.nav-icon svg{width:19px;height:19px}
-  .loanledger-account-link{margin-top:auto;max-width:none;padding:12px 8px 0;border-top:1px solid #ffffff22}
-  .loanledger-account-copy{display:block}
-  header.bank-sidebar{left:var(--side);right:0;z-index:25;justify-content:flex-end;height:60px;padding:0 32px;background:var(--bg);border-bottom:1px solid var(--line)}
-  header.bank-sidebar .notification-bell,header.bank-sidebar .appearance-toggle,header.bank-sidebar .sfdc-signout{border-color:var(--line);background:var(--card);color:var(--ink);border-radius:50%}
-  header.bank-sidebar .notification-bell:hover,header.bank-sidebar .appearance-toggle:hover,header.bank-sidebar .sfdc-signout:hover{border-color:var(--brand)}
-  main{margin-left:var(--side);width:auto;max-width:1240px;padding:84px 32px 60px}
-}
+
 
 /* greeting + net position */
 .eod-page-head{width:100%;justify-content:space-between;align-items:flex-end}
@@ -482,21 +466,7 @@ th{font-size:11px;letter-spacing:.08em}
 /* =====================================================================
    Collapsible sidebar (arrow) - desktop rail
    ===================================================================== */
-@media (min-width:900px){
-  .sfdc-nav-meta{display:flex;align-items:center;gap:10px;order:5;margin-top:auto;padding:10px 12px;border:1px solid #ffffff22;border-radius:10px;background:#ffffff0d;color:#cfdcf0;font-size:13px;font-weight:600}
-  .sfdc-nav-meta:hover{background:#ffffff1c;color:#fff}
-  .loanledger-account-link{margin-top:0;order:6}
-  .sidebar-toggle-arrow{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#ffffff1f;transition:transform .2s}
-  .sidebar-toggle-arrow svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
-  .sfdc-nav-bar,header.bank-sidebar,main{transition:width .2s,left .2s,margin-left .2s}
-  .sidebar-collapsed{--side:78px}
-  .sidebar-collapsed .loanledger-side-brand>span:last-child,.sidebar-collapsed .loanledger-side-search,.sidebar-collapsed .sfdc-nav a>span:not(.nav-icon),.sidebar-collapsed .loanledger-account-copy,.sidebar-collapsed .sidebar-toggle-text{display:none}
-  .sidebar-collapsed .sfdc-nav-bar{padding-inline:12px;align-items:center}
-  .sidebar-collapsed .sfdc-nav a{justify-content:center;padding:12px}
-  .sidebar-collapsed .sfdc-nav-meta{justify-content:center;padding:10px;width:44px}
-  .sidebar-collapsed .sidebar-toggle-arrow{transform:rotate(180deg)}
-  .sidebar-collapsed .loanledger-account-link{justify-content:center;padding-inline:0}
-}
+
 
 /* =====================================================================
    Every summary tile is a small bank card (chip, gradient, rounded)
@@ -707,11 +677,7 @@ th{color:var(--deep);background:#eef3f9;font-weight:700}
 input:focus,select:focus,textarea:focus{border-color:var(--brand);box-shadow:0 0 0 3px #004c8f26}
 .card,.bank-panel{border-color:var(--line)}
 
-@media (min-width:900px){
-  .sfdc-nav-bar{background:linear-gradient(180deg,#00264d,#003566 75%,#00417f)}
-  .sfdc-nav a.on{background:#ffffff1c;box-shadow:inset 3px 0 0 var(--accent)}
-  header.bank-sidebar{background:#fff;border-bottom:1px solid var(--line);box-shadow:inset 0 3px 0 var(--accent)}
-}
+
 .sfdc-nav a.on{color:#fff}
 @media (max-width:899px){.sfdc-nav a.on{color:var(--brand)}}
 
@@ -760,11 +726,7 @@ th{background:#ecf5f3;color:var(--deep)}
 .btn:hover{background:#0b5f58}
 .btn.alt{color:var(--brand);border-color:#b5d6d1}
 input:focus,select:focus,textarea:focus{border-color:var(--brand);box-shadow:0 0 0 3px #0f766e2e}
-@media (min-width:900px){
-  .sfdc-nav-bar{background:linear-gradient(180deg,#052b29,#07403c 70%,#0a524c)}
-  .sfdc-nav a.on{box-shadow:inset 3px 0 0 var(--accent)}
-  header.bank-sidebar{box-shadow:inset 0 3px 0 var(--accent)}
-}
+
 .kpi.rev{background:linear-gradient(135deg,#8a5a00,#d99a00)!important}
 .kpi.due{background:linear-gradient(135deg,#7a1b1f,#be2a31)!important}
 .balance-hero-main,.eod-page-head .eod-total-kpi{background:linear-gradient(135deg,#052b29,#0f766e)}
@@ -813,3 +775,56 @@ input:focus,select:focus,textarea:focus{border-color:var(--brand);box-shadow:0 0
   .more-open .sfdc-nav a:nth-child(11){bottom:66px}
   .more-open .sfdc-nav a:nth-child(n+10){display:flex;flex-direction:row;justify-content:flex-start;gap:12px;position:fixed;right:10px;width:210px;padding:11px 14px;border-radius:12px;background:var(--card);border:1px solid var(--line);box-shadow:0 12px 30px -12px #07213f66;font-size:14px;color:var(--ink);z-index:40}
 }
+
+/* =====================================================================
+   Layout: slim top bar + Menu drawer + breadcrumb + launcher home
+   (no sidebar, no menu row). Colours are unchanged.
+   ===================================================================== */
+.menu-btn{display:none}
+.crumbs{display:flex;align-items:center;gap:10px;padding:10px var(--gutter);background:var(--card);border-bottom:1px solid var(--line);font-size:13px;color:var(--muted)}
+.crumbs[hidden]{display:none}
+.crumb-back{color:var(--brand);font-weight:650;text-decoration:none}
+.crumb-back:hover{text-decoration:underline}
+.crumbs b{color:var(--ink)}
+.nav-drawer{position:fixed;inset:0 auto 0 0;z-index:70;width:min(320px,88vw);padding:18px 16px;background:var(--card);border-right:1px solid var(--line);box-shadow:18px 0 40px -20px #0006;transform:translateX(-102%);transition:transform .22s ease;overflow-y:auto}
+.nav-drawer.open{transform:none}
+.drawer-backdrop{position:fixed;inset:0;z-index:65;background:#0a1f1e80}
+.drawer-backdrop[hidden]{display:none}
+.drawer-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.drawer-head b{font-size:18px}
+.drawer-close{border:0;background:var(--soft);width:34px;height:34px;border-radius:50%;cursor:pointer;color:var(--ink)}
+.nav-drawer h4{margin:16px 8px 4px;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.nav-drawer a{display:flex;align-items:center;gap:12px;padding:11px 12px;border-radius:10px;color:var(--ink);font-weight:600;text-decoration:none}
+.nav-drawer a:hover{background:var(--soft)}
+.nav-drawer a.on{background:var(--brand-soft);color:var(--brand)}
+.launcher{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin:0 0 22px}
+.tile{position:relative;display:flex;flex-direction:column;gap:3px;padding:14px 14px 13px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);text-decoration:none;box-shadow:var(--shadow);transition:transform .14s,border-color .14s}
+.tile:hover{transform:translateY(-2px);border-color:var(--brand)}
+.tile b{font-size:14px}.tile small{color:var(--muted);font-size:12px}
+.tile-ico{display:grid;place-items:center;width:38px;height:38px;margin-bottom:6px;border-radius:12px;background:var(--brand-soft);color:var(--brand)}
+.tile-ico svg{width:20px;height:20px}
+.tile.g1 .tile-ico{background:#e1f3ea;color:#1d6b43}.tile.g2 .tile-ico{background:#e1eff5;color:#0b5a72}.tile.g3 .tile-ico{background:#fbf0d4;color:#8a5a00}.tile.g4 .tile-ico{background:#e9efe0;color:#4a6a1b}
+.home-grid{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:20px;align-items:start}
+.home-main,.home-rail{min-width:0}
+.home-rail{position:sticky;top:calc(var(--top) + 14px);display:flex;flex-direction:column;gap:14px}
+.home-rail .bank-lower-grid{display:flex;flex-direction:column;gap:14px;margin:0}
+.acct-split{display:grid;grid-template-columns:290px minmax(0,1fr);gap:22px;align-items:start}
+.acct-side{position:sticky;top:calc(var(--top) + 14px)}
+.acct-side .acct-cards{grid-template-columns:minmax(0,1fr);gap:12px;margin-bottom:8px}
+.acct-side .acct-card{min-height:112px}
+.acct-body{min-width:0}
+.acct-body .insight-grid{grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
+@media (min-width:821px){
+  .sfdc-nav-bar{grid-template-columns:auto auto minmax(0,420px) 1fr auto 196px;grid-template-rows:var(--top);grid-template-areas:"menubtn brand search . account ."}
+  .sfdc-nav-bar .sfdc-nav{display:none}
+  .menu-btn{grid-area:menubtn;display:inline-flex;align-items:center;gap:9px;margin-right:16px;padding:8px 14px;border:1px solid #ffffff3d;border-radius:8px;background:#ffffff14;color:#fff;font:650 13px var(--font);cursor:pointer}
+  .menu-btn:hover{background:#ffffff26}
+  .menu-lines,.menu-lines::before,.menu-lines::after{display:block;width:16px;height:2px;border-radius:2px;background:currentColor;content:""}
+  .menu-lines{position:relative}.menu-lines::before{position:absolute;top:-5px}.menu-lines::after{position:absolute;top:5px}
+  main{max-width:1380px;margin:0 auto}
+}
+@media (max-width:1180px){.launcher{grid-template-columns:repeat(4,minmax(0,1fr))}.home-grid{grid-template-columns:minmax(0,1fr)}.home-rail{position:static}}
+@media (max-width:980px){.acct-split{grid-template-columns:minmax(0,1fr)}.acct-side{position:static}.acct-side .acct-cards{grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}}
+@media (max-width:820px){.launcher{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.tile{padding:11px}.tile-ico{width:32px;height:32px}.crumbs{padding:8px 12px}.nav-drawer{display:none}}
+.nav-drawer{visibility:hidden;box-shadow:none;transition:transform .22s ease,visibility 0s .22s,box-shadow .22s}
+.nav-drawer.open{visibility:visible;box-shadow:18px 0 40px -20px #0006;transition:transform .22s ease,visibility 0s,box-shadow .22s}

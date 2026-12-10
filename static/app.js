@@ -143,12 +143,25 @@ const route = safely(async () => {
     <div class="notification-panel" id="notificationPanel" hidden><div class="notification-panel-head"><b>Follow-up alerts</b><a href="#follow-ups">View all</a></div><div id="notificationItems"><p class="panel-empty">Loading reminders…</p></div></div>
   </header>
   <div class="sfdc-nav-bar" id="appNav">
+    <button type="button" class="menu-btn" id="menuBtn" aria-haspopup="dialog" aria-controls="navDrawer" aria-expanded="false"><span class="menu-lines" aria-hidden="true"></span><span>Menu</span></button>
     <a class="loanledger-side-brand" href="#overview" aria-label="Loan Ledger home"><span class="loanledger-logo-mark" aria-hidden="true"><svg viewBox="0 0 40 40"><path d="M7 16.5 20 7l13 9.5v15a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2z"/><path d="M14 33V21h12v12M12 16h16M17 16v-4h6v4"/></svg></span><span><b>LOAN LEDGER</b><small>LENDING MANAGEMENT</small></span></a>
     <label class="sfdc-global-search loanledger-side-search" for="crm-search"><span class="loanledger-search-title">FIND A BORROWER</span><span class="loanledger-search-input"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg><input id="crm-search" type="search" placeholder="Name, phone or loan ID" value="${esc(filter.q)}" autocomplete="off"></span></label>
     <nav class="sfdc-nav bank-nav">${navItems.map(([k, n]) => `<a href="#${k}" class="${k === current || (k === 'borrowers' && current === 'loan') ? 'on' : ''}" aria-current="${k === current ? 'page' : 'false'}"><span class="nav-icon">${navIcon(k)}</span><span class="nav-label">${n}</span></a>`).join('')}</nav>
     <a class="loanledger-account-link" href="#account"><span class="loanledger-account-avatar">${esc((me.business || me.name || 'L').slice(0,1).toUpperCase())}</span><span class="loanledger-account-copy"><b>${esc(me.business || me.name)}</b><small>Account & settings</small></span><span class="loanledger-account-chevron">›</span></a>
     <button type="button" class="sfdc-nav-meta" id="sidebarToggle" aria-label="Collapse sidebar" title="Collapse sidebar"><span class="sidebar-toggle-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M15 18l-6-6 6-6"/></svg></span><span class="sidebar-toggle-text">Collapse menu</span></button>
-  </div><main></main>`;
+  </div>
+  <div class="crumbs" id="crumbs" ${current === 'overview' ? 'hidden' : ''}><a href="#overview" class="crumb-back">← Home</a><span class="crumb-sep">›</span><b>${esc((navItems.find(([k]) => k === current || (k === 'borrowers' && current === 'loan')) || ['', 'Page'])[1])}</b></div>
+  <div class="drawer-backdrop" id="drawerBack" hidden></div>
+  <aside class="nav-drawer" id="navDrawer" role="dialog" aria-modal="true" aria-label="Main menu" aria-hidden="true">
+    <div class="drawer-head"><b>Menu</b><button type="button" class="drawer-close" id="drawerClose" aria-label="Close menu">✕</button></div>
+    ${[['', [['overview', 'Dashboard']]], ['Money', [['eod', 'Accounts'], ['statements', 'Statements'], ['bank-tools', 'Bank tools']]], ['Lending', [['collections', 'Collections'], ['borrowers', 'Loans'], ['lending', 'Lending'], ['follow-ups', 'Reminders']]], ['Tools', [['calculator', 'Loan calculator'], ['activity', 'Activity log']]], ['You', [['account', 'Profile & security']]]].map(([h, items]) => (h ? '<h4>' + h + '</h4>' : '') + items.map(([k, n]) => '<a href="#' + k + '" class="' + (k === current || (k === 'borrowers' && current === 'loan') ? 'on' : '') + '"><span class="nav-icon">' + navIcon(k) + '</span>' + n + '</a>').join('')).join('')}
+  </aside><main></main>`;
+  const drawer = $('#navDrawer'), backdrop = $('#drawerBack'), menuBtn = $('#menuBtn');
+  const setDrawer = open => { drawer.classList.toggle('open', open); backdrop.hidden = !open; drawer.setAttribute('aria-hidden', String(!open)); menuBtn.setAttribute('aria-expanded', String(open)); if (open) $('#drawerClose').focus(); };
+  menuBtn.onclick = () => setDrawer(!drawer.classList.contains('open'));
+  $('#drawerClose').onclick = backdrop.onclick = () => setDrawer(false);
+  drawer.addEventListener('click', e => { if (e.target.closest('a')) setDrawer(false); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && drawer.classList.contains('open')) setDrawer(false); });
   const mobileToggle = $('#mobileNavToggle'), sidebarToggle = $('#sidebarToggle');
   const bell = $('#notificationBell'), notificationPanel = $('#notificationPanel');
   bell.setAttribute('aria-expanded', 'false');
@@ -272,6 +285,12 @@ function chart(months) {
   return `<svg viewBox="0 0 600 205" role="img" aria-label="Money given and received per month"><text x="4" y="12">Peak ${rs(max)}</text><line x1="10" x2="595" y1="180" y2="180" stroke="#ccd4e3"/>${s}</svg>
   <div class="legend"><span><i style="background:#12306b"></i>Given</span><span><i style="background:#8fa6d6"></i>Principal received</span><span><i style="background:#e87722"></i>Interest received</span></div>`;
 }
+const launcherTiles = () => {
+  const loans = data.loans || [], active = loans.filter(l => l.status !== 'Closed'), late = active.filter(l => Number(l.overdue_amount) > 0).length;
+  const alerts = followupAlerts(loans, data.today || '').length;
+  const t = [['collections', 'Collections', late ? late + ' overdue' : 'All on track'], ['eod', 'Accounts', 'Balances & cards'], ['statements', 'Statements', 'Credits & debits'], ['bank-tools', 'Bank tools', 'Transfers & receipts'], ['borrowers', 'Loans', active.length + ' active'], ['lending', 'Lending', 'Money allocations'], ['follow-ups', 'Reminders', alerts + ' alert(s)'], ['calculator', 'Loan calculator', 'Quote a loan'], ['activity', 'Activity log', 'Audit trail'], ['account', 'Profile', 'Settings & security']];
+  return '<section class="launcher" aria-label="Quick services">' + t.map(([k, n, sub], i) => '<a class="tile g' + (i % 5) + '" href="#' + k + '"><span class="tile-ico">' + navIcon(k) + '</span><b>' + n + '</b><small>' + sub + '</small></a>').join('') + '</section>';
+};
 const monthName = (key, year = true) => new Date(key + '-01T00:00:00').toLocaleDateString('en-IN', year ? {month: 'short', year: 'numeric'} : {month: 'short'});
 function change(now, before) {
   const diff = now - before;
@@ -339,6 +358,7 @@ function overview(main) {
       <div><div class="eyebrow">YOUR LENDING BUSINESS</div><h1>Portfolio dashboard</h1><p class="page-subtitle">A clear view of your lending book · ${dt(data.today)}</p></div>
       <div class="bank-head-actions"><button class="btn alt" id="quick-tx">＋ Record transaction</button><button class="btn" id="add">＋ New loan</button></div>
     </div>
+    ${launcherTiles()}
     <section class="balance-hero">
       <div class="balance-hero-main" id="principalPanelOpen" role="button" tabindex="0" aria-haspopup="dialog">
         <div class="balance-label"><span class="balance-dot"></span> PRINCIPAL OUTSTANDING <span class="balance-info" title="Principal still to be returned. This is not bank cash balance.">i</span></div>
@@ -390,6 +410,15 @@ function overview(main) {
     <div class="section-heading"><div><h2>Collection reports</h2><p>Interest performance over time</p></div><span class="section-chip">MONTHLY & QUARTERLY</span></div>
     ${report(data)}
   `;
+  { // home layout: main column + a right-hand rail for what needs attention
+    const lower = main.querySelector('.bank-lower-grid'), hero = main.querySelector('.balance-hero');
+    if (lower && hero) {
+      const grid = document.createElement('div'), col = document.createElement('div'), rail = document.createElement('aside');
+      grid.className = 'home-grid'; col.className = 'home-main'; rail.className = 'home-rail';
+      const after = []; for (let n = hero; n; n = n.nextElementSibling) after.push(n);
+      hero.before(grid); grid.append(col, rail); after.forEach(n => { if (n !== lower) col.append(n); }); rail.append(lower);
+    }
+  }
   const interestToggle = $('#interestCollectionToggle');
   const interestDetail = $('#interestCollectionDetail');
   const interestMonthSelect = $('#interestCollectionMonth');
@@ -984,8 +1013,8 @@ async function eodPage(main) {
     <div class="bank-page-head eod-page-head"><div><div class="eyebrow">ACCOUNTS OVERVIEW</div><h1>Good ${new Date(Date.now() + 5.5 * 36e5).getUTCHours() < 12 ? 'morning' : new Date(Date.now() + 5.5 * 36e5).getUTCHours() < 17 ? 'afternoon' : 'evening'}, ${esc(me.business || me.name)}</h1><p class="page-subtitle">${dt(data.today)} · all your accounts, what you are owed and what you have saved</p></div>
       <button type="button" class="eod-total-kpi" id="eodTotalPositionCard"><span class="metric-label">Total net position</span><b data-k="position">${rs(totalPosition)}</b><small>Principal + Savings + Lend + Live bank balance</small></button></div>
     <div class="quick-actions" role="group" aria-label="Quick actions"><a class="qa" href="#eod-tx" id="qaTx"><span>＋</span>Add transaction</a><button type="button" class="qa" id="qaLoan"><span>₹</span>New loan</button><a class="qa" href="#borrowers"><span>⇄</span>Record payment</a><button type="button" class="qa" id="qaMini"><span>≡</span>Mini statement</button><a class="qa" href="#statements"><span>⭳</span>Statements</a><a class="qa" href="#follow-ups"><span>⏰</span>Reminders</a></div>
-    <div class="section-title"><h2>My accounts</h2><span class="hint">Hover a card for the bank summary · click for full details · <b id="liveStamp">live</b></span></div>
-    <div class="acct-cards" id="acctCards"></div>
+    <div class="acct-split"><aside class="acct-side"><div class="section-title"><h2>My accounts</h2><span class="hint"><b id="liveStamp">live</b></span></div>
+    <div class="acct-cards" id="acctCards"></div><p class="hint">Hover a card for the summary, click for full details.</p></aside><div class="acct-body">
     <div class="section-title"><h2>Insights &amp; alerts</h2><span class="hint">Upcoming collections · spending analysis · low-balance alerts</span></div>
     <div class="insight-grid" id="acctInsights"></div>
     <div class="kpis eod-action-kpis">
@@ -1012,7 +1041,8 @@ async function eodPage(main) {
         <div class="wide"><button class="btn">Save transaction</button></div></form></div>
     <div class="card" style="margin-top:18px"><h2>Recent transactions</h2><div class="table scroll"><table><thead><tr><th>Date</th><th>Name</th><th>Bank</th><th>Purpose</th><th>CR / DR</th><th class="num">Amount</th><th></th></tr></thead><tbody>
       ${recent.map(x => '<tr><td>' + dt(x.date) + '</td><td><b>' + esc(x.name) + '</b></td><td>' + esc(x.bank_name || '—') + '</td><td>' + esc(x.category) + '</td><td><span class="' + (x.type === 'credit' ? 'bank-credit' : 'bank-debit') + '">' + (x.type === 'credit' ? 'CR' : 'DR') + '</span></td><td class="num">' + rs(x.amount) + '</td><td><button type="button" class="btn danger small" data-eod-del="' + x.id + '">Delete</button></td></tr>').join('') || '<tr><td colspan="7" class="panel-empty">No transactions yet.</td></tr>'}
-      </tbody></table></div></div>`;
+      </tbody></table></div></div>
+    </div></div>`;
 
   const detailDialog = (title, body) => modal(title, body, 'Close', async () => dlg.close());
   const moneyTable = (items, headers, rowFn, empty) => '<div class="table scroll"><table><thead><tr>'+headers.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+(items.length?items.map(rowFn).join(''):'<tr><td colspan="'+headers.length+'" class="panel-empty">'+empty+'</td></tr>')+'</tbody></table></div>';
