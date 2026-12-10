@@ -233,10 +233,14 @@ async function dashboard(uid) {
       // Expected = interest collected during this month + all interest still unpaid
       // at month-end, so a missed prior month rolls into the current month's obligation.
       const collected = monthResult.ledger.filter(p => p.date.slice(0, 7) === m.month).reduce((sum, p) => sum + p.to_interest, 0);
-      const dueCutoff = monthEnd < date ? monthEnd : date;
-      const unpaidAtMonthEnd = monthResult.charges.filter(c => c.due <= dueCutoff).reduce((sum, c) => sum + c.unpaid, 0);
+      // Monthly expected includes every scheduled charge in the selected month,
+      // including due dates later this month. Late accrual itself remains capped
+      // at the actual current date via accrueThrough above.
+      const unpaidCharges = monthResult.charges.filter(c => c.due <= monthEnd && c.unpaid > 0);
+      const unpaidAtMonthEnd = unpaidCharges.reduce((sum, c) => sum + c.unpaid, 0);
+      const dueDate = unpaidCharges.map(c => c.due).sort()[0] || null;
       const expected = collected + unpaidAtMonthEnd;
-      return { id: l.id, code: l.code, name: l.name, phone: l.phone, expected, collected, shortfall: Math.max(expected - collected, 0) };
+      return { id: l.id, code: l.code, name: l.name, phone: l.phone, expected, collected, shortfall: Math.max(expected - collected, 0), due_date: dueDate };
     }).filter(x => x.expected > 0 || x.collected > 0);
     const expected = byLoan.reduce((sum, x) => sum + x.expected, 0);
     const collected = byLoan.reduce((sum, x) => sum + x.collected, 0);
