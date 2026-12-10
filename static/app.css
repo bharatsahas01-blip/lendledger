@@ -589,3 +589,20 @@ th{font-size:11px;letter-spacing:.08em}
  .bank-tool-heading{align-items:flex-start;flex-wrap:wrap}
  .bank-tool-card .table{max-width:100%;overflow-x:auto}
 }
+
+
+/* Borrower loan summary: read-only hover / tap card */
+.borrower-quick-trigger{display:inline;padding:0;border:0;background:none;color:var(--brand);font:700 14px var(--font);text-align:left;text-decoration:underline;text-decoration-color:transparent;text-underline-offset:3px}
+.borrower-quick-trigger:hover,.borrower-quick-trigger:focus-visible{text-decoration-color:currentColor}
+.borrower-quick-card{position:fixed;z-index:75;width:min(340px,calc(100vw - 24px));padding:14px 16px;border:1px solid var(--line);border-top:4px solid var(--accent);border-radius:12px;background:var(--card);color:var(--ink);box-shadow:0 16px 40px -16px #0008;font-size:13px;pointer-events:none}
+.borrower-quick-card[hidden]{display:none}
+.borrower-quick-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:12px}
+.borrower-quick-head b,.borrower-quick-head small{display:block}
+.borrower-quick-head b{font-size:15px}
+.borrower-quick-head small{margin-top:2px;color:var(--muted);font-size:11.5px}
+.borrower-quick-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:12px;border-radius:8px;background:var(--soft)}
+.borrower-quick-grid small{display:block;color:var(--muted);font-size:11px}
+.borrower-quick-grid b{display:block;margin-top:3px;font-size:14px;overflow-wrap:anywhere}
+.borrower-quick-card p{margin-top:10px;color:var(--muted);font-size:11px;line-height:1.45}
+.borrower-quick-loading{padding:8px 2px;color:var(--muted)}
+@media(max-width:600px){.borrower-quick-card{width:calc(100vw - 24px);max-width:340px}.borrower-quick-grid{gap:10px;padding:10px}}

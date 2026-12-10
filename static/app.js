@@ -468,10 +468,49 @@ function borrowers(main, mode = 'borrowers') {
     const list = records.filter(l => (closedTab ? l.status === 'Closed' : l.status !== 'Closed') && (!q || [l.name, l.phone, l.code, l.guarantor_name, l.bank_name].join(' ').toLowerCase().includes(q)) && (!filter.status || l.status === filter.status || l.bucket === filter.status))
       .sort((a, b) => { const x = a[filter.sort], y = b[filter.sort]; return filter.dir * (typeof x === 'number' ? x - y : String(x).localeCompare(String(y))); });
     $('#list').innerHTML = `<table><thead><tr>${cols.map(c => `<th data-sort="${c[0]}" class="${c[2] ? 'num' : ''}">${c[1]}${filter.sort === c[0] ? (filter.dir > 0 ? ' ▲' : ' ▼') : ''}</th>`).join('')}</tr></thead><tbody>${list.map(l => `<tr data-id="${l.id}">
-    <td><a href="#loan/${l.id}">${l.code}</a></td><td><b>${esc(l.name)}</b><small>${esc(l.phone)}</small></td><td class="num">${rs(l.principal)}</td><td><span class="tag bank-tag">${esc(l.bank_name || 'CASH')}</span></td><td class="num"><b>${basis(l)}</b><small>${rs(roiChargeAmount(l))} interest / ${l.period === 'once' ? 'one-time' : 'per ' + l.period}</small></td><td>${dt(l.start)}</td><td>${l.followup && l.followup <= data.today && l.status !== 'Closed' ? `<span class="tag SMA-0">${dt(l.followup)}</span>` : dt(l.followup)}</td>
+    <td><a href="#loan/${l.id}">${l.code}</a></td><td><button type="button" class="borrower-quick-trigger" data-quick-loan="${l.id}" aria-haspopup="true" aria-expanded="false">${esc(l.name)}</button><small>${esc(l.phone)}</small></td><td class="num">${rs(l.principal)}</td><td><span class="tag bank-tag">${esc(l.bank_name || 'CASH')}</span></td><td class="num"><b>${basis(l)}</b><small>${rs(roiChargeAmount(l))} interest / ${l.period === 'once' ? 'one-time' : 'per ' + l.period}</small></td><td>${dt(l.start)}</td><td>${l.followup && l.followup <= data.today && l.status !== 'Closed' ? `<span class="tag SMA-0">${dt(l.followup)}</span>` : dt(l.followup)}</td>
     <td>${tag(l)}</td><td class="num">${l.dpd}<small>${l.overdue_amount ? rs(l.overdue_amount) : ''}</small></td><td class="num">${rs(l.outstanding)}</td><td>${meter(l.cover_pct)}<small>${l.cover_pct}%${l.cover_pct >= 100 ? ' · break-even ✓' : ''}</small></td>
     <td>${esc(l.collateral_type)}</td><td>${esc(l.guarantor_name) || '—'}<small>${esc(l.guarantor_phone)}</small></td></tr>`).join('') || `<tr><td colspan="13">${closedTab ? 'No closed loans.' : 'No matching loans.'}</td></tr>`}</tbody></table>`;
-    document.querySelectorAll('tr[data-id]').forEach(r => r.onclick = () => location.hash = '#loan/' + r.dataset.id);
+    const quickCard = (() => {
+      let el = document.getElementById('borrowerQuickCard');
+      if (!el) { el = document.createElement('aside'); el.id = 'borrowerQuickCard'; el.className = 'borrower-quick-card'; el.hidden = true; el.setAttribute('role','dialog'); el.setAttribute('aria-label','Borrower loan summary'); document.body.appendChild(el); }
+      return el;
+    })();
+    let quickTimer = null, quickPinned = false;
+    const hideQuickCard = () => { quickCard.hidden = true; quickPinned = false; document.querySelectorAll('.borrower-quick-trigger[aria-expanded="true"]').forEach(b => b.setAttribute('aria-expanded','false')); };
+    const showQuickCard = async trigger => {
+      clearTimeout(quickTimer);
+      const loanId = trigger.dataset.quickLoan;
+      trigger.setAttribute('aria-expanded','true');
+      quickCard.hidden = false;
+      quickCard.innerHTML = '<div class="borrower-quick-loading">Loading loan summary…</div>';
+      const rect = trigger.getBoundingClientRect();
+      const place = () => {
+        const w = Math.min(340, window.innerWidth - 24);
+        const left = Math.max(12, Math.min(rect.left, window.innerWidth - w - 12));
+        const top = Math.max(12, Math.min(rect.bottom + 8, window.innerHeight - quickCard.offsetHeight - 12));
+        quickCard.style.left = left + 'px'; quickCard.style.top = top + 'px';
+      };
+      place();
+      try {
+        const detail = await call('loans/' + encodeURIComponent(loanId));
+        if (!trigger.isConnected || trigger.dataset.quickLoan !== loanId || quickCard.hidden) return;
+        const paidMonths = new Set((detail.ledger || []).filter(p => Number(p.to_interest || 0) > 0).map(p => String(p.date || '').slice(0,7)).filter(Boolean)).size;
+        quickCard.innerHTML = `<div class="borrower-quick-head"><div><b>${esc(detail.name)}</b><small>${esc(detail.code)} · ${esc(detail.phone)}</small></div><span class="tag ${detail.status === 'Closed' ? 'Closed' : 'Current'}">${detail.status === 'Closed' ? 'Closed' : 'Active'}</span></div><div class="borrower-quick-grid"><div><small>Total interest paid</small><b>${rs(detail.interest_paid || 0)}</b></div><div><small>Months paid</small><b>${paidMonths}</b></div><div><small>Next interest date</small><b>${dt(detail.next_date)}</b></div><div><small>Loan status</small><b>${detail.status === 'Closed' ? 'Closed' : 'Active'}</b></div></div><p>Interest totals include only recorded interest received. Multiple payments in one calendar month count as one month.</p>`;
+        place();
+      } catch (error) {
+        quickCard.innerHTML = '<div class="borrower-quick-loading">' + esc(error.message || 'Could not load loan summary.') + '</div>';
+        place();
+      }
+    };
+    $('#list').querySelectorAll('.borrower-quick-trigger').forEach(trigger => {
+      trigger.addEventListener('mouseenter', () => { quickPinned = false; showQuickCard(trigger); });
+      trigger.addEventListener('mouseleave', () => { quickTimer = setTimeout(() => { if (!quickPinned) hideQuickCard(); }, 180); });
+      trigger.addEventListener('focus', () => { quickPinned = false; showQuickCard(trigger); });
+      trigger.addEventListener('blur', () => { quickTimer = setTimeout(() => { if (!quickPinned) hideQuickCard(); }, 180); });
+      trigger.addEventListener('click', event => { event.preventDefault(); event.stopPropagation(); if (!quickCard.hidden && trigger.getAttribute('aria-expanded') === 'true') hideQuickCard(); else { quickPinned = true; showQuickCard(trigger); } });
+    });
+    document.querySelectorAll('tr[data-id]').forEach(r => r.onclick = event => { if (event.target.closest('.borrower-quick-trigger')) return; location.hash = '#loan/' + r.dataset.id; });
     document.querySelectorAll('th[data-sort]').forEach(h => h.onclick = () => { filter.dir = filter.sort === h.dataset.sort ? -filter.dir : 1; filter.sort = h.dataset.sort; draw(); });
   };
   $('#q').oninput = e => { filter.q = e.target.value; draw(); };
