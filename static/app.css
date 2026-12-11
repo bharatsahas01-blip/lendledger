@@ -842,3 +842,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--brand);box-shadow:0 0
 .risk-hover-card b{font-size:13px;margin-bottom:5px}
 .risk-hover-card small{font-size:12px;line-height:1.5;color:var(--muted)}
 .risk-hover-wrap:hover .risk-hover-card,.risk-hover-wrap:focus-within .risk-hover-card{display:block}
+
+/* Keep the risk table's sticky header in its own row without covering data. */
+.table.scroll table{border-collapse:separate;border-spacing:0}
+.table.scroll thead th{position:sticky;top:0;z-index:2;background:var(--soft)}
