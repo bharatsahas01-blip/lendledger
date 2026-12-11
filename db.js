@@ -69,10 +69,11 @@ CREATE TABLE IF NOT EXISTS money_allocation_payments(
 CREATE INDEX IF NOT EXISTS ix_money_allocation_payments_alloc ON money_allocation_payments(user_id,allocation_id,date,id);
 CREATE TABLE IF NOT EXISTS joint_account_entries(
  id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
- date TEXT NOT NULL, name TEXT NOT NULL, direction TEXT NOT NULL CHECK(direction IN ('credit','debit')),
+ bank_name TEXT NOT NULL DEFAULT 'ICICI' CHECK(bank_name IN ('ICICI','SBI')), date TEXT NOT NULL, name TEXT NOT NULL, direction TEXT NOT NULL CHECK(direction IN ('credit','debit')),
  amount INTEGER NOT NULL CHECK(amount > 0), entry_type TEXT NOT NULL CHECK(entry_type IN ('EMI','Interest','Principal')),
  created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
-CREATE INDEX IF NOT EXISTS ix_joint_account_user_date ON joint_account_entries(user_id,date,id);`;
+CREATE INDEX IF NOT EXISTS ix_joint_account_user_date ON joint_account_entries(user_id,date,id);
+CREATE INDEX IF NOT EXISTS ix_joint_account_user_bank_date ON joint_account_entries(user_id,bank_name,date,id);`;
 
 const PG_SCHEMA = `
 CREATE TABLE IF NOT EXISTS users(
@@ -183,8 +184,10 @@ function open() {
       await pool.query("ALTER TABLE users ADD COLUMN IF NOT EXISTS totp_pending_expires BIGINT NOT NULL DEFAULT 0");
       await pool.query("ALTER TABLE users ADD COLUMN IF NOT EXISTS totp_enabled BOOLEAN NOT NULL DEFAULT FALSE");
       await pool.query("CREATE TABLE IF NOT EXISTS login_challenges(token TEXT PRIMARY KEY,user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,expires BIGINT NOT NULL,attempts INTEGER NOT NULL DEFAULT 0)");
-      await pool.query("CREATE TABLE IF NOT EXISTS joint_account_entries(id BIGSERIAL PRIMARY KEY,user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,date TEXT NOT NULL,name TEXT NOT NULL,direction TEXT NOT NULL CHECK(direction IN ('credit','debit')),amount BIGINT NOT NULL CHECK(amount>0),entry_type TEXT NOT NULL CHECK(entry_type IN ('EMI','Interest','Principal')),created TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP::text))");
+      await pool.query("CREATE TABLE IF NOT EXISTS joint_account_entries(id BIGSERIAL PRIMARY KEY,user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,bank_name TEXT NOT NULL DEFAULT 'ICICI' CHECK(bank_name IN ('ICICI','SBI')),date TEXT NOT NULL,name TEXT NOT NULL,direction TEXT NOT NULL CHECK(direction IN ('credit','debit')),amount BIGINT NOT NULL CHECK(amount>0),entry_type TEXT NOT NULL CHECK(entry_type IN ('EMI','Interest','Principal')),created TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP::text))");
+      await pool.query("ALTER TABLE joint_account_entries ADD COLUMN IF NOT EXISTS bank_name TEXT NOT NULL DEFAULT 'ICICI'");
       await pool.query("CREATE INDEX IF NOT EXISTS ix_joint_account_user_date ON joint_account_entries(user_id,date,id)");
+      await pool.query("CREATE INDEX IF NOT EXISTS ix_joint_account_user_bank_date ON joint_account_entries(user_id,bank_name,date,id)");
     } else {
       sqlite.exec(SQLITE_SCHEMA);
       const loanCols = sqlite.prepare('PRAGMA table_info(loans)').all().map(c => c.name);
@@ -212,8 +215,11 @@ function open() {
       if (!userCols.includes('totp_pending_expires')) sqlite.exec("ALTER TABLE users ADD COLUMN totp_pending_expires INTEGER NOT NULL DEFAULT 0");
       if (!userCols.includes('totp_enabled')) sqlite.exec("ALTER TABLE users ADD COLUMN totp_enabled INTEGER NOT NULL DEFAULT 0");
       sqlite.exec("CREATE TABLE IF NOT EXISTS login_challenges(token TEXT PRIMARY KEY,user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,expires INTEGER NOT NULL,attempts INTEGER NOT NULL DEFAULT 0)");
-      sqlite.exec("CREATE TABLE IF NOT EXISTS joint_account_entries(id INTEGER PRIMARY KEY AUTOINCREMENT,user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,date TEXT NOT NULL,name TEXT NOT NULL,direction TEXT NOT NULL CHECK(direction IN ('credit','debit')),amount INTEGER NOT NULL CHECK(amount>0),entry_type TEXT NOT NULL CHECK(entry_type IN ('EMI','Interest','Principal')),created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)");
+      sqlite.exec("CREATE TABLE IF NOT EXISTS joint_account_entries(id INTEGER PRIMARY KEY AUTOINCREMENT,user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,bank_name TEXT NOT NULL DEFAULT 'ICICI' CHECK(bank_name IN ('ICICI','SBI')),date TEXT NOT NULL,name TEXT NOT NULL,direction TEXT NOT NULL CHECK(direction IN ('credit','debit')),amount INTEGER NOT NULL CHECK(amount>0),entry_type TEXT NOT NULL CHECK(entry_type IN ('EMI','Interest','Principal')),created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)");
+      const jointCols = sqlite.prepare('PRAGMA table_info(joint_account_entries)').all().map(c => c.name);
+      if (!jointCols.includes('bank_name')) sqlite.exec("ALTER TABLE joint_account_entries ADD COLUMN bank_name TEXT NOT NULL DEFAULT 'ICICI'");
       sqlite.exec("CREATE INDEX IF NOT EXISTS ix_joint_account_user_date ON joint_account_entries(user_id,date,id)");
+      sqlite.exec("CREATE INDEX IF NOT EXISTS ix_joint_account_user_bank_date ON joint_account_entries(user_id,bank_name,date,id)");
     }
   }
   function convert(sql) {
