@@ -332,15 +332,49 @@ function followUps(main) {
   const upcomingCount = due.filter(l=>Number(l.overdue_amount || 0)===0 && l.daysUntil>=0).length;
   const rowHtml = l => {
     const overdue = Number(l.overdue_amount || 0)>0;
-    const label = overdue ? 'Interest overdue' : l.daysUntil<0 ? 'Interest due' : l.daysUntil===0 ? 'Interest due today' : l.daysUntil===1 ? 'Due tomorrow' : `Due in ${l.daysUntil} days`;
-    return `<a class="followup-row" href="#loan/${l.id}"><span class="followup-date"><small>${new Date(l.next_date+'T00:00:00').toLocaleDateString('en-IN',{month:'short'})}</small><b>${new Date(l.next_date+'T00:00:00').getDate()}</b></span><span class="followup-person"><b>${esc(l.name)}</b><small>${esc(l.code)} · ${esc(l.phone||'No phone')}</small></span><span class="followup-status ${overdue?'overdue':l.daysUntil===0?'today':'upcoming'}">${esc(label)}</span><span class="followup-amount"><b>${rs(overdue ? l.overdue_amount : l.next_amount)}</b><small>${overdue?'unpaid interest':'next interest'}</small></span><span class="account-chevron">›</span></a>`;
+    const label = overdue ? 'Interest overdue' : l.daysUntil<0 ? 'Interest due' : l.daysUntil===0 ? 'Interest due today' : l.daysUntil===1 ? 'Due tomorrow' : 'Due in '+l.daysUntil+' days';
+    return '<a class="followup-row" href="#loan/'+l.id+'"><span class="followup-date"><small>'+new Date(l.next_date+'T00:00:00').toLocaleDateString('en-IN',{month:'short'})+'</small><b>'+new Date(l.next_date+'T00:00:00').getDate()+'</b></span><span class="followup-person"><b>'+esc(l.name)+'</b><small>'+esc(l.code)+' · '+esc(l.phone||'No phone')+'</small></span><span class="followup-status '+(overdue?'overdue':l.daysUntil===0?'today':'upcoming')+'">'+esc(label)+'</span><span class="followup-amount"><b>'+rs(overdue ? l.overdue_amount : l.next_amount)+'</b><small>'+(overdue?'unpaid interest':'next interest')+'</small></span><span class="account-chevron">›</span></a>';
   };
-  main.innerHTML = `<div class="bank-page-head"><div><div class="eyebrow">INTEREST CYCLE</div><h1>Next interest / due</h1><p class="page-subtitle">Calculated from the loan start date: monthly anniversary. Follow-up dates remain manual and separate.</p></div><div class="bank-head-actions"><button class="btn" id="followup-add">＋ New loan</button></div></div>
-    <div class="followup-summary-grid"><div class="card kpi"><small>Interest overdue</small><b>${overdueCount}</b><em>Unpaid interest past due</em></div><div class="card kpi"><small>Interest due today</small><b>${todayCount}</b><em>Start-date anniversary</em></div><div class="card kpi"><small>Next 7 days</small><b>${upcomingCount}</b><em>Interest cycle upcoming</em></div><div class="card kpi"><small>Alerts</small><b>${alerts.length}</b><em>Overdue + reminder dates</em></div></div>
-    <section class="card followup-list-card"><div class="panel-heading"><div><h3>Interest due schedule</h3><p>Based on start date and monthly cycle, not follow-up date</p></div><span class="panel-period">${due.length} DUE / UPCOMING</span></div>
-    <div class="followup-list">${due.map(rowHtml).join('')||'<div class="panel-empty">No interest due in the next 7 days.</div>'}</div></section>
-    <section class="card followup-all-card"><div class="panel-heading"><div><h3>All next interest dates</h3><p>Loans with later interest dates</p></div><span class="panel-period">${all.length} ACTIVE</span></div><div class="followup-list">${all.filter(l=>Number(l.overdue_amount || 0)===0 && l.daysUntil>7).slice(0,100).map(rowHtml).join('')||'<div class="panel-empty">No later interest dates scheduled.</div>'}</div></section>`;
+  const months = data.interestComparison || [];
+  const parts = (data.today || '').slice(0,7).split('-').map(Number);
+  const previousMonth = new Date(Date.UTC(parts[0], parts[1]-2, 1)).toISOString().slice(0,7);
+  const initialMonth = months.some(m=>m.month===previousMonth) ? previousMonth : (months[months.length-1]?.month || '');
+  const riskRows = m => {
+    if (!m) return '<tr><td colspan="8">No monthly payment history is available yet.</td></tr>';
+    return (m.loans || []).map(x => {
+      const loan = data.loans.find(l=>Number(l.id)===Number(x.id)) || {};
+      const pending = Number(x.shortfall || 0), dueDate = x.due_date || '';
+      const status = pending <= 0 ? 'Paid' : dueDate > data.today ? 'Upcoming' : 'Missed';
+      const currentRisk = Number(loan.overdue_amount || 0)>0 ? 'Overdue' : loan.status==='Closed' ? 'Closed' : 'Normal';
+      const statusClass = status==='Missed' ? 'overdue' : status==='Upcoming' ? 'upcoming' : 'Current';
+      const riskClass = currentRisk==='Overdue' ? 'overdue' : 'Current';
+      return '<tr><td><a href="#loan/'+x.id+'"><b>'+esc(x.name)+'</b></a><small>'+esc(x.code)+' · '+esc(x.phone||'')+'</small></td><td>'+dt(loan.start)+'</td><td>'+dt(dueDate)+'</td><td class="num">'+rs(x.expected)+'</td><td class="num">'+rs(x.collected)+'</td><td class="num">'+rs(pending)+'</td><td><span class="tag '+statusClass+'">'+status+'</span></td><td><span class="tag '+riskClass+'">'+currentRisk+'</span></td></tr>';
+    }).join('') || '<tr><td colspan="8">No scheduled payments for this month.</td></tr>';
+  };
+  const selected = months.find(m=>m.month===initialMonth);
+  const missedForMonth = selected ? (selected.loans||[]).filter(x=>Number(x.shortfall||0)>0 && (!x.due_date || x.due_date<=data.today)).length : 0;
+  const normalNow = data.loans.filter(l=>l.status!=='Closed' && Number(l.overdue_amount||0)===0).length;
+  main.innerHTML = '<div class="bank-page-head"><div><div class="eyebrow">INTEREST CYCLE & COLLECTION RISK</div><h1>Payment schedule</h1><p class="page-subtitle">Monthly due dates follow each loan start-date anniversary. Follow-up dates remain separate.</p></div><div class="bank-head-actions"><button class="btn" id="followup-add">＋ New loan</button></div></div>'+
+    '<div class="bank-tool-tabs" role="tablist" aria-label="Payment schedule views"><button type="button" class="btn alt on" data-risk-tab="due" aria-selected="true">Interest due</button><button type="button" class="btn alt" data-risk-tab="risk" aria-selected="false">Risk factor</button></div>'+
+    '<section id="followupDuePanel"><div class="followup-summary-grid"><div class="card kpi"><small>Interest overdue</small><b>'+overdueCount+'</b><em>Unpaid interest past due</em></div><div class="card kpi"><small>Interest due today</small><b>'+todayCount+'</b><em>Start-date anniversary</em></div><div class="card kpi"><small>Next 7 days</small><b>'+upcomingCount+'</b><em>Interest cycle upcoming</em></div><div class="card kpi"><small>Alerts</small><b>'+alerts.length+'</b><em>Overdue + reminder dates</em></div></div>'+
+    '<section class="card followup-list-card"><div class="panel-heading"><div><h3>Interest due schedule</h3><p>Based on start date and monthly cycle, not follow-up date</p></div><span class="panel-period">'+due.length+' DUE / UPCOMING</span></div><div class="followup-list">'+(due.map(rowHtml).join('')||'<div class="panel-empty">No interest due in the next 7 days.</div>')+'</div></section>'+
+    '<section class="card followup-all-card"><div class="panel-heading"><div><h3>All next interest dates</h3><p>Loans with later interest dates</p></div><span class="panel-period">'+all.length+' ACTIVE</span></div><div class="followup-list">'+(all.filter(l=>Number(l.overdue_amount||0)===0&&l.daysUntil>7).slice(0,100).map(rowHtml).join('')||'<div class="panel-empty">No later interest dates scheduled.</div>')+'</div></section></section>'+
+    '<section id="followupRiskPanel" hidden><div class="followup-summary-grid"><div class="card kpi"><small>Missed in selected month</small><b id="riskMissedCount">'+missedForMonth+'</b><em>Past due and unpaid at month-end</em></div><div class="card kpi"><small>Normal now</small><b>'+normalNow+'</b><em>Active loans with no current arrears</em></div><div class="card kpi"><small>Currently overdue</small><b>'+overdueCount+'</b><em>Outstanding overdue interest</em></div><div class="card kpi"><small>History available</small><b>'+months.length+' months</b><em>Read-only monthly snapshots</em></div></div>'+
+    '<section class="card followup-list-card"><div class="panel-heading"><div><h3>Month-to-month payment risk</h3><p>Unpaid dues against each loan start-date anniversary.</p></div><label>Month <select id="riskMonth">'+months.slice().reverse().map(m=>'<option value="'+m.month+'" '+(m.month===initialMonth?'selected':'')+'>'+esc(monthName(m.month))+'</option>').join('')+'</select></label></div>'+
+    '<p class="hint">Past months retain their historical Missed status even if paid later. Current risk returns to Normal when existing recorded payments clear arrears. This view is read-only; it does not change payments, loan records or calculations.</p>'+
+    '<div class="table scroll"><table><thead><tr><th>Borrower</th><th>Loan start</th><th>Due date</th><th class="num">Expected</th><th class="num">Collected</th><th class="num">Pending</th><th>Month status</th><th>Current risk</th></tr></thead><tbody id="riskRows">'+riskRows(selected)+'</tbody></table></div></section></section>';
   $('#followup-add').onclick = () => loanForm();
+  const tabs = [...main.querySelectorAll('[data-risk-tab]')];
+  const setTab = tab => {
+    tabs.forEach(b=>{const active=b.dataset.riskTab===tab;b.classList.toggle('on',active);b.setAttribute('aria-selected',String(active));});
+    $('#followupDuePanel').hidden = tab!=='due'; $('#followupRiskPanel').hidden = tab!=='risk';
+  };
+  tabs.forEach(b=>b.onclick=()=>setTab(b.dataset.riskTab));
+  $('#riskMonth').onchange = () => {
+    const m = months.find(x=>x.month===$('#riskMonth').value);
+    const missed = m ? (m.loans||[]).filter(x=>Number(x.shortfall||0)>0 && (!x.due_date || x.due_date<=data.today)).length : 0;
+    $('#riskMissedCount').textContent = String(missed); $('#riskRows').innerHTML = riskRows(m);
+  };
 }
 function overview(main) {
   if (!data.loans.length && !(data.allocations || []).length) return emptyState(main);
