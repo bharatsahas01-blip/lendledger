@@ -567,15 +567,16 @@ async function api(req, method, url, body, headers) {
     return { ok: true };
   }
   if (is('GET', '/api/joint-account-entries')) {
-    return await all('SELECT id,date,name,direction,amount,entry_type FROM joint_account_entries WHERE user_id=? ORDER BY date DESC,id DESC', uid);
+    return await all('SELECT id,bank_name,date,name,direction,amount,entry_type FROM joint_account_entries WHERE user_id=? ORDER BY bank_name,date DESC,id DESC', uid);
   }
   if (is('POST', '/api/joint-account-entries')) {
+    const bank_name = choice(body, 'bank_name', ['ICICI','SBI']);
     const date = day(body.date, 'Date');
     const name = text(body, 'name', 100, true, 'Name');
     const direction = choice(body, 'direction', ['credit','debit']);
     const amount = money(body, 'amount', 'Amount');
     const entry_type = choice(body, 'entry_type', ['EMI','Interest','Principal']);
-    const result = await run('INSERT INTO joint_account_entries(user_id,date,name,direction,amount,entry_type) VALUES(?,?,?,?,?,?) RETURNING id', uid, date, name, direction, amount, entry_type);
+    const result = await run('INSERT INTO joint_account_entries(user_id,bank_name,date,name,direction,amount,entry_type) VALUES(?,?,?,?,?,?,?) RETURNING id', uid, bank_name, date, name, direction, amount, entry_type);
     await log(uid, 'Joint pensioner account entry added', date + ' · ' + name + ' · ' + direction.toUpperCase() + ' · ' + entry_type);
     return { id: Number(result.lastInsertRowid) };
   }
