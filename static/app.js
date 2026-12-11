@@ -938,6 +938,7 @@ async function bankToolsPage(main) {
     <section id="bankPanelJoint" class="joint-account-panel" hidden>
       <div class="card bank-tool-card"><div class="bank-tool-heading"><div><h2>ICICI · Pensioner Joint Account</h2><p class="hint">Standalone register only. These entries do not affect your other bank accounts, balances or lending records.</p></div></div>
         <form id="jointEntryForm" class="fields bank-tool-form"><div class="err" hidden></div>
+          <label>Bank<select name="bank_name" required><option value="ICICI">ICICI</option><option value="SBI">SBI</option></select></label>
           <label>Date<input name="date" type="date" value="${today()}" required></label>
           <label>Name<input name="name" maxlength="100" placeholder="Pension / salary / EMI recipient" required></label>
           <label>Debit / Credit<select name="direction" required><option value="credit">Credit</option><option value="debit">Debit</option></select></label>
@@ -948,7 +949,7 @@ async function bankToolsPage(main) {
       </div>
       <div class="joint-account-summary" id="jointAccountSummary"></div>
       <section class="card bank-tool-card"><div class="bank-tool-heading"><div><h2>Joint account transactions</h2><p class="hint">Only entries manually recorded in this separate register.</p></div><button type="button" class="btn alt small" id="jointCsv">Download CSV</button></div>
-        <div class="table scroll"><table><thead><tr><th>Date</th><th>Name</th><th>Debit / Credit</th><th>Type</th><th class="num">Amount</th><th></th></tr></thead><tbody id="jointEntryRows"><tr><td colspan="6">Loading entries…</td></tr></tbody></table></div>
+        <div class="table scroll"><table><thead><tr><th>Bank</th><th>Date</th><th>Name</th><th>Debit / Credit</th><th>Type</th><th class="num">Amount</th><th></th></tr></thead><tbody id="jointEntryRows"><tr><td colspan="6">Loading entries…</td></tr></tbody></table></div>
       </section>
     </section>
 `;
@@ -960,12 +961,11 @@ async function bankToolsPage(main) {
   tabButtons.forEach(b=>b.onclick=()=>setBankTab(b.dataset.bankTab));
   async function loadJointEntries(){
     const rows=await call('joint-account-entries');
-    const credits=rows.filter(x=>x.direction==='credit').reduce((sum,x)=>sum+Number(x.amount),0);
-    const debits=rows.filter(x=>x.direction==='debit').reduce((sum,x)=>sum+Number(x.amount),0);
-    $('#jointAccountSummary').innerHTML='<div class="joint-summary-card"><small>Total credits</small><b>'+rs(credits)+'</b></div><div class="joint-summary-card"><small>Total debits</small><b>'+rs(debits)+'</b></div><div class="joint-summary-card"><small>Net movement</small><b>'+rs(credits-debits)+'</b></div>';
-    $('#jointEntryRows').innerHTML=rows.map(x=>'<tr><td>'+dt(x.date)+'</td><td>'+esc(x.name)+'</td><td><span class="tag '+(x.direction==='credit'?'Current':'')+'">'+(x.direction==='credit'?'Credit':'Debit')+'</span></td><td>'+esc(x.entry_type)+'</td><td class="num">'+rs(x.amount)+'</td><td><button type="button" class="btn alt small" data-joint-delete="'+x.id+'">Delete</button></td></tr>').join('')||'<tr><td colspan="6">No joint account entries yet.</td></tr>';
+    const banks=['ICICI','SBI'];
+    $('#jointAccountSummary').innerHTML=banks.map(bank=>{const list=rows.filter(x=>x.bank_name===bank);const credits=list.filter(x=>x.direction==='credit').reduce((sum,x)=>sum+Number(x.amount),0);const debits=list.filter(x=>x.direction==='debit').reduce((sum,x)=>sum+Number(x.amount),0);return '<div class="joint-summary-bank"><h3>'+bank+'</h3><div class="joint-account-summary"><div class="joint-summary-card"><small>Total credits</small><b>'+rs(credits)+'</b></div><div class="joint-summary-card"><small>Total debits</small><b>'+rs(debits)+'</b></div><div class="joint-summary-card"><small>Net movement</small><b>'+rs(credits-debits)+'</b></div></div></div>';}).join('');
+    $('#jointEntryRows').innerHTML=rows.map(x=>'<tr><td>'+esc(x.bank_name||'ICICI')+'</td><td>'+dt(x.date)+'</td><td>'+esc(x.name)+'</td><td><span class="tag '+(x.direction==='credit'?'Current':'')+'">'+(x.direction==='credit'?'Credit':'Debit')+'</span></td><td>'+esc(x.entry_type)+'</td><td class="num">'+rs(x.amount)+'</td><td><button type="button" class="btn alt small" data-joint-delete="'+x.id+'">Delete</button></td></tr>').join('')||'<tr><td colspan="7">No joint account entries yet.</td></tr>';
     main.querySelectorAll('[data-joint-delete]').forEach(btn=>btn.onclick=async()=>{if(!confirm('Delete this joint account entry?'))return;await call('joint-account-entries/'+btn.dataset.jointDelete,'DELETE');toast('Joint account entry deleted');await loadJointEntries();});
-    $('#jointCsv').onclick=()=>{const csv=[['Date','Name','Debit/Credit','Type','Amount'],...rows.map(x=>[x.date,x.name,x.direction,x.entry_type,(Number(x.amount)/100).toFixed(2)])].map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\\n');const blob=new Blob([csv],{type:'text/csv;charset=utf-8'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='icici-pensioner-joint-account.csv';a.click();URL.revokeObjectURL(a.href);};
+    $('#jointCsv').onclick=()=>{const csv=[['Bank','Date','Name','Debit/Credit','Type','Amount'],...rows.map(x=>[x.bank_name||'ICICI',x.date,x.name,x.direction,x.entry_type,(Number(x.amount)/100).toFixed(2)])].map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\\n');const blob=new Blob([csv],{type:'text/csv;charset=utf-8'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='icici-pensioner-joint-account.csv';a.click();URL.revokeObjectURL(a.href);};
   }
   submit($('#jointEntryForm'),async f=>{await call('joint-account-entries','POST',f);toast('Joint account entry saved');$('#jointEntryForm').reset();$('#jointEntryForm [name=date]').value=today();await loadJointEntries();});
   loadJointEntries().catch(e=>{$('#jointEntryRows').innerHTML='<tr><td colspan="6">'+esc(e.message)+'</td></tr>';});
