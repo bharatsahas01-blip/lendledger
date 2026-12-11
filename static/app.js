@@ -912,24 +912,63 @@ async function bankToolsPage(main) {
   const opt = names.map(n=>'<option value="'+esc(n)+'">'+esc(n)+'</option>').join('');
   main.innerHTML = `
     <div class="bank-page-head"><div><div class="eyebrow">BANKING WORKSPACE</div><h1>Bank tools</h1><p class="page-subtitle">Move money between your accounts and print payment receipts. Each record stays within your account.</p></div></div>
-    <div class="bank-tools-grid">
-      <section class="card bank-tool-card"><h2>Inter-bank transfer</h2><p class="hint">Creates a matching debit and credit entry together. Both balances update from the same transfer.</p>
-        <form id="transferForm" class="fields bank-tool-form"><div class="err" hidden></div>
-          <label>From account<select name="from_bank" id="transferFrom" required>${opt}</select></label>
-          <label>To account<select name="to_bank" id="transferTo" required>${opt}</select></label>
-          <label>Amount (₹)<input name="amount" type="number" min="0.01" step="0.01" required></label>
-          <label>Date<input name="date" type="date" value="${today()}" min="2026-12-02" required></label>
-          <label class="wide">Note<input name="note" maxlength="160" placeholder="Optional transfer reference"></label>
-          <div class="wide transfer-balances" id="transferBalance" aria-live="polite"></div><button class="btn">Transfer money</button>
-        </form>
+    <div class="bank-tool-tabs" role="tablist" aria-label="Bank tools sections">
+      <button type="button" class="btn alt on" data-bank-tab="transfers" aria-selected="true">Transfers & receipts</button>
+      <button type="button" class="btn alt" data-bank-tab="joint" aria-selected="false">Joint A/C Details</button>
+    </div>
+    <div id="bankPanelTransfers">
+      <div class="bank-tools-grid">
+        <section class="card bank-tool-card"><h2>Inter-bank transfer</h2><p class="hint">Creates a matching debit and credit entry together. Both balances update from the same transfer.</p>
+          <form id="transferForm" class="fields bank-tool-form"><div class="err" hidden></div>
+            <label>From account<select name="from_bank" id="transferFrom" required>${opt}</select></label>
+            <label>To account<select name="to_bank" id="transferTo" required>${opt}</select></label>
+            <label>Amount (₹)<input name="amount" type="number" min="0.01" step="0.01" required></label>
+            <label>Date<input name="date" type="date" value="${today()}" min="2026-12-02" required></label>
+            <label class="wide">Note<input name="note" maxlength="160" placeholder="Optional transfer reference"></label>
+            <div class="wide transfer-balances" id="transferBalance" aria-live="polite"></div><button class="btn">Transfer money</button>
+          </form>
+        </section>
+      </div>
+      <section class="card bank-tool-card"><div class="bank-tool-heading"><div><h2>Payment receipts</h2><p class="hint">Print a receipt for any recorded borrower payment.</p></div><span class="tag Current">${receipts.length} recent</span></div>
+        <div class="table scroll"><table><thead><tr><th>Receipt</th><th>Date</th><th>Borrower</th><th>Loan ID</th><th>Mode</th><th class="num">Amount</th><th></th></tr></thead><tbody>
+        ${receipts.map(p=>'<tr><td><b>LL-RCP-'+p.id+'</b></td><td>'+dt(p.date)+'</td><td>'+esc(p.name)+'</td><td>'+esc(p.code)+'</td><td>'+esc(p.mode||'Cash')+'</td><td class="num">'+rs(p.amount)+'</td><td><button class="btn alt small" data-receipt="'+p.id+'">Print receipt</button></td></tr>').join('')||'<tr><td colspan="7">No borrower payments recorded yet.</td></tr>'}
+        </tbody></table></div>
       </section>
     </div>
-    <section class="card bank-tool-card"><div class="bank-tool-heading"><div><h2>Payment receipts</h2><p class="hint">Print a receipt for any recorded borrower payment.</p></div><span class="tag Current">${receipts.length} recent</span></div>
-      <div class="table scroll"><table><thead><tr><th>Receipt</th><th>Date</th><th>Borrower</th><th>Loan ID</th><th>Mode</th><th class="num">Amount</th><th></th></tr></thead><tbody>
-      ${receipts.map(p=>'<tr><td><b>LL-RCP-'+p.id+'</b></td><td>'+dt(p.date)+'</td><td>'+esc(p.name)+'</td><td>'+esc(p.code)+'</td><td>'+esc(p.mode||'Cash')+'</td><td class="num">'+rs(p.amount)+'</td><td><button class="btn alt small" data-receipt="'+p.id+'">Print receipt</button></td></tr>').join('')||'<tr><td colspan="7">No borrower payments recorded yet.</td></tr>'}
-      </tbody></table></div>
+    <section id="bankPanelJoint" class="joint-account-panel" hidden>
+      <div class="card bank-tool-card"><div class="bank-tool-heading"><div><h2>ICICI · Pensioner Joint Account</h2><p class="hint">Standalone register only. These entries do not affect your other bank accounts, balances or lending records.</p></div></div>
+        <form id="jointEntryForm" class="fields bank-tool-form"><div class="err" hidden></div>
+          <label>Date<input name="date" type="date" value="${today()}" required></label>
+          <label>Name<input name="name" maxlength="100" placeholder="Pension / salary / EMI recipient" required></label>
+          <label>Debit / Credit<select name="direction" required><option value="credit">Credit</option><option value="debit">Debit</option></select></label>
+          <label>Amount (₹)<input name="amount" type="number" min="0.01" step="0.01" placeholder="0.00" required></label>
+          <label>Type<select name="entry_type" required><option>EMI</option><option>Interest</option><option>Principal</option></select></label>
+          <div class="wide"><button class="btn">Add entry</button></div>
+        </form>
+      </div>
+      <div class="joint-account-summary" id="jointAccountSummary"></div>
+      <section class="card bank-tool-card"><div class="bank-tool-heading"><div><h2>Joint account transactions</h2><p class="hint">Only entries manually recorded in this separate register.</p></div><button type="button" class="btn alt small" id="jointCsv">Download CSV</button></div>
+        <div class="table scroll"><table><thead><tr><th>Date</th><th>Name</th><th>Debit / Credit</th><th>Type</th><th class="num">Amount</th><th></th></tr></thead><tbody id="jointEntryRows"><tr><td colspan="6">Loading entries…</td></tr></tbody></table></div>
+      </section>
     </section>
 `;
+  const tabButtons = [...main.querySelectorAll('[data-bank-tab]')];
+  const setBankTab = tab => {
+    tabButtons.forEach(b=>{const active=b.dataset.bankTab===tab;b.classList.toggle('on',active);b.setAttribute('aria-selected',String(active));});
+    $('#bankPanelTransfers').hidden=tab!=='transfers'; $('#bankPanelJoint').hidden=tab!=='joint';
+  };
+  tabButtons.forEach(b=>b.onclick=()=>setBankTab(b.dataset.bankTab));
+  async function loadJointEntries(){
+    const rows=await call('joint-account-entries');
+    const credits=rows.filter(x=>x.direction==='credit').reduce((sum,x)=>sum+Number(x.amount),0);
+    const debits=rows.filter(x=>x.direction==='debit').reduce((sum,x)=>sum+Number(x.amount),0);
+    $('#jointAccountSummary').innerHTML='<div class="joint-summary-card"><small>Total credits</small><b>'+rs(credits)+'</b></div><div class="joint-summary-card"><small>Total debits</small><b>'+rs(debits)+'</b></div><div class="joint-summary-card"><small>Net movement</small><b>'+rs(credits-debits)+'</b></div>';
+    $('#jointEntryRows').innerHTML=rows.map(x=>'<tr><td>'+dt(x.date)+'</td><td>'+esc(x.name)+'</td><td><span class="tag '+(x.direction==='credit'?'Current':'')+'">'+(x.direction==='credit'?'Credit':'Debit')+'</span></td><td>'+esc(x.entry_type)+'</td><td class="num">'+rs(x.amount)+'</td><td><button type="button" class="btn alt small" data-joint-delete="'+x.id+'">Delete</button></td></tr>').join('')||'<tr><td colspan="6">No joint account entries yet.</td></tr>';
+    main.querySelectorAll('[data-joint-delete]').forEach(btn=>btn.onclick=async()=>{if(!confirm('Delete this joint account entry?'))return;await call('joint-account-entries/'+btn.dataset.jointDelete,'DELETE');toast('Joint account entry deleted');await loadJointEntries();});
+    $('#jointCsv').onclick=()=>{const csv=[['Date','Name','Debit/Credit','Type','Amount'],...rows.map(x=>[x.date,x.name,x.direction,x.entry_type,(Number(x.amount)/100).toFixed(2)])].map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\\n');const blob=new Blob([csv],{type:'text/csv;charset=utf-8'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='icici-pensioner-joint-account.csv';a.click();URL.revokeObjectURL(a.href);};
+  }
+  submit($('#jointEntryForm'),async f=>{await call('joint-account-entries','POST',f);toast('Joint account entry saved');$('#jointEntryForm').reset();$('#jointEntryForm [name=date]').value=today();await loadJointEntries();});
+  loadJointEntries().catch(e=>{$('#jointEntryRows').innerHTML='<tr><td colspan="6">'+esc(e.message)+'</td></tr>';});
   const balanceFor = name => Number(accounts.find(a=>String(a.bank_name).toUpperCase()===name)?.live_balance||0);
   const updateTransfer = () => {
     const from=$('#transferFrom').value, to=$('#transferTo').value, amt=Math.round(Number($('#transferForm [name=amount]').value||0)*100);

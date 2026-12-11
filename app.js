@@ -566,6 +566,27 @@ async function api(req, method, url, body, headers) {
     await log(uid, 'Cash inflow deleted', financeInflow[1]);
     return { ok: true };
   }
+  if (is('GET', '/api/joint-account-entries')) {
+    return await all('SELECT id,date,name,direction,amount,entry_type FROM joint_account_entries WHERE user_id=? ORDER BY date DESC,id DESC', uid);
+  }
+  if (is('POST', '/api/joint-account-entries')) {
+    const date = day(body.date, 'Date');
+    const name = text(body, 'name', 100, true, 'Name');
+    const direction = choice(body, 'direction', ['credit','debit']);
+    const amount = money(body, 'amount', 'Amount');
+    const entry_type = choice(body, 'entry_type', ['EMI','Interest','Principal']);
+    const result = await run('INSERT INTO joint_account_entries(user_id,date,name,direction,amount,entry_type) VALUES(?,?,?,?,?,?) RETURNING id', uid, date, name, direction, amount, entry_type);
+    await log(uid, 'Joint pensioner account entry added', date + ' · ' + name + ' · ' + direction.toUpperCase() + ' · ' + entry_type);
+    return { id: Number(result.lastInsertRowid) };
+  }
+  if (method === 'DELETE' && url.startsWith('/api/joint-account-entries/')) {
+    const entryId = Number(url.slice('/api/joint-account-entries/'.length));
+    if (!Number.isSafeInteger(entryId) || entryId < 1) throw bad('Invalid entry ID.');
+    const result = await run('DELETE FROM joint_account_entries WHERE id=? AND user_id=?', entryId, uid);
+    if (!result.rowCount) throw new HttpError(404, 'Joint account entry not found.');
+    await log(uid, 'Joint pensioner account entry deleted', String(entryId));
+    return { ok: true };
+  }
   if (is('GET', '/api/banking-tools')) {
     const receipts = await all("SELECT p.id,p.date,p.amount,p.kind,p.mode,p.bank_name,p.note,l.id AS loan_id,l.code,l.name,l.phone FROM payments p JOIN loans l ON l.id=p.loan_id WHERE l.user_id=? ORDER BY p.date DESC,p.id DESC LIMIT 100", uid);
     const reconciliations = await all("SELECT id,bank_name,date,statement_balance,ledger_balance,difference,note,created FROM bank_reconciliations WHERE user_id=? ORDER BY date DESC,id DESC LIMIT 100", uid);
