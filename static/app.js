@@ -631,37 +631,42 @@ function allocationPage(main) {
   const lendReceived = lendRows.reduce((sum,x)=>sum+Number(x.received||0),0);
   const lendPending = lendRows.reduce((sum,x)=>sum+Number(x.pending||0),0);
   const savingsTotal = savingRows.reduce((sum,x)=>sum+Number(x.amount||0),0);
-  main.innerHTML = '<div class="bar"><h1>Lending <small>Lending recovery and savings allocations</small></h1><input id="allocation-q" type="search" placeholder="Search name, phone, bank" /><button class="btn" id="allocation-add">＋ Add record</button></div>' +
-    '<div class="kpis">' +
-    kpi('Lend allocated',rs(lendAllocated),lendRows.length+' lending records') +
-    kpi('Lend received',rs(lendReceived),'Actual recovery received','rev') +
-    kpi('Lend pending',rs(lendPending),'Outstanding recovery','due') +
-    kpi('Savings invested',rs(savingsTotal),savingRows.length+' savings records') +
-    '</div>' +
-    '<div class="card allocation-list-card"><div class="allocation-list-summary"><b>' + rows.length + ' records</b><strong>Lend: ' + rs(lendAllocated) + ' allocated · ' + rs(lendReceived) + ' received · Savings: ' + rs(savingsTotal) + '</strong></div><div class="table" id="allocation-list"></div></div>' +
-    '<section class="card allocation-list-card"><div class="allocation-list-summary"><b>Payment history</b><strong>' + (data.allocationPayments || []).length + ' payments recorded</strong></div><div class="table"><table><thead><tr><th>Date</th><th>Name</th><th>Phone</th><th class="num">Amount received</th><th>Bank</th><th></th></tr></thead><tbody>' +
+  let activeTab = 'lend';
+  main.innerHTML = '<div class="bar"><h1>Money allocations</h1><input id="allocation-q" type="search" placeholder="Search name, phone, bank" /><button class="btn" id="allocation-add">＋ Add lending record</button></div>' +
+    '<div class="bank-tool-tabs allocation-tabs" role="tablist" aria-label="Money allocation type"><button type="button" class="btn alt on" data-allocation-tab="lend" aria-selected="true">Lending</button><button type="button" class="btn alt" data-allocation-tab="saving" aria-selected="false">Savings</button></div>' +
+    '<div class="kpis" id="allocation-kpis"></div>' +
+    '<div class="card allocation-list-card"><div class="allocation-list-summary"><b id="allocation-count"></b><strong id="allocation-summary"></strong></div><div class="table" id="allocation-list"></div></div>' +
+    '<section class="card allocation-list-card" id="allocation-payment-history"><div class="allocation-list-summary"><b>Payment history</b><strong>' + (data.allocationPayments || []).length + ' payments recorded</strong></div><div class="table"><table><thead><tr><th>Date</th><th>Name</th><th>Phone</th><th class="num">Amount received</th><th>Bank</th><th></th></tr></thead><tbody>' +
     ((data.allocationPayments || []).map(p => '<tr><td>' + dt(p.date) + '</td><td><b>' + esc(p.name) + '</b></td><td>' + esc(p.phone || '—') + '</td><td class="num">' + rs(Number(p.amount)) + '</td><td>' + esc(p.bank_name || 'CASH') + '</td><td><button type="button" class="btn alt allocation-payment-delete" data-id="' + p.id + '">Delete</button></td></tr>').join('') || '<tr><td colspan="6" class="panel-empty">No lending payments recorded yet.</td></tr>') +
     '</tbody></table></div></section>';
   const draw = () => {
     const q = $('#allocation-q').value.trim().toLowerCase();
-    // Fully recovered Lend entries leave the active list; their payments remain in Payment history.
-    const list = rows.filter(x => (x.money_type !== 'Lend' || Number(x.pending ?? Math.max(0, Number(x.amount||0)-Number(x.received||0))) > 0)
-      && [x.name,x.phone,x.bank_name,x.money_type].join(' ').toLowerCase().includes(q));
-    $('#allocation-list').innerHTML = list.length ? '<table><thead><tr><th>Name</th><th>Phone</th><th class="num">Lend allocation</th><th class="num">Received</th><th class="num">Pending</th><th class="num">Savings</th><th>Date</th><th>Bank</th><th>Type</th><th></th></tr></thead><tbody>' +
-      list.map(x => {
-        const isLend = x.money_type === 'Lend';
-        return '<tr><td><b>' + (isLend ? '<button type="button" class="allocation-person-pay" data-id="' + x.id + '">' + esc(x.name) + '</button>' : esc(x.name)) + '</b></td>' +
-          '<td>' + esc(x.phone || '—') + '</td>' +
-          '<td class="num">' + (isLend ? rs(x.amount) : '—') + '</td>' +
-          '<td class="num">' + (isLend ? rs(Number(x.received||0)) : '—') + '</td>' +
-          '<td class="num">' + (isLend ? rs(Number(x.pending||0)) : '—') + '</td>' +
-          '<td class="num">' + (!isLend ? rs(x.amount) : '—') + '</td>' +
-          '<td>' + dt(x.date) + '</td><td>' + esc(x.bank_name) + '</td>' +
-          '<td><span class="tag ' + (isLend ? 'Current' : 'SMA-0') + '">' + (isLend ? 'Lend' : 'Savings · ' + esc(x.saving_type || 'Unspecified')) + '</span></td>' +
-          '<td><button class="btn alt allocation-delete" data-id="' + x.id + '">Delete</button></td></tr>';
-      }).join('') + '</tbody><tfoot><tr><td colspan="2">Total</td><td class="num">' + rs(lendAllocated) + '</td><td class="num">' + rs(lendReceived) + '</td><td class="num">' + rs(lendPending) + '</td><td class="num">' + rs(savingsTotal) + '</td><td colspan="4"></td></tr></tfoot></table>' :
-      '<div class="panel-empty">No active lending or savings records. Fully paid lending records remain in Payment history.</div>';
+    const isLendTab = activeTab === 'lend';
+    const source = isLendTab ? lendRows.filter(x => Number(x.pending ?? Math.max(0,Number(x.amount||0)-Number(x.received||0))) > 0) : savingRows;
+    const list = source.filter(x => [x.name,x.phone,x.bank_name,x.money_type,x.saving_type].join(' ').toLowerCase().includes(q));
+    $('#allocation-add').textContent = isLendTab ? '＋ Add lending record' : '＋ Add savings record';
+    $('#allocation-payment-history').hidden = !isLendTab;
+    $('#allocation-kpis').innerHTML = isLendTab
+      ? kpi('Lend allocated',rs(lendAllocated),lendRows.length+' lending records') + kpi('Lend received',rs(lendReceived),'Actual recovery received','rev') + kpi('Lend pending',rs(lendPending),'Outstanding recovery','due')
+      : kpi('Savings invested',rs(savingsTotal),savingRows.length+' savings records');
+    $('#allocation-count').textContent = list.length + (isLendTab ? ' lending records' : ' savings records');
+    $('#allocation-summary').textContent = isLendTab
+      ? 'Allocated: '+rs(lendAllocated)+' · Received: '+rs(lendReceived)+' · Pending: '+rs(lendPending)
+      : 'Total savings: '+rs(savingsTotal);
+    $('#allocation-list').innerHTML = list.length ? '<table><thead><tr>' +
+      (isLendTab ? '<th>Name</th><th>Phone</th><th class="num">Lend allocation</th><th class="num">Received</th><th class="num">Pending</th><th>Date</th><th>Bank</th><th>Type</th><th></th>' : '<th>Name</th><th>Phone</th><th class="num">Savings amount</th><th>Date</th><th>Bank</th><th>Investment type</th><th></th>') +
+      '</tr></thead><tbody>' + list.map(x => isLendTab
+        ? '<tr><td><b><button type="button" class="allocation-person-pay" data-id="'+x.id+'">'+esc(x.name)+'</button></b></td><td>'+esc(x.phone||'—')+'</td><td class="num">'+rs(x.amount)+'</td><td class="num">'+rs(Number(x.received||0))+'</td><td class="num">'+rs(Number(x.pending||0))+'</td><td>'+dt(x.date)+'</td><td>'+esc(x.bank_name)+'</td><td><span class="tag Current">Lend</span></td><td><button class="btn alt allocation-delete" data-id="'+x.id+'">Delete</button></td></tr>'
+        : '<tr><td><b>'+esc(x.name)+'</b></td><td>'+esc(x.phone||'—')+'</td><td class="num">'+rs(x.amount)+'</td><td>'+dt(x.date)+'</td><td>'+esc(x.bank_name)+'</td><td><span class="tag SMA-0">'+esc(x.saving_type||'Unspecified')+'</span></td><td><button class="btn alt allocation-delete" data-id="'+x.id+'">Delete</button></td></tr>'
+      ).join('') + '</tbody><tfoot><tr><td colspan="'+(isLendTab?2:2)+'">Total</td><td class="num">'+rs(isLendTab?lendAllocated:savingsTotal)+'</td>'+(isLendTab?'<td class="num">'+rs(lendReceived)+'</td><td class="num">'+rs(lendPending)+'</td><td colspan="4"></td>':'<td colspan="4"></td>')+'</tr></tfoot></table>'
+      : '<div class="panel-empty">No '+(isLendTab?'active lending':'savings')+' records match your search.</div>';
   };
+  const tabs = [...main.querySelectorAll('[data-allocation-tab]')];
+  tabs.forEach(btn => btn.onclick = () => {
+    activeTab = btn.dataset.allocationTab;
+    tabs.forEach(b => {const selected=b===btn;b.classList.toggle('on',selected);b.setAttribute('aria-selected',String(selected));});
+    draw();
+  });
   $('#allocation-q').oninput = draw;
   document.querySelectorAll('.allocation-payment-delete').forEach(btn => {
     btn.onclick = async () => {
@@ -670,10 +675,9 @@ function allocationPage(main) {
       await route();
     };
   });
-  $('#allocation-add').onclick = () => allocationForm('Lend');
+  $('#allocation-add').onclick = () => allocationForm(activeTab === 'lend' ? 'Lend' : 'Saving');
   draw();
 }
-
 async function allocationPaymentDialog(id) {
   const allocation=(data.allocations||[]).find(x=>Number(x.id)===id);
   if(!allocation)throw new Error('Allocation not found. Refresh and try again.');
