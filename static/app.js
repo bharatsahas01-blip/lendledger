@@ -135,8 +135,13 @@ const route = safely(async () => {
   if (location.hash === '#bank-portfolio') { location.hash = '#eod'; return; }
   root.classList.remove('more-open');
   const [page, id] = location.hash.slice(1).split('/');
+  // Accounts without full access (display only) see just these screens.
+  const limited = me.access?.full === false;
+  if (limited && !['overview', 'eod', 'borrowers', 'loan', 'follow-ups', 'account'].includes(page || 'overview')) { location.hash = '#overview'; return; }
   const current = ['borrowers', 'lending', 'loan', 'activity', 'daily-transactions', 'finance', 'bank-portfolio', 'statements', 'bank-tools', 'collections', 'calculator', 'account', 'follow-ups', 'eod'].includes(page) ? page : 'overview';
-  const navItems = [['overview', 'Dashboard'], ['collections', 'Collections'], ['eod', 'Accounts'], ['statements', 'Statements'], ['bank-tools', 'Bank tools'], ['borrowers', 'Loans'], ['lending', 'Lending'], ['follow-ups', 'Reminders'], ['calculator', 'Loan calculator'], ['activity', 'Activity log'], ['account', 'Profile & security']];
+  const navItems = (limited
+    ? [['overview', 'Dashboard'], ['borrowers', 'Loans'], ['eod', 'Accounts'], ['follow-ups', 'Payment schedule'], ['account', 'Profile & security']]
+    : [['overview', 'Dashboard'], ['collections', 'Collections'], ['eod', 'Accounts'], ['statements', 'Statements'], ['bank-tools', 'Bank tools'], ['borrowers', 'Loans'], ['lending', 'Lending'], ['follow-ups', 'Reminders'], ['calculator', 'Loan calculator'], ['activity', 'Activity log'], ['account', 'Profile & security']]);
   root.innerHTML = `<header class="bank-sidebar sfdc-global-header">
     <button type="button" class="mobile-menu-toggle" id="mobileNavToggle" aria-label="Open navigation" aria-expanded="false">☰</button>
     <div class="sfdc-header-right"><span class="sfdc-context">LOAN LEDGER WORKSPACE</span><button type="button" class="appearance-toggle" id="refreshData" aria-label="Refresh all data" title="Refresh all data"><span aria-hidden="true">↻</span></button><button type="button" class="notification-bell" id="notificationBell" aria-label="Follow-up notifications" title="Follow-up notifications"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg><span class="notification-count" id="notificationCount" hidden>0</span></button><button type="button" class="appearance-toggle" id="appearanceToggle" aria-label="Switch to dark appearance" title="Switch to dark appearance"><span aria-hidden="true">${currentTheme === 'dark' ? '☀' : '☾'}</span></button><button class="sfdc-signout" id="out" title="Sign out" aria-label="Sign out">⇥</button></div>
@@ -154,7 +159,7 @@ const route = safely(async () => {
   <div class="drawer-backdrop" id="drawerBack" hidden></div>
   <aside class="nav-drawer" id="navDrawer" role="dialog" aria-modal="true" aria-label="Main menu" aria-hidden="true">
     <div class="drawer-head"><b>Menu</b><button type="button" class="drawer-close" id="drawerClose" aria-label="Close menu">✕</button></div>
-    ${[['', [['overview', 'Dashboard']]], ['Money', [['eod', 'Accounts'], ['statements', 'Statements'], ['bank-tools', 'Bank tools']]], ['Lending', [['collections', 'Collections'], ['borrowers', 'Loans'], ['lending', 'Lending'], ['follow-ups', 'Reminders']]], ['Tools', [['calculator', 'Loan calculator'], ['activity', 'Activity log']]], ['You', [['account', 'Profile & security']]]].map(([h, items]) => (h ? '<h4>' + h + '</h4>' : '') + items.map(([k, n]) => '<a href="#' + k + '" class="' + (k === current || (k === 'borrowers' && current === 'loan') ? 'on' : '') + '"><span class="nav-icon">' + navIcon(k) + '</span>' + n + '</a>').join('')).join('')}
+    ${(limited ? [['', [['overview', 'Dashboard'], ['borrowers', 'Loans'], ['eod', 'Accounts'], ['follow-ups', 'Payment schedule']]], ['You', [['account', 'Profile & security']]]] : [['', [['overview', 'Dashboard']]], ['Money', [['eod', 'Accounts'], ['statements', 'Statements'], ['bank-tools', 'Bank tools']]], ['Lending', [['collections', 'Collections'], ['borrowers', 'Loans'], ['lending', 'Lending'], ['follow-ups', 'Reminders']]], ['Tools', [['calculator', 'Loan calculator'], ['activity', 'Activity log']]], ['You', [['account', 'Profile & security']]]]).map(([h, items]) => (h ? '<h4>' + h + '</h4>' : '') + items.map(([k, n]) => '<a href="#' + k + '" class="' + (k === current || (k === 'borrowers' && current === 'loan') ? 'on' : '') + '"><span class="nav-icon">' + navIcon(k) + '</span>' + n + '</a>').join('')).join('')}
   </aside><main></main>`;
   const drawer = $('#navDrawer'), backdrop = $('#drawerBack'), menuBtn = $('#menuBtn');
   const setDrawer = open => { drawer.classList.toggle('open', open); backdrop.hidden = !open; drawer.setAttribute('aria-hidden', String(!open)); menuBtn.setAttribute('aria-expanded', String(open)); if (open) $('#drawerClose').focus(); };
@@ -289,6 +294,10 @@ const launcherTiles = () => {
   const loans = data.loans || [], active = loans.filter(l => l.status !== 'Closed'), late = active.filter(l => Number(l.overdue_amount) > 0).length;
   const alerts = followupAlerts(loans, data.today || '').length;
   const t = [['collections', 'Collections', late ? late + ' overdue' : 'All on track'], ['eod', 'Accounts', 'Balances & cards'], ['statements', 'Statements', 'Credits & debits'], ['bank-tools', 'Bank tools', 'Transfers & receipts'], ['borrowers', 'Loans', active.length + ' active'], ['lending', 'Lending', 'Money allocations'], ['follow-ups', 'Reminders', alerts + ' alert(s)'], ['calculator', 'Loan calculator', 'Quote a loan'], ['activity', 'Activity log', 'Audit trail'], ['account', 'Profile', 'Settings & security']];
+  if (me.access?.full === false) {
+    const mine = [['borrowers', 'Loans', active.length + ' active'], ['eod', 'Accounts', 'Add transaction'], ['follow-ups', 'Payment schedule', alerts ? alerts + ' due soon' : 'Nothing due'], ['account', 'Profile & security', 'Your login']];
+    t.length = 0; t.push(...mine);
+  }
   return '<section class="launcher" aria-label="Quick services">' + t.map(([k, n, sub], i) => '<a class="tile g' + (i % 5) + '" href="#' + k + '"><span class="tile-ico">' + navIcon(k) + '</span><b>' + n + '</b><small>' + sub + '</small></a>').join('') + '</section>';
 };
 const monthName = (key, year = true) => new Date(key + '-01T00:00:00').toLocaleDateString('en-IN', year ? {month: 'short', year: 'numeric'} : {month: 'short'});
@@ -1135,6 +1144,19 @@ async function eodPage(main) {
       </tbody></table></div></div>
     </div></div>`;
 
+  if (me.access?.full === false) {
+    // Limited accounts: only the add-transaction form and the transaction history.
+    const formCard = $('#eod-tx'), recentCard = formCard.nextElementSibling;
+    main.innerHTML = '<div class="bank-page-head eod-page-head"><div><span class="eyebrow">ACCOUNTS</span><h1>Add transaction</h1></div></div>';
+    main.append(formCard); if (recentCard) main.append(recentCard);
+    formCard.style.marginTop = '0';
+    const bankSel = $('#eod-tx-bank'), balBox = $('#eod-tx-current-balance');
+    const showBal = () => { const account = banks.find(b => b.bank_name === bankSel.value); balBox.value = rs(Number(account?.live_balance || 0)); };
+    bankSel.addEventListener('change', showBal); showBal();
+    submit($('#eodTxForm'), async f => { await call('daily-transactions', 'POST', f); toast('Transaction saved'); await route(); });
+    main.querySelectorAll('[data-eod-del]').forEach(btn => btn.onclick = safely(async () => { if (!confirm('Delete this transaction? The bank balance will change.')) return; await call('daily-transactions/' + btn.dataset.eodDel, 'DELETE'); await route(); }));
+    return;
+  }
   const detailDialog = (title, body) => modal(title, body, 'Close', async () => dlg.close());
   const moneyTable = (items, headers, rowFn, empty) => '<div class="table scroll"><table><thead><tr>'+headers.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+(items.length?items.map(rowFn).join(''):'<tr><td colspan="'+headers.length+'" class="panel-empty">'+empty+'</td></tr>')+'</tbody></table></div>';
   const loanLendRows = loans.filter(x => (x.money_type || 'Interest') === 'Lend');

@@ -376,6 +376,12 @@ async function api(req, method, url, body, headers) {
   // Unified feature access: every authenticated account has the same app features.
   // Records remain scoped to the signed-in user in every data query.
   const access = { dailyTransactions: true, finance: true };
+  // Full feature set only for the owner account(s). Other accounts see a limited screen set (display only:
+  // every record and calculation stays scoped to, and computed for, the signed-in user exactly as before).
+  // Owners: FULL_ACCESS_EMAILS (comma separated). If it is not set, the oldest account is the owner.
+  const ownerEmails = String(process.env.FULL_ACCESS_EMAILS || '').toLowerCase().split(',').map(x => x.trim()).filter(Boolean);
+  const oldest = ownerEmails.length ? null : await get('SELECT MIN(id) AS id FROM users');
+  access.full = ownerEmails.length ? ownerEmails.includes(String(user.email || '').toLowerCase()) : Number(oldest?.id) === Number(user.id);
 
   if (is('GET', '/api/2fa/status')) return { enabled: !!user.totp_enabled, pending: !!user.totp_pending_secret && user.totp_pending_expires > now() };
   if (is('POST', '/api/2fa/setup')) {
@@ -409,7 +415,7 @@ async function api(req, method, url, body, headers) {
     return { ok: true };
   }
 
-  if (is('GET', '/api/me')) return { name: user.name, business: user.business, email: user.email, access: { dailyTransactions: access.dailyTransactions, finance: access.finance } };
+  if (is('GET', '/api/me')) return { name: user.name, business: user.business, email: user.email, access: { dailyTransactions: access.dailyTransactions, finance: access.finance, full: access.full } };
   if (is('POST', '/api/logout')) {
     await run('DELETE FROM sessions WHERE token=?', tokenHash(token));
     setCookie('', 0);
