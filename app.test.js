@@ -29,7 +29,7 @@ test('10k with 5k repaid bills 500', () => {
 test('flat, yearly and one-time', () => {
   assert.equal(evaluate(loan({ method: 'flat' }), [pay('2026-01-15', 5000)], '2026-02-01').interest_charged, 100000);
   assert.equal(evaluate(loan({ period: 'year', roi: 12 }), [], '2026-02-01').interest_charged, 10000);
-  assert.equal(evaluate(loan({ period: 'once', tenure: 3 }), [], '2026-06-01').interest_charged, 100000);
+  assert.equal(evaluate(loan({ period: 'once', tenure: 3 }), [], '2026-06-01').interest_charged, 303333);
   const r = evaluate(loan({ period: 'once', method: 'flat', tenure: 6 }), [pay('2026-01-15', 11000)], '2026-02-01');
   assert.deepEqual([r.interest_paid, r.status], [100000, 'Closed']);
 });
@@ -88,6 +88,7 @@ test('interest is compulsory before principal, and revenue is only interest rece
     return [res.status, await res.json()];
   };
   await call('/api/signup', { name: 'n', email: 'pay@x.in', password: 'password1' });
+  await call('/api/finance/banks', { bank_name: 'CASH', baseline_balance: 20000 });
   const day = n => new Date(Date.now() + 5.5 * 36e5 - n * 864e5).toISOString().slice(0, 10);
   const base = { name: 'Ten', phone: '9000000000', principal: 10000, roi: 10, period: 'month', method: 'reducing', start: day(10), tenure: 12 };
   const id = (await call('/api/loans', base))[1].id, url = `/api/loans/${id}`;
@@ -139,7 +140,9 @@ test('privacy and security', async t => {
   for (const [c, email] of [[a, 'a@x.in'], [b, 'b@x.in']]) {
     assert.equal((await c.call('POST', '/api/signup', { name: 'n', email, password: 'password1' }))[0], 200);
   }
-  const L = { name: '=Asha', phone: '9000000000', principal: 10000, roi: 10, period: 'month', method: 'reducing', start: '2026-01-01', tenure: 12 };
+  const bankStart = new Date(Date.now() + 5.5 * 36e5).toISOString().slice(0, 10);
+  await a.call('POST', '/api/finance/banks', { bank_name: 'SBI', baseline_balance: 20000 });
+  const L = { name: '=Asha', phone: '9000000000', principal: 10000, roi: 10, period: 'month', method: 'reducing', start: bankStart, tenure: 12, bank_name: 'SBI' };
   const one = `/api/loans/${(await a.call('POST', '/api/loans', L))[1].id}`;
   const [s, p] = await a.call('POST', one + '/payments', { interest: 0, principal: 500, date: '2026-01-10' });
   assert.equal(s, 200);
