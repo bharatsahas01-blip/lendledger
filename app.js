@@ -108,21 +108,38 @@ function choice(d, key, options) {
   if (!options.includes(d[key])) throw bad(`Invalid value for ${key}.`);
   return d[key];
 }
+async function getBankLedgerEvents(uid, bankName = null) {
+  const events = [];
+  const add = (bank, event) => {
+    const key = String(bank || 'CASH').trim().toUpperCase();
+    if (isJointBank(key)) return;
+    if (bankName && key !== String(bankName).trim().toUpperCase()) return;
+    events.push({ bank_name:key, ...event });
+  };
+  const daily = await all("SELECT id,date,name,amount,type,COALESCE(NULLIF(bank_name,''),'CASH') AS bank_name,category,note FROM daily_transactions WHERE user_id=? AND date>=?", uid, BANK_LEDGER_START_DATE);
+  for (const x of daily) add(x.bank_name,{id:'daily-'+x.id,date:x.date,debit:x.type==='debit'?Number(x.amount):0,credit:x.type==='credit'?Number(x.amount):0,label:(x.type==='credit'?'Daily credit':'Daily debit')+' · '+(x.category||'Other')+' · '+x.name,detail:x.note||'',source:'Daily transaction'});
+  const loans = await all("SELECT id,code,name,principal,start AS date,COALESCE(NULLIF(bank_name,''),'CASH') AS bank_name FROM loans WHERE user_id=? AND start>=?",uid,BANK_LEDGER_START_DATE);
+  for (const x of loans) add(x.bank_name,{id:'loan-'+x.id,date:x.date,debit:Number(x.principal),credit:0,label:'Loan disbursement · '+x.name+' · '+x.code,detail:'Principal disbursed',source:'Borrowers · New loan'});
+  const allocations = await all("SELECT id,name,amount,date,COALESCE(NULLIF(bank_name,''),'CASH') AS bank_name,money_type,transaction_type,saving_type FROM money_allocations WHERE user_id=? AND date>=?",uid,BANK_LEDGER_START_DATE);
+  for (const x of allocations) {
+    const isCredit = x.money_type==='Lend' && x.transaction_type==='credit';
+    const label = x.money_type==='Saving' ? 'Savings deposit · '+x.saving_type+' · '+x.name : 'Lending allocation · '+x.name;
+    add(x.bank_name,{id:'allocation-'+x.id,date:x.date,debit:isCredit?0:Number(x.amount),credit:isCredit?Number(x.amount):0,label,detail:x.money_type+' allocation',source:'Lending / Savings form'});
+  }
+  const borrowerPayments = await all("SELECT p.id,p.date,p.amount,p.kind,COALESCE(NULLIF(p.bank_name,''),NULLIF(l.bank_name,''),'CASH') AS bank_name,l.name,l.code FROM payments p JOIN loans l ON l.id=p.loan_id WHERE l.user_id=? AND p.date>=?",uid,BANK_LEDGER_START_DATE);
+  for (const x of borrowerPayments) add(x.bank_name,{id:'payment-'+x.id,date:x.date,debit:0,credit:Number(x.amount),label:(x.kind==='interest'?'Interest received':'Borrower payment received')+' · '+x.name+' · '+x.code,detail:'Borrower payment',source:'Borrowers · Record payment'});
+  const lenderPayments = await all("SELECT p.id,p.amount,p.date,COALESCE(NULLIF(p.bank_name,''),a.bank_name,'CASH') AS bank_name,a.name FROM money_allocation_payments p JOIN money_allocations a ON a.id=p.allocation_id AND a.user_id=p.user_id WHERE p.user_id=? AND p.date>=? AND a.money_type='Lend'",uid,BANK_LEDGER_START_DATE);
+  for (const x of lenderPayments) add(x.bank_name,{id:'lender-payment-'+x.id,date:x.date,debit:0,credit:Number(x.amount),label:'Lending recovery received · '+x.name,detail:'Lender payment received',source:'Lending · Record payment'});
+  return events.sort((a,b)=>String(b.date).localeCompare(String(a.date))||String(b.id).localeCompare(String(a.id)));
+}
 async function getBankLiveBalance(uid, bankName) {
-  const bank = String(bankName || 'CASH').trim().toUpperCase();
   const configured = await all('SELECT bank_name,saving_type,baseline_balance FROM finance_banks WHERE user_id=? ORDER BY id', uid);
+  const bank = String(bankName || 'CASH').trim().toUpperCase();
   const bankRows = configured.filter(x => String(x.bank_name || '').trim().toUpperCase() === bank);
   const baselineRow = bankRows.find(x => !String(x.saving_type || '').trim()) || bankRows[0];
-  let balance = Number(baselineRow?.baseline_balance || 0);
-  const daily = await all("SELECT amount,type FROM daily_transactions WHERE user_id=? AND date>=? AND UPPER(COALESCE(NULLIF(bank_name,''),'CASH'))=?", uid, BANK_LEDGER_START_DATE, bank);
-  for (const x of daily) balance += x.type === 'credit' ? Number(x.amount) : -Number(x.amount);
-  // Cash position reflects daily CR/DR entries and payments actually received.
-  // Loan principal and portfolio allocations belong to allocation reporting, not cash events.
-  const borrowerPayments = await all("SELECT p.amount FROM payments p JOIN loans l ON l.id=p.loan_id WHERE l.user_id=? AND p.date>=? AND UPPER(COALESCE(NULLIF(p.bank_name,''),l.bank_name,'CASH'))=?", uid, BANK_LEDGER_START_DATE, bank);
-  for (const x of borrowerPayments) balance += Number(x.amount);
-  const lenderPayments = await all("SELECT p.amount FROM money_allocation_payments p JOIN money_allocations a ON a.id=p.allocation_id AND a.user_id=p.user_id WHERE p.user_id=? AND p.date>=? AND a.money_type='Lend' AND UPPER(COALESCE(NULLIF(p.bank_name,''),a.bank_name,'CASH'))=?", uid, BANK_LEDGER_START_DATE, bank);
-  for (const x of lenderPayments) balance += Number(x.amount);
-  return balance;
+  const baseline = Number(baselineRow?.baseline_balance || 0);
+  const events = await getBankLedgerEvents(uid, bank);
+  return baseline + events.reduce((sum,x)=>sum+Number(x.credit||0)-Number(x.debit||0),0);
 }
 // Father's joint accounts: loans can be tagged to them, but they are never part of this ledger's bank balances.
 const JOINT_BANKS = ['ICICI JOINT', 'SBI JOINT'];
