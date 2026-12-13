@@ -90,7 +90,7 @@ test('interest is compulsory before principal, and revenue is only interest rece
   await call('/api/signup', { name: 'n', email: 'pay@x.in', password: 'password1' });
   await call('/api/finance/banks', { bank_name: 'SBI', baseline_balance: 20000 });
   const day = n => new Date(Date.now() + 5.5 * 36e5 - n * 864e5).toISOString().slice(0, 10);
-  const base = { name: 'Ten', phone: '9000000000', principal: 10000, roi: 10, period: 'month', method: 'reducing', start: day(10), tenure: 12 };
+  const base = { name: 'Ten', phone: '9000000000', principal: 10000, roi: 10, period: 'month', method: 'reducing', start: day(10), tenure: 12, money_type: 'Lend' };
   const createdLoan = await call('/api/loans', { ...base, bank_name: 'SBI' });
   assert.equal(createdLoan[0], 200, JSON.stringify(createdLoan[1]));
   const id = createdLoan[1].id, url = `/api/loans/${id}`;
@@ -144,7 +144,7 @@ test('privacy and security', async t => {
   }
   const bankStart = new Date(Date.now() + 5.5 * 36e5).toISOString().slice(0, 10);
   await a.call('POST', '/api/finance/banks', { bank_name: 'SBI', baseline_balance: 20000 });
-  const L = { name: '=Asha', phone: '9000000000', principal: 10000, roi: 10, period: 'month', method: 'reducing', start: bankStart, tenure: 12, bank_name: 'SBI' };
+  const L = { name: '=Asha', phone: '9000000000', principal: 10000, roi: 10, period: 'month', method: 'reducing', start: bankStart, tenure: 12, bank_name: 'SBI', money_type: 'Lend' };
   const created = await a.call('POST', '/api/loans', L);
   assert.equal(created[0], 200, JSON.stringify(created[1]));
   const one = `/api/loans/${created[1].id}`;
