@@ -1332,33 +1332,43 @@ async function eodPage(main) {
 
 async function financeOverview(main) {
   const records = await call('finance-overview');
-  const banks = records.banks || [], inflows = records.inflows || [];
+  const banks = records.accounts || records.banks || [], inflows = records.inflows || [], statement = records.statement || [];
   const savingTypes = [...new Set(['RD','Gold','PPF','FD','Mutual Fund','Other',...banks.map(b=>b.saving_type).filter(Boolean)])].sort((a,b)=>a.localeCompare(b));
   const totalBaseline = banks.reduce((s,b)=>s+Number(b.baseline_balance||0),0);
-  const totalDisbursed = banks.reduce((s,b)=>s+Number(b.total_disbursed||0),0);
-  const totalRecovered = banks.reduce((s,b)=>s+Number(b.total_recovered||0),0);
+  const totalDisbursed = banks.reduce((s,b)=>s+Number(b.total_debit||0),0);
+  const totalRecovered = banks.reduce((s,b)=>s+Number(b.total_credit||0),0);
   const available = banks.reduce((s,b)=>s+Number(b.live_balance||0),0);
   const totalInflow = inflows.reduce((s,x)=>s+Number(x.amount||0),0);
   const keys = ['lend','interest','expenses','investment','savings','personal'];
   const labels = {lend:'Lend',interest:'Interest',expenses:'Expenses',investment:'Investment',savings:'Savings',personal:'Personal'};
   const allocationTotal = key => inflows.reduce((s,x)=>s+Number(x[key]||0),0);
   const allocationCells = x => keys.map(k=>'<td class="num">'+rs(x[k]||0)+'</td>').join('');
+  const statementBalances = new Map();
+  banks.forEach(account => {
+    let balance = Number(account.baseline_balance||0);
+    statement.filter(x=>x.bank_name===account.bank_name).slice().sort((x,y)=>String(x.date).localeCompare(String(y.date))||String(x.id).localeCompare(String(y.id))).forEach(x=>{
+      balance += Number(x.credit||0)-Number(x.debit||0);
+      statementBalances.set(x.id,balance);
+    });
+  });
+  const statementRows = statement.map(x=>'<tr><td>'+dt(x.date)+'</td><td><b>'+esc(x.bank_name)+'</b></td><td>'+esc(x.label||x.source||'Transaction')+'<small class="muted"> · '+esc(x.source||'')+'</small></td><td class="num">'+(x.debit?rs(x.debit):'—')+'</td><td class="num">'+(x.credit?rs(x.credit):'—')+'</td><td class="num"><b>'+rs(statementBalances.get(x.id)||0)+'</b></td></tr>').join('');
   main.innerHTML = '<div class="bar"><h1>Cash & bank overview <small>Bank balances · inflows · allocation</small></h1></div>' +
     '<div class="kpis">'+kpi('Baseline balance',rs(totalBaseline),banks.length+' bank / cash accounts')+
-    kpi('Total debit (DR)',rs(totalDisbursed),'All recorded debit transactions')+
-    kpi('Total credit (CR)',rs(totalRecovered),'All recorded credit transactions','rev')+
-    kpi('Live available balance',rs(available),'Baseline − disbursed + recovered','rev')+'</div>' +
+    kpi('Total debit (DR)',rs(totalDisbursed),'All bank cash outflows')+
+    kpi('Total credit (CR)',rs(totalRecovered),'All bank cash inflows','rev')+
+    kpi('Live available balance',rs(available),'Baseline − debit + credit','rev')+'</div>' +
     '<div class="card finance-card"><div class="finance-section-head"><h2>Bank balances</h2><span>Live balance is calculated automatically</span></div>' +
     '<form id="bankForm" class="fields finance-form"><div class="err" hidden></div>' +
     '<label>Bank Name<select name="bank_name" required>'+['SBI','KOTAK','ICICI','AXIS','CASH'].map(x=>'<option value="'+x+'">'+x+'</option>').join('')+'</select></label>' +
     '<input type="hidden" name="saving_type" value="">' +
     '<label>Baseline balance (₹)<input name="baseline_balance" type="number" min="0" step=".01" value="0" required></label>' +
-    '<p class="wide hint">Debit and credit totals update from all mapped daily transactions.</p>' +
+    '<p class="wide hint">Totals include recorded loans, savings, lending, borrower/lender payments and daily transactions.</p>' +
     '<div class="wide"><button class="btn">Add bank / cash account</button></div></form>' +
     '<div class="table"><table><thead><tr><th>Bank name</th><th>Saving type</th><th class="num">Baseline balance</th><th class="num">Total debit (DR)</th><th class="num">Total credit (CR)</th><th class="num">Live available balance</th><th></th></tr></thead><tbody>' +
-    (banks.map(b=>'<tr><td><b>'+esc(b.bank_name)+'</b></td><td>'+esc(b.saving_type||'—')+'</td><td class="num">'+rs(b.baseline_balance)+'</td><td class="num">'+rs(b.total_disbursed)+'</td><td class="num">'+rs(b.total_recovered)+'</td><td class="num"><b>'+rs(b.live_balance)+'</b></td><td><button class="btn danger small" data-bank="'+b.id+'">Delete</button></td></tr>').join('') ||
+    (banks.map(b=>'<tr><td><b>'+esc(b.bank_name)+'</b></td><td>'+esc(b.saving_type||'—')+'</td><td class="num">'+rs(b.baseline_balance)+'</td><td class="num">'+rs(b.total_debit)+'</td><td class="num">'+rs(b.total_credit)+'</td><td class="num"><b>'+rs(b.live_balance)+'</b></td><td><button class="btn danger small" data-bank="'+b.id+'">Delete</button></td></tr>').join('') ||
     '<tr><td colspan="7">No bank accounts added yet.</td></tr>')+
     '<tr class="finance-total"><td>Total</td><td>—</td><td class="num">'+rs(totalBaseline)+'</td><td class="num">'+rs(totalDisbursed)+'</td><td class="num">'+rs(totalRecovered)+'</td><td class="num">'+rs(available)+'</td><td></td></tr></tbody></table></div></div>' +
+    '<div class="card finance-card"><div class="finance-section-head"><h2>Centralized bank statement</h2><span>Existing records · read-only · newest first</span></div><div class="table scroll"><table><thead><tr><th>Date</th><th>Bank</th><th>Transaction</th><th class="num">Debit (DR)</th><th class="num">Credit (CR)</th><th class="num">Running balance</th></tr></thead><tbody>'+(statementRows||'<tr><td colspan="6">No bank transactions recorded since the ledger start date.</td></tr>')+'</tbody></table></div></div>' +
     '<div class="card finance-card"><div class="finance-section-head"><h2>Inflow details & allocation categories</h2><span>Allocation amounts are entered manually</span></div>' +
     '<form id="inflowForm" class="fields finance-form"><div class="err" hidden></div>' +
     '<label>Date<input name="date" type="date" value="'+today()+'" required></label>' +
