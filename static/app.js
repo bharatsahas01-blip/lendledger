@@ -361,7 +361,11 @@ function followUps(main) {
   }
   const riskRows = m => {
     if (!m) return '<tr><td colspan="8">No monthly payment history is available yet.</td></tr>';
-    return (m.loans || []).filter(x => activeLoans.some(l => Number(l.id) === Number(x.id))).map(x => {
+    // Display order only: Missed first (oldest due date first), then Upcoming (soonest first), then Paid.
+    const rank = x => Number(x.shortfall || 0) <= 0 ? 2 : ((x.due_date || '') > data.today ? 1 : 0);
+    const ordered = (m.loans || []).filter(x => activeLoans.some(l => Number(l.id) === Number(x.id)))
+      .sort((p, q) => rank(p) - rank(q) || String(p.due_date || '').localeCompare(String(q.due_date || '')) || String(p.name || '').localeCompare(String(q.name || '')));
+    return ordered.map(x => {
       const loan = activeLoans.find(l=>Number(l.id)===Number(x.id)) || {};
       const pending = Number(x.shortfall || 0), dueDate = x.due_date || '';
       const status = pending <= 0 ? 'Paid' : dueDate > data.today ? 'Upcoming' : 'Missed';
@@ -371,7 +375,7 @@ function followUps(main) {
       const pendingMonths = pendingMonthsByLoan.get(Number(x.id)) || [];
       const pendingLabel = pendingMonths.length ? pendingMonths.map(monthName).join(', ') : 'No unpaid months in available history';
       const hover = '<span class="risk-hover-wrap"><a class="risk-borrower-link" href="#loan/'+x.id+'"><b>'+esc(x.name)+'</b></a><span class="risk-hover-card" role="tooltip"><b>'+pendingMonths.length+' month(s) pending</b><small>'+esc(pendingLabel)+'</small></span></span>';
-      return '<tr><td>'+hover+'<small>'+esc(x.code)+' · '+esc(x.phone||'')+'</small></td><td>'+dt(loan.start)+'</td><td>'+dt(dueDate)+'</td><td class="num">'+rs(x.expected)+'</td><td class="num">'+rs(x.collected)+'</td><td class="num">'+rs(pending)+'</td><td><span class="tag '+statusClass+'">'+status+'</span></td><td><span class="tag '+riskClass+'">'+currentRisk+'</span></td></tr>';
+      return '<tr'+(status==='Missed'?' class="risk-missed"':'')+'><td>'+hover+'<small>'+esc(x.code)+' · '+esc(x.phone||'')+'</small></td><td>'+dt(loan.start)+'</td><td>'+dt(dueDate)+'</td><td class="num">'+rs(x.expected)+'</td><td class="num">'+rs(x.collected)+'</td><td class="num">'+rs(pending)+'</td><td><span class="tag '+statusClass+'">'+status+'</span></td><td><span class="tag '+riskClass+'">'+currentRisk+'</span></td></tr>';
     }).join('') || '<tr><td colspan="8">No active loans with scheduled payments for this month.</td></tr>';
   };
   const selected = months.find(m=>m.month===initialMonth);
