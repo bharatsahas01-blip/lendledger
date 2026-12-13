@@ -564,9 +564,9 @@ async function api(req, method, url, body, headers) {
       const transactions=events.filter(x=>x.bank_name===bank_name);
       const total_debit=transactions.reduce((sum,x)=>sum+Number(x.debit||0),0);
       const total_credit=transactions.reduce((sum,x)=>sum+Number(x.credit||0),0);
-      return {bank_name,baseline_balance,total_debit,total_credit,live_balance:baseline_balance-total_debit+total_credit,transactions};
+      return {id:baselineRow?.id||null,bank_name,saving_type:baselineRow?.saving_type||'',baseline_balance,total_debit,total_credit,live_balance:baseline_balance-total_debit+total_credit,transactions};
     });
-    const banks=configured.filter(b=>!isJointBank(b.bank_name)).map(b=>({...b,live_balance:accounts.find(x=>x.bank_name===String(b.bank_name||'').trim().toUpperCase())?.live_balance??Number(b.baseline_balance||0)}));
+    const banks=accounts;
     const inflows = await all('SELECT id,date,source,amount,lend,interest,expenses,investment,savings,personal,note FROM finance_inflows WHERE user_id=? ORDER BY date DESC,id DESC', uid);
     return { banks, inflows, accounts, statement:events };
   }
