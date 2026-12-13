@@ -90,7 +90,7 @@ test('interest is compulsory before principal, and revenue is only interest rece
   await call('/api/signup', { name: 'n', email: 'pay@x.in', password: 'password1' });
   await call('/api/finance/banks', { bank_name: 'SBI', baseline_balance: 20000 });
   const day = n => new Date(Date.now() + 5.5 * 36e5 - n * 864e5).toISOString().slice(0, 10);
-  const base = { name: 'Ten', phone: '9000000000', principal: 10000, roi: 10, period: 'month', method: 'reducing', start: day(10), tenure: 12, money_type: 'Lend' };
+  const base = { name: 'Ten', phone: '9000000000', principal: 10000, roi: 10, period: 'month', method: 'reducing', start: day(10), tenure: 12, money_type: 'Lend', bank_name: 'SBI' };
   const createdLoan = await call('/api/loans', { ...base, bank_name: 'SBI' });
   assert.equal(createdLoan[0], 200, JSON.stringify(createdLoan[1]));
   const id = createdLoan[1].id, url = `/api/loans/${id}`;
@@ -164,7 +164,7 @@ test('privacy and security', async t => {
   assert.equal(bankStatus, 200);
   const txDate = new Date(Date.now() + 5.5 * 36e5).toISOString().slice(0, 10);
   const [txStatus, tx] = await a.call('POST', '/api/daily-transactions', {
-    date: txDate, name: 'Daily credit', phone: '9000000000', amount: 125.5, type: 'credit', bank_id: bank.id, category: 'Interest', note: 'cash received'
+    date: txDate, name: 'Daily credit', phone: '9000000000', amount: 125.5, type: 'credit', bank_name: 'SBI', category: 'Interest', note: 'cash received'
   });
   assert.equal(txStatus, 200);
   assert.equal((await a.call('GET', '/api/daily-transactions'))[1][0].amount, 12550);
@@ -174,7 +174,7 @@ test('privacy and security', async t => {
   assert.deepEqual((await b.call('GET', '/api/daily-transactions'))[1], []);
   assert.equal((await b.call('DELETE', '/api/daily-transactions/' + tx.id))[0], 404);
   const [debitStatus] = await a.call('POST', '/api/daily-transactions', {
-    date: txDate, name: 'Daily debit', amount: 50, type: 'debit', bank_id: bank.id, category: 'Bills'
+    date: txDate, name: 'Daily debit', amount: 50, type: 'debit', bank_name: 'SBI', category: 'Bills'
   });
   assert.equal(debitStatus, 200);
   assert.equal((await a.call('GET', '/api/finance-overview'))[1].banks[0].live_balance, 10007550);
