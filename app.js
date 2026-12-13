@@ -554,7 +554,7 @@ async function api(req, method, url, body, headers) {
     const configured = await all('SELECT id,bank_name,saving_type,baseline_balance,total_disbursed,total_recovered FROM finance_banks WHERE user_id=? ORDER BY id', uid);
     const events = await getBankLedgerEvents(uid);
     const names = new Set(['SBI','KOTAK','ICICI','AXIS','CASH']);
-    for (const x of configured) names.add(String(x.bank_name||'').trim().toUpperCase());
+    for (const x of configured) { const bank=String(x.bank_name||'').trim().toUpperCase(); if (!isJointBank(bank)) names.add(bank); }
     for (const x of events) names.add(x.bank_name);
     const priority = ['SBI','KOTAK','ICICI','AXIS','CASH'];
     const accounts = [...names].filter(Boolean).sort((a,b)=>{const ai=priority.indexOf(a),bi=priority.indexOf(b);return (ai<0?99:ai)-(bi<0?99:bi)||a.localeCompare(b)}).map(bank_name=>{
@@ -566,7 +566,7 @@ async function api(req, method, url, body, headers) {
       const total_credit=transactions.reduce((sum,x)=>sum+Number(x.credit||0),0);
       return {bank_name,baseline_balance,total_debit,total_credit,live_balance:baseline_balance-total_debit+total_credit,transactions};
     });
-    const banks=configured.map(b=>({...b,live_balance:accounts.find(x=>x.bank_name===String(b.bank_name||'').trim().toUpperCase())?.live_balance??Number(b.baseline_balance||0)}));
+    const banks=configured.filter(b=>!isJointBank(b.bank_name)).map(b=>({...b,live_balance:accounts.find(x=>x.bank_name===String(b.bank_name||'').trim().toUpperCase())?.live_balance??Number(b.baseline_balance||0)}));
     const inflows = await all('SELECT id,date,source,amount,lend,interest,expenses,investment,savings,personal,note FROM finance_inflows WHERE user_id=? ORDER BY date DESC,id DESC', uid);
     return { banks, inflows, accounts, statement:events };
   }
