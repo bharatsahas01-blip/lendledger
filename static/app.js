@@ -1362,7 +1362,7 @@ async function financeOverview(main) {
     '<label>Bank Name<select name="bank_name" required>'+['SBI','KOTAK','ICICI','AXIS','CASH'].map(x=>'<option value="'+x+'">'+x+'</option>').join('')+'</select></label>' +
     '<input type="hidden" name="saving_type" value="">' +
     '<label>Baseline balance (₹)<input name="baseline_balance" type="number" min="0" step=".01" value="0" required></label>' +
-    '<p class="wide hint">Debit and credit totals update from all mapped daily transactions.</p>' +
+    '<p class="wide hint">Totals include recorded loans, savings, lending, borrower/lender payments and daily transactions.</p>' +
     '<div class="wide"><button class="btn">Add bank / cash account</button></div></form>' +
     '<div class="table"><table><thead><tr><th>Bank name</th><th>Saving type</th><th class="num">Baseline balance</th><th class="num">Total debit (DR)</th><th class="num">Total credit (CR)</th><th class="num">Live available balance</th><th></th></tr></thead><tbody>' +
     (banks.map(b=>'<tr><td><b>'+esc(b.bank_name)+'</b></td><td>'+esc(b.saving_type||'—')+'</td><td class="num">'+rs(b.baseline_balance)+'</td><td class="num">'+rs(b.total_debit)+'</td><td class="num">'+rs(b.total_credit)+'</td><td class="num"><b>'+rs(b.live_balance)+'</b></td><td><button class="btn danger small" data-bank="'+b.id+'">Delete</button></td></tr>').join('') ||
