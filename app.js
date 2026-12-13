@@ -580,6 +580,19 @@ async function api(req, method, url, body, headers) {
   if (is('GET', '/api/joint-account-entries')) {
     return await all('SELECT id,bank_name,date,name,direction,amount,entry_type FROM joint_account_entries WHERE user_id=? ORDER BY bank_name,date DESC,id DESC', uid);
   }
+  if (is('GET', '/api/joint-account-summary')) {
+    // Read-only. Loans paid from, and payments received into, the father's joint accounts. Never part of bank balances.
+    const out = {};
+    for (const b of JOINT_BANKS) out[b.split(' ')[0]] = { lent: 0, received_interest: 0, received_principal: 0 };
+    const loans = await all("SELECT UPPER(bank_name) AS bank, principal FROM loans WHERE user_id=? AND UPPER(bank_name) IN ('ICICI JOINT','SBI JOINT')", uid);
+    for (const l of loans) out[l.bank.split(' ')[0]].lent += Number(l.principal);
+    const pays = await all("SELECT UPPER(COALESCE(NULLIF(p.bank_name,''),l.bank_name,'')) AS bank, p.kind, p.amount FROM payments p JOIN loans l ON l.id=p.loan_id WHERE l.user_id=?", uid);
+    for (const x of pays) {
+      if (!JOINT_BANKS.includes(x.bank)) continue;
+      out[x.bank.split(' ')[0]][x.kind === 'interest' ? 'received_interest' : 'received_principal'] += Number(x.amount);
+    }
+    return out;
+  }
   if (is('POST', '/api/joint-account-entries')) {
     const bank_name = choice(body, 'bank_name', ['ICICI','SBI']);
     const date = day(body.date, 'Date');
