@@ -64,6 +64,8 @@ const navIcon = key => {
 const meter = p => `<div class="meter ${p >= 100 ? 'done' : ''}"><i style="width:${Math.min(p, 100)}%"></i></div>`;
 
 function toast(m) { const t = $('#toast'); t.textContent = m; t.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => t.style.display = 'none', 3500); }
+// Bank choices: the owner keeps the original list; every other account uses SBI, BOB, HDFC and AXIS.
+const bankChoices = (joint = false) => me?.access?.full === false ? ['SBI', 'BOB', 'HDFC', 'AXIS'] : (joint ? ['SBI', 'KOTAK', 'ICICI', 'AXIS', 'CASH', 'ICICI JOINT', 'SBI JOINT'] : ['SBI', 'KOTAK', 'ICICI', 'AXIS', 'CASH']);
 async function call(path, method = 'GET', body) {
   const r = await fetch('/api/' + path, {method, cache: method === 'GET' ? 'no-store' : 'default', headers: {'X-App': 'lendledger', 'Content-Type': 'application/json'}, body: body && JSON.stringify(body)});
   const j = await r.json().catch(() => ({}));
@@ -707,7 +709,7 @@ async function allocationPaymentDialog(id) {
   const form=modal('Record lender payment · '+allocation.name,`<p class="payment-balance-line">Allocated <b>${rs(allocation.amount)}</b> · Received <b>${rs(received)}</b> · Pending <b>${rs(pending)}</b></p>
     <div class="fields">
       <label>Payment date *<input name="date" type="date" value="${today()}" max="${today()}" required></label>
-      <label>Bank name *<select name="bank_name">${['SBI','KOTAK','ICICI','AXIS','CASH'].map(x=>'<option value="'+x+'" '+(x===(allocation.bank_name||'CASH')?'selected':'')+'>'+x+'</option>').join('')}</select></label>
+      <label>Bank name *<select name="bank_name">${bankChoices().map(x=>'<option value="'+x+'" '+(x===(allocation.bank_name||'CASH')?'selected':'')+'>'+x+'</option>').join('')}</select></label>
       <label>Payment status *<select name="payment_kind" id="allocation-payment-kind"><option value="partial">Partial payment</option><option value="full">Fully paid (remaining balance)</option></select></label>
       <label id="allocation-payment-amount-wrap">Amount received (₹) *<input name="amount" id="allocation-payment-amount" type="number" min="0.01" step="0.01" max="${(pending/100).toFixed(2)}" required></label>
     </div>
@@ -727,7 +729,7 @@ function allocationForm(defaultType, existing = null) {
     <label>Phone<input name="phone" type="tel" maxlength="20" value="${esc(value('phone'))}"></label>
     <label>Amount (₹) *<input name="amount" required type="number" min="0.01" step="0.01" value="${editing ? esc((Number(existing.amount)/100).toFixed(2)) : ''}"></label>
     <label>Date *<input name="date" required type="date" value="${esc(value('date', today()))}" max="${today()}"></label>
-    <label>Bank *<select name="bank_name">${['SBI','KOTAK','ICICI','AXIS','CASH'].map(x => `<option value="${x}" ${x===selectedBank?'selected':''}>${x}</option>`).join('')}</select></label>
+    <label>Bank *<select name="bank_name">${bankChoices().map(x => `<option value="${x}" ${x===selectedBank?'selected':''}>${x}</option>`).join('')}</select></label>
     <label>Money purpose *<select name="money_type" id="allocation-money-type"><option value="Lend" ${defaultType==='Lend'?'selected':''}>Lend</option><option value="Saving" ${defaultType==='Saving'?'selected':''}>Saving</option></select></label>
     <label id="allocation-saving-type-wrap">Investment type *<select name="saving_type">${[['RD','Recurring Deposit (RD)'],['FD','Fixed Deposit (FD)'],['PPF','PPF'],['Gold','Gold'],['Mutual Fund','Mutual Fund'],['Other','Other']].map(([v,n])=>`<option value="${v}" ${v===selectedSavingType?'selected':''}>${n}</option>`).join('')}</select></label>
     <label id="allocation-transaction-type-wrap">Transaction type *<select name="transaction_type"><option value="debit">DR · Debit</option><option value="credit">CR · Credit</option></select></label>
@@ -752,7 +754,7 @@ function loanForm(l, defaultType = 'Lend') {
   const form = modal(l ? 'Edit ' + l.code : 'New loan', `<div class="fields">
   ${input('name', 'Borrower name *', 'required maxlength="100"')}${input('phone', 'Phone *', 'required type="tel"')}
   ${input('principal', 'Principal given (₹) *', 'required type="number" min="1" step="0.01"', amt(v.principal))}${input('roi', v.period === 'month' ? 'ROI (% per month) *' : v.period === 'year' ? 'ROI (% per year) *' : 'ROI (% one-time) *', 'required type="number" min="0" max="200" step="0.01"')}
-  <label class="wide">Principal given from (bank / cash) *<select name="bank_name" required><option value="" disabled ${v.bank_name ? '' : 'selected'}>Select SBI, Kotak, ICICI, Axis or Cash</option>${['SBI','KOTAK','ICICI','AXIS','CASH','ICICI JOINT','SBI JOINT'].map(x => `<option value="${x}" ${v.bank_name === x ? 'selected' : ''}>${x === 'ICICI JOINT' || x === 'SBI JOINT' ? x.replace(' JOINT', ' · Joint A/C') : x}</option>`).join('')}</select></label>${select('money_type', 'Money purpose *', [['Interest', 'Interest']])}
+  <label class="wide">Principal given from (bank / cash) *<select name="bank_name" required><option value="" disabled ${v.bank_name ? '' : 'selected'}>Select the bank the principal was given from</option>${bankChoices(true).map(x => `<option value="${x}" ${v.bank_name === x ? 'selected' : ''}>${x === 'ICICI JOINT' || x === 'SBI JOINT' ? x.replace(' JOINT', ' · Joint A/C') : x}</option>`).join('')}</select></label>${select('money_type', 'Money purpose *', [['Interest', 'Interest']])}
   ${input('start', 'Start date *', `required type="date" max="${today()}"`)}${input('followup', 'Follow-up date (manual)', 'type="date"')}
   ${select('collateral_type', 'Collateral', ['None', 'Gold', 'Property', 'Vehicle', 'Document', 'Cheque', 'Other'].map(x => [x, x]))}
   ${input('guarantor_name', 'Guarantor name', 'maxlength="100"')}${input('guarantor_phone', 'Guarantor phone', 'type="tel"')}
@@ -774,7 +776,7 @@ function paymentForm(l) {
     <label>Interest received (₹) *<input name="interest" type="number" min="0" step="0.01" value="${(Number(l.interest_due || 0) / 100).toFixed(2)}" required></label>
     <label>Principal received (₹)<input name="principal" type="number" min="0" step="0.01" placeholder="0"></label>
     <label>Date<input name="date" type="date" value="${today()}" min="${l.start}" max="${today()}" required></label>
-    <label>Mode<select name="mode"><option>Cash</option><option>UPI</option><option>Bank transfer</option><option>Cheque</option></select></label><label>Bank name *<select name="bank_name">${['SBI','KOTAK','ICICI','AXIS','CASH','ICICI JOINT','SBI JOINT'].map(x=>'<option value="'+x+'" '+(x===(l.bank_name||'CASH')?'selected':'')+'>'+x+'</option>').join('')}</select></label><label class="wide">Note<input name="note" maxlength="200"></label></div>
+    <label>Mode<select name="mode"><option>Cash</option><option>UPI</option><option>Bank transfer</option><option>Cheque</option></select></label><label>Bank name *<select name="bank_name">${bankChoices(true).map(x=>'<option value="'+x+'" '+(x===(l.bank_name||'CASH')?'selected':'')+'>'+x+'</option>').join('')}</select></label><label class="wide">Note<input name="note" maxlength="200"></label></div>
     <div class="preview" id="quote" aria-live="polite">Checking interest…</div><p style="margin-bottom:12px"><button type="button" class="btn alt small" id="full">Close loan: fill full principal</button></p>`,
     'Save payment', async f => { await call(`loans/${l.id}/payments`, 'POST', f); dlg.close(); await route(); toast('Payment saved'); });
   let typed = false, latest = 0, outstanding = l.outstanding;
@@ -843,7 +845,7 @@ async function dailyTransactions(main) {
     '<div class="card" style="margin-bottom:16px"><h2>Add daily transaction</h2><form id="dailyForm" class="fields"><div class="err" hidden></div>' +
     '<label>Date<input name="date" type="date" value="'+today()+'" required max="'+today()+'"></label>' +
     '<label>Name<input name="name" maxlength="100" required></label><label>Phone<input name="phone" type="tel" maxlength="20"></label>' +
-    '<label>Bank name / type<select name="bank_name" id="daily-bank-select" required>'+['SBI','KOTAK','ICICI','AXIS','CASH'].map(x=>'<option value="'+x+'">'+x+'</option>').join('')+'</select></label>' +
+    '<label>Bank name / type<select name="bank_name" id="daily-bank-select" required>'+bankChoices().map(x=>'<option value="'+x+'">'+x+'</option>').join('')+'</select></label>' +
     '<label>Current bank balance (₹)<input id="daily-current-balance" type="text" value="'+rs(bankAccounts.find(x=>x.bank_name==='SBI')?.live_balance||0)+'" readonly aria-readonly="true"></label>' +
     '<label>Amount (₹)<input name="amount" type="number" min="0.01" step="0.01" required></label>' +
     '<label>Type<select name="type" required><option value="credit">CR · Credit</option><option value="debit">DR · Debit</option></select></label>' +
@@ -987,7 +989,7 @@ async function calculatorPage(main) {
 async function bankToolsPage(main) {
   const [overview, toolsData] = await Promise.all([call('finance-overview'), call('banking-tools')]);
   const accounts = overview.accounts || [];
-  const names = [...new Set([...['SBI','KOTAK','ICICI','AXIS','CASH'], ...accounts.map(a=>String(a.bank_name||'').toUpperCase())])];
+  const names = [...new Set([...bankChoices(), ...accounts.map(a=>String(a.bank_name||'').toUpperCase())])];
   const receipts = toolsData.receipts || [];
   const opt = names.map(n=>'<option value="'+esc(n)+'">'+esc(n)+'</option>').join('');
   main.innerHTML = `
@@ -1118,7 +1120,7 @@ async function eodPage(main) {
   const left = l => Math.max(0, Number(l.outstanding ?? l.principal));
   const byType = t => loans.filter(l => (l.money_type || 'Interest') === t).reduce((a, l) => a + left(l), 0);
   let principalDue, savings, lendDue, banks, totalLive, totalPosition;
-  const order = ['SBI', 'KOTAK', 'ICICI', 'AXIS', 'CASH'];
+  const order = bankChoices();
   const recompute = () => {
     accounts = overview.accounts || []; loans = (data.loans || []).filter(notJoint); allocs = data.allocations || [];
     principalDue = byType('Interest');
@@ -1152,7 +1154,7 @@ async function eodPage(main) {
       <form id="eodTxForm" class="fields"><div class="err wide" hidden></div>
         <label>Name<input name="name" maxlength="100" required></label>
         <label>Credit / Debit<select name="type" required><option value="credit">CR · Credit (money in)</option><option value="debit">DR · Debit (money out)</option></select></label>
-        <label>Bank<select name="bank_name" id="eod-tx-bank" required>${['SBI', 'AXIS', 'KOTAK', 'ICICI', 'CASH'].map(x => '<option>' + x + '</option>').join('')}</select></label>
+        <label>Bank<select name="bank_name" id="eod-tx-bank" required>${bankChoices().map(x => '<option>' + x + '</option>').join('')}</select></label>
         <label>Current balance (₹)<input id="eod-tx-current-balance" type="text" readonly aria-readonly="true"></label>
         <label>Date<input name="date" type="date" value="${today()}" min="2026-12-02" max="${today()}" required></label>
         <label>Amount (₹)<input name="amount" type="number" min="0.01" step="0.01" required></label>
@@ -1350,7 +1352,7 @@ async function financeOverview(main) {
     kpi('Live available balance',rs(available),'Baseline − disbursed + recovered','rev')+'</div>' +
     '<div class="card finance-card"><div class="finance-section-head"><h2>Bank balances</h2><span>Live balance is calculated automatically</span></div>' +
     '<form id="bankForm" class="fields finance-form"><div class="err" hidden></div>' +
-    '<label>Bank Name<select name="bank_name" required>'+['SBI','KOTAK','ICICI','AXIS','CASH'].map(x=>'<option value="'+x+'">'+x+'</option>').join('')+'</select></label>' +
+    '<label>Bank Name<select name="bank_name" required>'+bankChoices().map(x=>'<option value="'+x+'">'+x+'</option>').join('')+'</select></label>' +
     '<input type="hidden" name="saving_type" value="">' +
     '<label>Baseline balance (₹)<input name="baseline_balance" type="number" min="0" step=".01" value="0" required></label>' +
     '<p class="wide hint">Debit and credit totals update from all mapped daily transactions.</p>' +

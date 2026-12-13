@@ -126,10 +126,17 @@ async function getBankLiveBalance(uid, bankName) {
 }
 // Father's joint accounts: loans can be tagged to them, but they are never part of this ledger's bank balances.
 const JOINT_BANKS = ['ICICI JOINT', 'SBI JOINT'];
-const LOAN_BANKS = ['SBI', 'KOTAK', 'ICICI', 'AXIS', 'CASH', ...JOINT_BANKS];
+const LOAN_BANKS = ['SBI', 'KOTAK', 'ICICI', 'AXIS', 'CASH', 'BOB', 'HDFC', ...JOINT_BANKS];
 const isJointBank = b => JOINT_BANKS.includes(String(b || '').trim().toUpperCase());
+const OWNER_EMAILS = (String(process.env.FULL_ACCESS_EMAILS || '').trim() || 'bharatsahas01@gmail.com').toLowerCase().split(',').map(x => x.trim()).filter(Boolean);
+const isOwnerEmail = email => OWNER_EMAILS.includes(String(email || '').trim().toLowerCase());
+const ALL_BANKS = ['SBI', 'KOTAK', 'ICICI', 'AXIS', 'CASH', 'BOB', 'HDFC'];
+const LIMITED_BANKS = ['SBI', 'BOB', 'HDFC', 'AXIS'];
 async function requireBankFunds(uid, bankName, amount, purpose) {
   if (isJointBank(bankName)) return;
+  // Only the owner keeps opening balances; other accounts do not have their balances enforced.
+  const who = await get('SELECT email FROM users WHERE id=?', uid);
+  if (!isOwnerEmail(who?.email)) return;
   const available = await getBankLiveBalance(uid, bankName);
   if (amount > available) {
     const display = (Math.max(0, available) / 100).toLocaleString('en-IN', {minimumFractionDigits:2, maximumFractionDigits:2});
@@ -383,10 +390,8 @@ async function api(req, method, url, body, headers) {
   const access = { dailyTransactions: true, finance: true };
   // Full feature set only for the owner account(s). Other accounts see a limited screen set (display only:
   // every record and calculation stays scoped to, and computed for, the signed-in user exactly as before).
-  // Owners: FULL_ACCESS_EMAILS (comma separated). If it is not set, the oldest account is the owner.
-  const ownerEmails = String(process.env.FULL_ACCESS_EMAILS || '').toLowerCase().split(',').map(x => x.trim()).filter(Boolean);
-  const oldest = ownerEmails.length ? null : await get('SELECT MIN(id) AS id FROM users');
-  access.full = ownerEmails.length ? ownerEmails.includes(String(user.email || '').toLowerCase()) : Number(oldest?.id) === Number(user.id);
+  // Owner: Bharatsahas01@gmail.com (override with FULL_ACCESS_EMAILS, comma separated).
+  access.full = isOwnerEmail(user.email);
 
   if (is('GET', '/api/2fa/status')) return { enabled: !!user.totp_enabled, pending: !!user.totp_pending_secret && user.totp_pending_expires > now() };
   if (is('POST', '/api/2fa/setup')) {
@@ -478,7 +483,7 @@ async function api(req, method, url, body, headers) {
       const fullyPaid = body.fully_paid === true || body.fully_paid === 'true';
       const amount = fullyPaid ? pending : money(body, 'amount', 'Payment amount');
       if (amount > pending) throw bad('Payment cannot exceed the remaining balance of Rs ' + (pending/100).toFixed(2) + '.');
-      const bank_name = body.bank_name === undefined ? allocation.bank_name : choice(body, 'bank_name', ['SBI','KOTAK','ICICI','AXIS','CASH']);
+      const bank_name = body.bank_name === undefined ? allocation.bank_name : choice(body, 'bank_name', ALL_BANKS);
       await run('INSERT INTO money_allocation_payments(user_id,allocation_id,amount,date,bank_name) VALUES(?,?,?,?,?)', uid, allocationId, amount, date, bank_name);
       await log(uid, 'Lending allocation payment received', allocation.name + ' · Rs ' + (amount/100).toFixed(2));
       return { ok:true, received:Number(receivedRow.received||0)+amount, pending:pending-amount };
@@ -489,7 +494,7 @@ async function api(req, method, url, body, headers) {
     const phoneValue = phone(body, 'phone', 'Phone', false);
     const amount = money(body, 'amount', 'Amount');
     const date = day(body.date, 'Date');
-    const bank_name = choice(body, 'bank_name', ['SBI','KOTAK','ICICI','AXIS','CASH']);
+    const bank_name = choice(body, 'bank_name', ALL_BANKS);
     const money_type = choice(body, 'money_type', ['Lend','Saving']);
     const transaction_type = money_type === 'Lend' ? choice(body, 'transaction_type', ['credit','debit']) : 'debit';
     const saving_type = money_type === 'Saving' ? text(body, 'saving_type', 60, true, 'Investment type') : '';
@@ -509,7 +514,7 @@ async function api(req, method, url, body, headers) {
     const phoneValue = phone(body, 'phone', 'Phone', false);
     const amount = money(body, 'amount', 'Amount');
     const date = day(body.date, 'Date');
-    const bank_name = choice(body, 'bank_name', ['SBI','KOTAK','ICICI','AXIS','CASH']);
+    const bank_name = choice(body, 'bank_name', ALL_BANKS);
     const saving_type = text(body, 'saving_type', 60, true, 'Investment type');
     if (date >= BANK_LEDGER_START_DATE) {
       let available = await getBankLiveBalance(uid, bank_name);
@@ -545,7 +550,7 @@ async function api(req, method, url, body, headers) {
     // not to the bank where the original loan principal was disbursed.
     const interestPayments = await all("SELECT p.id,p.loan_id,p.date,p.amount,COALESCE(NULLIF(p.bank_name,''),NULLIF(l.bank_name,''),'CASH') AS bank_name,l.name,l.code FROM payments p JOIN loans l ON l.id=p.loan_id WHERE l.user_id=? AND p.kind='interest' ORDER BY p.date DESC,p.id DESC", uid);
     const lenderPayments = await all("SELECT p.id,p.amount,p.date,COALESCE(NULLIF(p.bank_name,''),a.bank_name,'CASH') AS bank_name,a.name FROM money_allocation_payments p JOIN money_allocations a ON a.id=p.allocation_id AND a.user_id=p.user_id WHERE p.user_id=? AND p.date>=? AND a.money_type='Lend'", uid, BANK_LEDGER_START_DATE);
-    const names = new Set(['SBI','KOTAK','ICICI','AXIS','CASH']);
+    const names = new Set(access.full ? ['SBI','KOTAK','ICICI','AXIS','CASH'] : LIMITED_BANKS);
     for(const x of configured)names.add(String(x.bank_name||'').trim().toUpperCase());
     const eventMap=new Map();
     const pushEvent=(bank,event)=>{const key=String(bank||'CASH').trim().toUpperCase();if(isJointBank(key))return;if(!eventMap.has(key))eventMap.set(key,[]);eventMap.get(key).push(event);names.add(key);};
@@ -554,7 +559,7 @@ async function api(req, method, url, body, headers) {
     // New loans and portfolio allocations are displayed separately in the allocation dashboard.
     for(const x of borrowerPayments)pushEvent(x.bank_name,{date:x.date,amount:Number(x.amount),label:(x.kind==='interest'?'Interest received':'Principal received')+' · '+x.name+' · '+x.code,detail:'Borrower payment',source:'Borrowers · Record payment'});
     for(const x of lenderPayments)pushEvent(x.bank_name,{date:x.date,amount:Number(x.amount),label:'Lender recovery · '+x.name,detail:'Lender payment received',source:'Ledger · Record payment'});
-    const priority=['SBI','KOTAK','ICICI','AXIS','CASH'];
+    const priority=access.full ? ['SBI','KOTAK','ICICI','AXIS','CASH'] : LIMITED_BANKS;
     const accounts=[...names].filter(Boolean).sort((a,b)=>{const ai=priority.indexOf(a),bi=priority.indexOf(b);return (ai<0?99:ai)-(bi<0?99:bi)||a.localeCompare(b)}).map(bank_name=>{
       const bankRows=configured.filter(x=>String(x.bank_name||'').trim().toUpperCase()===bank_name);
       const baselineRow=bankRows.find(x=>!String(x.saving_type||'').trim())||bankRows[0];
@@ -568,7 +573,7 @@ async function api(req, method, url, body, headers) {
     return { banks, inflows, accounts, interestPayments };
   }
   if (is('POST', '/api/finance/banks')) {
-    const bank_name = choice(body, 'bank_name', ['SBI','KOTAK','ICICI','AXIS','CASH']);
+    const bank_name = choice(body, 'bank_name', ALL_BANKS);
     const saving_type = text(body, 'saving_type', 60);
     const baseline = money(body, 'baseline_balance', 'Baseline balance', 0);
     const existing = await get('SELECT id FROM finance_banks WHERE user_id=? AND LOWER(bank_name)=LOWER(?) AND LOWER(saving_type)=LOWER(?)', uid, bank_name, saving_type);
@@ -643,8 +648,8 @@ async function api(req, method, url, body, headers) {
     return { receipts, reconciliations };
   }
   if (is('POST', '/api/bank-transfer')) {
-    const from = choice(body, 'from_bank', ['SBI','KOTAK','ICICI','AXIS','CASH']);
-    const to = choice(body, 'to_bank', ['SBI','KOTAK','ICICI','AXIS','CASH']);
+    const from = choice(body, 'from_bank', ALL_BANKS);
+    const to = choice(body, 'to_bank', ALL_BANKS);
     if (from === to) throw bad('Choose two different bank accounts.');
     const amount = money(body, 'amount', 'Transfer amount');
     const date = day(body.date, 'Transfer date');
@@ -660,7 +665,7 @@ async function api(req, method, url, body, headers) {
     return {ok:true,reference:ref};
   }
   if (is('POST', '/api/bank-reconciliation')) {
-    const bank_name = choice(body, 'bank_name', ['SBI','KOTAK','ICICI','AXIS','CASH']);
+    const bank_name = choice(body, 'bank_name', ALL_BANKS);
     const date = day(body.date, 'Statement date');
     const statement_balance = money(body, 'statement_balance', 'Statement closing balance', 0);
     const note = text(body, 'note', 200);
