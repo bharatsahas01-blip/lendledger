@@ -670,7 +670,7 @@ function allocationPage(main) {
       (isLendTab ? '<th>Name</th><th>Phone</th><th class="num">Lend allocation</th><th class="num">Received</th><th class="num">Pending</th><th>Date</th><th>Bank</th><th>Type</th><th></th>' : '<th>Name</th><th>Phone</th><th class="num">Savings amount</th><th>Date</th><th>Bank</th><th>Investment type</th><th></th>') +
       '</tr></thead><tbody>' + list.map(x => isLendTab
         ? '<tr><td><b><button type="button" class="allocation-person-pay" data-id="'+x.id+'">'+esc(x.name)+'</button></b></td><td>'+esc(x.phone||'—')+'</td><td class="num">'+rs(x.amount)+'</td><td class="num">'+rs(Number(x.received||0))+'</td><td class="num">'+rs(Number(x.pending||0))+'</td><td>'+dt(x.date)+'</td><td>'+esc(x.bank_name)+'</td><td><span class="tag Current">Lend</span></td><td><button class="btn alt allocation-delete" data-id="'+x.id+'">Delete</button></td></tr>'
-        : '<tr><td><b>'+esc(x.name)+'</b></td><td>'+esc(x.phone||'—')+'</td><td class="num">'+rs(x.amount)+'</td><td>'+dt(x.date)+'</td><td>'+esc(x.bank_name)+'</td><td><span class="tag SMA-0">'+esc(x.saving_type||'Unspecified')+'</span></td><td><button class="btn alt allocation-delete" data-id="'+x.id+'">Delete</button></td></tr>'
+        : '<tr><td><b>'+esc(x.name)+'</b></td><td>'+esc(x.phone||'—')+'</td><td class="num">'+rs(x.amount)+'</td><td>'+dt(x.date)+'</td><td>'+esc(x.bank_name)+'</td><td><span class="tag SMA-0">'+esc(x.saving_type||'Unspecified')+'</span></td><td><button class="btn alt allocation-edit" data-id="'+x.id+'">Edit</button> <button class="btn alt allocation-delete" data-id="'+x.id+'">Delete</button></td></tr>'
       ).join('') + '</tbody><tfoot><tr><td colspan="'+(isLendTab?2:2)+'">Total</td><td class="num">'+rs(isLendTab?lendAllocated:savingsTotal)+'</td>'+(isLendTab?'<td class="num">'+rs(lendReceived)+'</td><td class="num">'+rs(lendPending)+'</td><td colspan="4"></td>':'<td colspan="4"></td>')+'</tr></tfoot></table>'
       : '<div class="panel-empty">No '+(isLendTab?'active lending':'savings')+' records match your search.</div>';
   };
@@ -689,6 +689,7 @@ function allocationPage(main) {
     };
   });
   $('#allocation-add').onclick = () => allocationForm(activeTab === 'lend' ? 'Lend' : 'Saving');
+  main.addEventListener('click', e => { const b = e.target.closest('.allocation-edit'); if (b) savingsEditForm((data.allocations || []).find(x => Number(x.id) === Number(b.dataset.id))); });
   draw();
 }
 async function allocationPaymentDialog(id) {
@@ -710,6 +711,19 @@ async function allocationPaymentDialog(id) {
   const kind=$('#allocation-payment-kind',form),wrap=$('#allocation-payment-amount-wrap',form),amount=$('#allocation-payment-amount',form);
   const sync=()=>{const full=kind.value==='full';wrap.hidden=full;amount.required=!full;if(full)amount.value='';};
   kind.onchange=sync;sync();
+}
+function savingsEditForm(x) {
+  if (!x) return;
+  const types = ['RD', 'FD', 'PPF', 'Gold', 'Mutual Fund', 'Other'];
+  if (x.saving_type && !types.includes(x.saving_type)) types.push(x.saving_type);
+  modal('Edit savings record', `<div class="fields">
+    <label>Name *<input name="name" required maxlength="100" value="${esc(x.name)}"></label>
+    <label>Phone<input name="phone" type="tel" maxlength="20" value="${esc(x.phone || '')}"></label>
+    <label>Amount (₹) *<input name="amount" required type="number" min="1" step="0.01" value="${Number(x.amount) / 100}"></label>
+    <label>Date *<input name="date" required type="date" value="${esc(x.date)}" max="${today()}"></label>
+    <label>Bank *<select name="bank_name">${['SBI','KOTAK','ICICI','AXIS','CASH'].map(b => `<option value="${b}" ${b === String(x.bank_name || '').toUpperCase() ? 'selected' : ''}>${b}</option>`).join('')}</select></label>
+    <label>Investment type *<select name="saving_type">${types.map(t => `<option value="${esc(t)}" ${t === (x.saving_type || 'Other') ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>
+    </div>`, 'Save changes', async f => { await call('money-allocations/' + x.id, 'PUT', f); dlg.close(); await route(); toast('Savings record updated'); });
 }
 function allocationForm(defaultType) {
   const form = modal('Add money allocation', `<div class="fields">

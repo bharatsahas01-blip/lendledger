@@ -493,6 +493,27 @@ async function api(req, method, url, body, headers) {
     await log(uid, 'Money allocation added', name + ' · ' + money_type + ' · ' + bank_name + ' · Rs ' + (amount / 100).toFixed(2));
     return { id: Number(result.lastInsertRowid) };
   }
+  if (method === 'PUT' && url.startsWith('/api/money-allocations/') && /^\/api\/money-allocations\/\d+$/.test(url)) {
+    // Edit a savings record. Lending allocations (which carry payments) are not editable here.
+    const allocationId = Number(url.slice('/api/money-allocations/'.length));
+    const old = await get('SELECT id,amount,date,bank_name,money_type FROM money_allocations WHERE id=? AND user_id=?', allocationId, uid);
+    if (!old) throw new HttpError(404, 'Allocation not found.');
+    if (old.money_type !== 'Saving') throw bad('Only savings records can be edited.');
+    const name = text(body, 'name', 100, true, 'Name');
+    const phoneValue = phone(body, 'phone', 'Phone', false);
+    const amount = money(body, 'amount', 'Amount');
+    const date = day(body.date, 'Date');
+    const bank_name = choice(body, 'bank_name', ['SBI','KOTAK','ICICI','AXIS','CASH']);
+    const saving_type = text(body, 'saving_type', 60, true, 'Investment type');
+    // Savings are debits from the bank (only dated on/after the ledger start). Check just the extra amount this edit takes.
+    const oldEffect = (String(old.bank_name || '').toUpperCase() === bank_name && old.date >= BANK_LEDGER_START_DATE) ? Number(old.amount) : 0;
+    const newEffect = date >= BANK_LEDGER_START_DATE ? amount : 0;
+    if (newEffect > oldEffect) await requireBankFunds(uid, bank_name, newEffect - oldEffect, 'This savings edit');
+    const result = await run('UPDATE money_allocations SET name=?,phone=?,amount=?,date=?,bank_name=?,saving_type=? WHERE id=? AND user_id=?', name, phoneValue, amount, date, bank_name, saving_type, allocationId, uid);
+    if (!result.rowCount) throw new HttpError(404, 'Allocation not found.');
+    await log(uid, 'Savings record edited', name + ' · ' + bank_name + ' · Rs ' + (amount / 100).toFixed(2));
+    return { ok: true };
+  }
   const allocationDeletePrefix = '/api/money-allocations/';
   if (method === 'DELETE' && url.startsWith(allocationDeletePrefix)) {
     const allocationId = Number(url.slice(allocationDeletePrefix.length));
