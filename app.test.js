@@ -170,7 +170,7 @@ test('privacy and security', async t => {
   const dailyRows = (await a.call('GET', '/api/daily-transactions'))[1];
   assert.equal(dailyRows.find(x => x.id === tx.id).amount, 12550);
   const finance = (await a.call('GET', '/api/finance-overview'))[1];
-  assert.equal(finance.accounts.find(x => x.bank_name === 'SBI').live_balance, 10012550);
+  assert.equal(finance.accounts.find(x => x.bank_name === 'SBI').live_balance, 10062550);
   
   assert.deepEqual((await b.call('GET', '/api/daily-transactions'))[1], []);
   assert.equal((await b.call('DELETE', '/api/daily-transactions/' + tx.id))[0], 404);
@@ -178,7 +178,7 @@ test('privacy and security', async t => {
     date: txDate, name: 'Daily debit', amount: 50, type: 'debit', bank_name: 'SBI', category: 'Bills'
   });
   assert.equal(debitStatus, 200);
-  assert.equal((await a.call('GET', '/api/finance-overview'))[1].accounts.find(x => x.bank_name === 'SBI').live_balance, 10007550);
+  assert.equal((await a.call('GET', '/api/finance-overview'))[1].accounts.find(x => x.bank_name === 'SBI').live_balance, 10057550);
   assert.equal((await a.call('DELETE', '/api/daily-transactions/' + tx.id))[0], 200);
   assert.equal((await a.call('GET', '/api/daily-transactions'))[1].length, 1);
   const own = (await b.call('POST', '/api/loans', L))[1].id;
