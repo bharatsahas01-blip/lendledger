@@ -114,7 +114,9 @@ test('interest is compulsory before principal, and revenue is only interest rece
   assert.equal(dash.received[day(0).slice(0, 7)], 50000);
   assert.equal(dash.totals.interest_paid, 50000);
   // billed unpaid interest must be paid with any principal, and is not revenue until received
-  const old = (await call('/api/loans', { ...base, start: day(45) }))[1].id;
+  const oldCreated = await call('/api/loans', { ...base, start: day(45) });
+  assert.equal(oldCreated[0], 200, JSON.stringify(oldCreated[1]));
+  const old = oldCreated[1].id;
   assert.equal((await call(`/api/loans/${old}/payments`, { date: day(0), interest: 0, principal: 1000 }))[0], 400);
   const after = (await call('/api/dashboard'))[1].totals;
   assert.deepEqual([after.interest_paid, after.interest_due], [50000, 100000]);
@@ -162,7 +164,7 @@ test('privacy and security', async t => {
   assert.equal(bankStatus, 200);
   const txDate = new Date(Date.now() + 5.5 * 36e5).toISOString().slice(0, 10);
   const [txStatus, tx] = await a.call('POST', '/api/daily-transactions', {
-    date: txDate, name: 'Daily credit', phone: '9000000000', amount: 125.5, type: 'credit', bank_id: bank.id, category: 'Interest Payment', note: 'cash received'
+    date: txDate, name: 'Daily credit', phone: '9000000000', amount: 125.5, type: 'credit', bank_id: bank.id, category: 'Interest', note: 'cash received'
   });
   assert.equal(txStatus, 200);
   assert.equal((await a.call('GET', '/api/daily-transactions'))[1][0].amount, 12550);
