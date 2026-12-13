@@ -737,7 +737,7 @@ function loanForm(l, defaultType = 'Lend') {
   const form = modal(l ? 'Edit ' + l.code : 'New loan', `<div class="fields">
   ${input('name', 'Borrower name *', 'required maxlength="100"')}${input('phone', 'Phone *', 'required type="tel"')}
   ${input('principal', 'Principal given (₹) *', 'required type="number" min="1" step="0.01"', amt(v.principal))}${input('roi', v.period === 'month' ? 'ROI (% per month) *' : v.period === 'year' ? 'ROI (% per year) *' : 'ROI (% one-time) *', 'required type="number" min="0" max="200" step="0.01"')}
-  <label class="wide">Principal given from (bank / cash) *<select name="bank_name" required><option value="" disabled ${v.bank_name ? '' : 'selected'}>Select SBI, Kotak, ICICI, Axis or Cash</option>${['SBI','KOTAK','ICICI','AXIS','CASH'].map(x => `<option value="${x}" ${v.bank_name === x ? 'selected' : ''}>${x}</option>`).join('')}</select></label>${select('money_type', 'Money purpose *', [['Interest', 'Interest']])}
+  <label class="wide">Principal given from (bank / cash) *<select name="bank_name" required><option value="" disabled ${v.bank_name ? '' : 'selected'}>Select SBI, Kotak, ICICI, Axis or Cash</option>${['SBI','KOTAK','ICICI','AXIS','CASH','ICICI JOINT','SBI JOINT'].map(x => `<option value="${x}" ${v.bank_name === x ? 'selected' : ''}>${x === 'ICICI JOINT' || x === 'SBI JOINT' ? x.replace(' JOINT', ' · Joint A/C') : x}</option>`).join('')}</select></label>${select('money_type', 'Money purpose *', [['Interest', 'Interest']])}
   ${input('start', 'Start date *', `required type="date" max="${today()}"`)}${input('followup', 'Follow-up date (manual)', 'type="date"')}
   ${select('collateral_type', 'Collateral', ['None', 'Gold', 'Property', 'Vehicle', 'Document', 'Cheque', 'Other'].map(x => [x, x]))}
   ${input('guarantor_name', 'Guarantor name', 'maxlength="100"')}${input('guarantor_phone', 'Guarantor phone', 'type="tel"')}
@@ -759,7 +759,7 @@ function paymentForm(l) {
     <label>Interest received (₹) *<input name="interest" type="number" min="0" step="0.01" value="${(Number(l.interest_due || 0) / 100).toFixed(2)}" required></label>
     <label>Principal received (₹)<input name="principal" type="number" min="0" step="0.01" placeholder="0"></label>
     <label>Date<input name="date" type="date" value="${today()}" min="${l.start}" max="${today()}" required></label>
-    <label>Mode<select name="mode"><option>Cash</option><option>UPI</option><option>Bank transfer</option><option>Cheque</option></select></label><label>Bank name *<select name="bank_name">${['SBI','KOTAK','ICICI','AXIS','CASH'].map(x=>'<option value="'+x+'" '+(x===(l.bank_name||'CASH')?'selected':'')+'>'+x+'</option>').join('')}</select></label><label class="wide">Note<input name="note" maxlength="200"></label></div>
+    <label>Mode<select name="mode"><option>Cash</option><option>UPI</option><option>Bank transfer</option><option>Cheque</option></select></label><label>Bank name *<select name="bank_name">${['SBI','KOTAK','ICICI','AXIS','CASH','ICICI JOINT','SBI JOINT'].map(x=>'<option value="'+x+'" '+(x===(l.bank_name||'CASH')?'selected':'')+'>'+x+'</option>').join('')}</select></label><label class="wide">Note<input name="note" maxlength="200"></label></div>
     <div class="preview" id="quote" aria-live="polite">Checking interest…</div><p style="margin-bottom:12px"><button type="button" class="btn alt small" id="full">Close loan: fill full principal</button></p>`,
     'Save payment', async f => { await call(`loans/${l.id}/payments`, 'POST', f); dlg.close(); await route(); toast('Payment saved'); });
   let typed = false, latest = 0, outstanding = l.outstanding;
@@ -1025,9 +1025,9 @@ async function bankToolsPage(main) {
   };
   tabButtons.forEach(b=>b.onclick=()=>setBankTab(b.dataset.bankTab));
   async function loadJointEntries(){
-    const rows=await call('joint-account-entries');
+    const rows=await call('joint-account-entries'), jl=await call('joint-account-summary');
     const banks=['ICICI','SBI'];
-    $('#jointAccountSummary').innerHTML=banks.map(bank=>{const list=rows.filter(x=>(x.bank_name||'ICICI')===bank);const credits=list.filter(x=>x.direction==='credit').reduce((sum,x)=>sum+Number(x.amount),0);const debits=list.filter(x=>x.direction==='debit').reduce((sum,x)=>sum+Number(x.amount),0);return '<div class="joint-summary-bank"><h3>'+bank+'</h3><div class="joint-account-summary"><div class="joint-summary-card"><small>Total credits</small><b>'+rs(credits)+'</b></div><div class="joint-summary-card"><small>Total debits</small><b>'+rs(debits)+'</b></div><div class="joint-summary-card"><small>Net movement</small><b>'+rs(credits-debits)+'</b></div></div></div>';}).join('');
+    $('#jointAccountSummary').innerHTML=banks.map(bank=>{const j=jl[bank]||{lent:0,received_interest:0,received_principal:0};const list=rows.filter(x=>(x.bank_name||'ICICI')===bank);const credits=list.filter(x=>x.direction==='credit').reduce((sum,x)=>sum+Number(x.amount),0);const debits=list.filter(x=>x.direction==='debit').reduce((sum,x)=>sum+Number(x.amount),0);return '<div class="joint-summary-bank"><h3>'+bank+'</h3><div class="joint-account-summary"><div class="joint-summary-card"><small>Total credits</small><b>'+rs(credits)+'</b></div><div class="joint-summary-card"><small>Total debits</small><b>'+rs(debits)+'</b></div><div class="joint-summary-card"><small>Net movement</small><b>'+rs(credits-debits)+'</b></div></div><div class="joint-account-summary"><div class="joint-summary-card"><small>Lent out from this account</small><b>'+rs(j.lent)+'</b></div><div class="joint-summary-card"><small>Received back (interest + principal)</small><b>'+rs(j.received_interest+j.received_principal)+'</b></div><div class="joint-summary-card"><small>Net position (incl. loans)</small><b>'+rs(credits-debits+j.received_interest+j.received_principal-j.lent)+'</b></div></div><p class="hint">Loans and repayments tagged to this joint account. Kept separate: never added to your bank balances or Accounts totals.</p></div>';}).join('');
     $('#jointEntryRows').innerHTML=rows.map(x=>'<tr><td>'+esc(x.bank_name||'ICICI')+'</td><td>'+dt(x.date)+'</td><td>'+esc(x.name)+'</td><td><span class="tag '+(x.direction==='credit'?'Current':'')+'">'+(x.direction==='credit'?'Credit':'Debit')+'</span></td><td>'+esc(x.entry_type)+'</td><td class="num">'+rs(x.amount)+'</td><td><button type="button" class="btn alt small" data-joint-delete="'+x.id+'">Delete</button></td></tr>').join('')||'<tr><td colspan="7">No joint account entries yet.</td></tr>';
     main.querySelectorAll('[data-joint-delete]').forEach(btn=>btn.onclick=async()=>{if(!confirm('Delete this joint account entry?'))return;await call('joint-account-entries/'+btn.dataset.jointDelete,'DELETE');toast('Joint account entry deleted');await loadJointEntries();});
     $('#jointCsv').onclick=()=>{const csv=[['Bank','Date','Name','Debit/Credit','Type','Amount'],...rows.map(x=>[x.bank_name||'ICICI',x.date,x.name,x.direction,x.entry_type,(Number(x.amount)/100).toFixed(2)])].map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\\n');const blob=new Blob([csv],{type:'text/csv;charset=utf-8'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='pensioner-joint-accounts.csv';a.click();URL.revokeObjectURL(a.href);};
@@ -1098,13 +1098,14 @@ async function eodPage(main) {
   let accounts = overview.accounts || [];
   let allTx = (await call('daily-transactions')).sort((a, b) => String(b.date).localeCompare(a.date) || b.id - a.id);
   const recent = allTx.slice(0, 25);
-  let loans = data.loans || [], allocs = data.allocations || [];
+  const notJoint = l => !/ JOINT$/.test(String(l.bank_name || '').toUpperCase());
+  let loans = (data.loans || []).filter(notJoint), allocs = data.allocations || [];
   const left = l => Math.max(0, Number(l.outstanding ?? l.principal));
   const byType = t => loans.filter(l => (l.money_type || 'Interest') === t).reduce((a, l) => a + left(l), 0);
   let principalDue, savings, lendDue, banks, totalLive, totalPosition;
   const order = ['SBI', 'KOTAK', 'ICICI', 'AXIS', 'CASH'];
   const recompute = () => {
-    accounts = overview.accounts || []; loans = data.loans || []; allocs = data.allocations || [];
+    accounts = overview.accounts || []; loans = (data.loans || []).filter(notJoint); allocs = data.allocations || [];
     principalDue = byType('Interest');
     savings = allocs.filter(x => x.money_type === 'Saving').reduce((a, x) => a + Number(x.amount || 0), 0) + byType('Saving');
     lendDue = allocs.filter(x => x.money_type === 'Lend').reduce((a, x) => a + Math.max(0, Number(x.pending ?? x.amount)), 0) + byType('Lend');

@@ -124,7 +124,12 @@ async function getBankLiveBalance(uid, bankName) {
   for (const x of lenderPayments) balance += Number(x.amount);
   return balance;
 }
+// Father's joint accounts: loans can be tagged to them, but they are never part of this ledger's bank balances.
+const JOINT_BANKS = ['ICICI JOINT', 'SBI JOINT'];
+const LOAN_BANKS = ['SBI', 'KOTAK', 'ICICI', 'AXIS', 'CASH', ...JOINT_BANKS];
+const isJointBank = b => JOINT_BANKS.includes(String(b || '').trim().toUpperCase());
 async function requireBankFunds(uid, bankName, amount, purpose) {
+  if (isJointBank(bankName)) return;
   const available = await getBankLiveBalance(uid, bankName);
   if (amount > available) {
     const display = (Math.max(0, available) / 100).toLocaleString('en-IN', {minimumFractionDigits:2, maximumFractionDigits:2});
@@ -143,7 +148,7 @@ function cleanLoan(d) {
     name: text(d, 'name', 100, true, 'Borrower name'), phone: phone(d, 'phone', 'Phone', true),
     followup: d.followup ? day(d.followup, 'Next follow-up date') : '',
     daily_interest_enabled: d.daily_interest_enabled === undefined ? 1 : (['true','1','on','yes'].includes(String(d.daily_interest_enabled).toLowerCase()) ? 1 : 0),
-    bank_name: choice(d, 'bank_name', ['SBI','KOTAK','ICICI','AXIS','CASH']),
+    bank_name: choice(d, 'bank_name', LOAN_BANKS),
     money_type: choice(d, 'money_type', ['Interest','Lend','Saving']),
     address: text(d, 'address', 300), principal: money(d, 'principal', 'Principal'), roi, tenure, start,
     period: choice(d, 'period', ['month', 'year', 'once']), method: choice(d, 'method', ['reducing', 'flat']),
@@ -518,7 +523,7 @@ async function api(req, method, url, body, headers) {
     const names = new Set(['SBI','KOTAK','ICICI','AXIS','CASH']);
     for(const x of configured)names.add(String(x.bank_name||'').trim().toUpperCase());
     const eventMap=new Map();
-    const pushEvent=(bank,event)=>{const key=String(bank||'CASH').trim().toUpperCase();if(!eventMap.has(key))eventMap.set(key,[]);eventMap.get(key).push(event);names.add(key);};
+    const pushEvent=(bank,event)=>{const key=String(bank||'CASH').trim().toUpperCase();if(isJointBank(key))return;if(!eventMap.has(key))eventMap.set(key,[]);eventMap.get(key).push(event);names.add(key);};
     for(const x of daily)pushEvent(x.bank_name,{id:Number(x.id),date:x.date,amount:x.type==='credit'?Number(x.amount):-Number(x.amount),label:(x.type==='credit'?'CR':'DR')+' · '+(x.category||'Other')+' · '+x.name,detail:x.note||'',source:'Daily transaction'});
     // Cash position includes actual daily cash movements and payments received only.
     // New loans and portfolio allocations are displayed separately in the allocation dashboard.
@@ -574,6 +579,19 @@ async function api(req, method, url, body, headers) {
   }
   if (is('GET', '/api/joint-account-entries')) {
     return await all('SELECT id,bank_name,date,name,direction,amount,entry_type FROM joint_account_entries WHERE user_id=? ORDER BY bank_name,date DESC,id DESC', uid);
+  }
+  if (is('GET', '/api/joint-account-summary')) {
+    // Read-only. Loans paid from, and payments received into, the father's joint accounts. Never part of bank balances.
+    const out = {};
+    for (const b of JOINT_BANKS) out[b.split(' ')[0]] = { lent: 0, received_interest: 0, received_principal: 0 };
+    const loans = await all("SELECT UPPER(bank_name) AS bank, principal FROM loans WHERE user_id=? AND UPPER(bank_name) IN ('ICICI JOINT','SBI JOINT')", uid);
+    for (const l of loans) out[l.bank.split(' ')[0]].lent += Number(l.principal);
+    const pays = await all("SELECT UPPER(COALESCE(NULLIF(p.bank_name,''),l.bank_name,'')) AS bank, p.kind, p.amount FROM payments p JOIN loans l ON l.id=p.loan_id WHERE l.user_id=?", uid);
+    for (const x of pays) {
+      if (!JOINT_BANKS.includes(x.bank)) continue;
+      out[x.bank.split(' ')[0]][x.kind === 'interest' ? 'received_interest' : 'received_principal'] += Number(x.amount);
+    }
+    return out;
   }
   if (is('POST', '/api/joint-account-entries')) {
     const bank_name = choice(body, 'bank_name', ['ICICI','SBI']);
@@ -745,7 +763,7 @@ async function api(req, method, url, body, headers) {
         throw bad(`Collect interest of Rs ${(required / 100).toFixed(2)} before taking principal on this date.`);
       }
       const mode = text(body, 'mode', 30) || 'Cash', note = text(body, 'note', 200);
-      const bank_name = body.bank_name === undefined ? loan.bank_name : choice(body, 'bank_name', ['SBI','KOTAK','ICICI','AXIS','CASH']);
+      const bank_name = body.bank_name === undefined ? loan.bank_name : choice(body, 'bank_name', LOAN_BANKS);
       const ids = [];
       // Interest is saved first, then principal.
       for (const [kind, amount] of [['interest', interest], ['principal', principal]]) {
