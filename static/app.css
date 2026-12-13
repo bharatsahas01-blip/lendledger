@@ -846,3 +846,9 @@ input:focus,select:focus,textarea:focus{border-color:var(--brand);box-shadow:0 0
 /* Keep the risk table's sticky header in its own row without covering data. */
 .table.scroll table{border-collapse:separate;border-spacing:0}
 .table.scroll thead th{position:sticky;top:0;z-index:2;background:var(--soft)}
+
+/* Payment schedule: Missed / Overdue shown in red, Upcoming in amber (display only) */
+.tag.overdue{background:var(--bad-bg);color:var(--bad)}
+.tag.upcoming{background:var(--warn-bg);color:var(--warn)}
+tr.risk-missed td{background:var(--bad-bg)}
+tr.risk-missed td .risk-borrower-link{color:var(--bad)}

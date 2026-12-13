@@ -137,10 +137,10 @@ const route = safely(async () => {
   const [page, id] = location.hash.slice(1).split('/');
   // Accounts without full access (display only) see just these screens.
   const limited = me.access?.full === false;
-  if (limited && !['overview', 'eod', 'borrowers', 'loan', 'follow-ups', 'account'].includes(page || 'overview')) { location.hash = '#overview'; return; }
+  if (limited && !['overview', 'eod', 'borrowers', 'loan', 'follow-ups', 'activity', 'account'].includes(page || 'overview')) { location.hash = '#overview'; return; }
   const current = ['borrowers', 'lending', 'loan', 'activity', 'daily-transactions', 'finance', 'bank-portfolio', 'statements', 'bank-tools', 'collections', 'calculator', 'account', 'follow-ups', 'eod'].includes(page) ? page : 'overview';
   const navItems = (limited
-    ? [['overview', 'Dashboard'], ['borrowers', 'Loans'], ['eod', 'Accounts'], ['follow-ups', 'Payment schedule'], ['account', 'Profile & security']]
+    ? [['overview', 'Dashboard'], ['borrowers', 'Loans'], ['eod', 'Accounts'], ['follow-ups', 'Reminders'], ['activity', 'Activity log'], ['account', 'Profile & security']]
     : [['overview', 'Dashboard'], ['collections', 'Collections'], ['eod', 'Accounts'], ['statements', 'Statements'], ['bank-tools', 'Bank tools'], ['borrowers', 'Loans'], ['lending', 'Lending'], ['follow-ups', 'Reminders'], ['calculator', 'Loan calculator'], ['activity', 'Activity log'], ['account', 'Profile & security']]);
   root.innerHTML = `<header class="bank-sidebar sfdc-global-header">
     <button type="button" class="mobile-menu-toggle" id="mobileNavToggle" aria-label="Open navigation" aria-expanded="false">☰</button>
@@ -159,7 +159,7 @@ const route = safely(async () => {
   <div class="drawer-backdrop" id="drawerBack" hidden></div>
   <aside class="nav-drawer" id="navDrawer" role="dialog" aria-modal="true" aria-label="Main menu" aria-hidden="true">
     <div class="drawer-head"><b>Menu</b><button type="button" class="drawer-close" id="drawerClose" aria-label="Close menu">✕</button></div>
-    ${(limited ? [['', [['overview', 'Dashboard'], ['borrowers', 'Loans'], ['eod', 'Accounts'], ['follow-ups', 'Payment schedule']]], ['You', [['account', 'Profile & security']]]] : [['', [['overview', 'Dashboard']]], ['Money', [['eod', 'Accounts'], ['statements', 'Statements'], ['bank-tools', 'Bank tools']]], ['Lending', [['collections', 'Collections'], ['borrowers', 'Loans'], ['lending', 'Lending'], ['follow-ups', 'Reminders']]], ['Tools', [['calculator', 'Loan calculator'], ['activity', 'Activity log']]], ['You', [['account', 'Profile & security']]]]).map(([h, items]) => (h ? '<h4>' + h + '</h4>' : '') + items.map(([k, n]) => '<a href="#' + k + '" class="' + (k === current || (k === 'borrowers' && current === 'loan') ? 'on' : '') + '"><span class="nav-icon">' + navIcon(k) + '</span>' + n + '</a>').join('')).join('')}
+    ${(limited ? [['', [['overview', 'Dashboard'], ['borrowers', 'Loans'], ['eod', 'Accounts'], ['follow-ups', 'Reminders'], ['activity', 'Activity log']]], ['You', [['account', 'Profile & security']]]] : [['', [['overview', 'Dashboard']]], ['Money', [['eod', 'Accounts'], ['statements', 'Statements'], ['bank-tools', 'Bank tools']]], ['Lending', [['collections', 'Collections'], ['borrowers', 'Loans'], ['lending', 'Lending'], ['follow-ups', 'Reminders']]], ['Tools', [['calculator', 'Loan calculator'], ['activity', 'Activity log']]], ['You', [['account', 'Profile & security']]]]).map(([h, items]) => (h ? '<h4>' + h + '</h4>' : '') + items.map(([k, n]) => '<a href="#' + k + '" class="' + (k === current || (k === 'borrowers' && current === 'loan') ? 'on' : '') + '"><span class="nav-icon">' + navIcon(k) + '</span>' + n + '</a>').join('')).join('')}
   </aside><main></main>`;
   const drawer = $('#navDrawer'), backdrop = $('#drawerBack'), menuBtn = $('#menuBtn');
   const setDrawer = open => { drawer.classList.toggle('open', open); backdrop.hidden = !open; drawer.setAttribute('aria-hidden', String(!open)); menuBtn.setAttribute('aria-expanded', String(open)); if (open) $('#drawerClose').focus(); };
@@ -295,7 +295,7 @@ const launcherTiles = () => {
   const alerts = followupAlerts(loans, data.today || '').length;
   const t = [['collections', 'Collections', late ? late + ' overdue' : 'All on track'], ['eod', 'Accounts', 'Balances & cards'], ['statements', 'Statements', 'Credits & debits'], ['bank-tools', 'Bank tools', 'Transfers & receipts'], ['borrowers', 'Loans', active.length + ' active'], ['lending', 'Lending', 'Money allocations'], ['follow-ups', 'Reminders', alerts + ' alert(s)'], ['calculator', 'Loan calculator', 'Quote a loan'], ['activity', 'Activity log', 'Audit trail'], ['account', 'Profile', 'Settings & security']];
   if (me.access?.full === false) {
-    const mine = [['borrowers', 'Loans', active.length + ' active'], ['eod', 'Accounts', 'Add transaction'], ['follow-ups', 'Payment schedule', alerts ? alerts + ' due soon' : 'Nothing due'], ['account', 'Profile & security', 'Your login']];
+    const mine = [['borrowers', 'Loans', active.length + ' active'], ['eod', 'Accounts', 'Add transaction'], ['follow-ups', 'Reminders', alerts ? alerts + ' alert(s)' : 'Nothing due'], ['activity', 'Activity log', 'Audit trail'], ['account', 'Profile & security', 'Your login']];
     t.length = 0; t.push(...mine);
   }
   return '<section class="launcher" aria-label="Quick services">' + t.map(([k, n, sub], i) => '<a class="tile g' + (i % 5) + '" href="#' + k + '"><span class="tile-ico">' + navIcon(k) + '</span><b>' + n + '</b><small>' + sub + '</small></a>').join('') + '</section>';
@@ -361,7 +361,11 @@ function followUps(main) {
   }
   const riskRows = m => {
     if (!m) return '<tr><td colspan="8">No monthly payment history is available yet.</td></tr>';
-    return (m.loans || []).filter(x => activeLoans.some(l => Number(l.id) === Number(x.id))).map(x => {
+    // Display order only: Missed first (oldest due date first), then Upcoming (soonest first), then Paid.
+    const rank = x => Number(x.shortfall || 0) <= 0 ? 2 : ((x.due_date || '') > data.today ? 1 : 0);
+    const ordered = (m.loans || []).filter(x => activeLoans.some(l => Number(l.id) === Number(x.id)))
+      .sort((p, q) => rank(p) - rank(q) || String(p.due_date || '').localeCompare(String(q.due_date || '')) || String(p.name || '').localeCompare(String(q.name || '')));
+    return ordered.map(x => {
       const loan = activeLoans.find(l=>Number(l.id)===Number(x.id)) || {};
       const pending = Number(x.shortfall || 0), dueDate = x.due_date || '';
       const status = pending <= 0 ? 'Paid' : dueDate > data.today ? 'Upcoming' : 'Missed';
@@ -371,7 +375,7 @@ function followUps(main) {
       const pendingMonths = pendingMonthsByLoan.get(Number(x.id)) || [];
       const pendingLabel = pendingMonths.length ? pendingMonths.map(monthName).join(', ') : 'No unpaid months in available history';
       const hover = '<span class="risk-hover-wrap"><a class="risk-borrower-link" href="#loan/'+x.id+'"><b>'+esc(x.name)+'</b></a><span class="risk-hover-card" role="tooltip"><b>'+pendingMonths.length+' month(s) pending</b><small>'+esc(pendingLabel)+'</small></span></span>';
-      return '<tr><td>'+hover+'<small>'+esc(x.code)+' · '+esc(x.phone||'')+'</small></td><td>'+dt(loan.start)+'</td><td>'+dt(dueDate)+'</td><td class="num">'+rs(x.expected)+'</td><td class="num">'+rs(x.collected)+'</td><td class="num">'+rs(pending)+'</td><td><span class="tag '+statusClass+'">'+status+'</span></td><td><span class="tag '+riskClass+'">'+currentRisk+'</span></td></tr>';
+      return '<tr'+(status==='Missed'?' class="risk-missed"':'')+'><td>'+hover+'<small>'+esc(x.code)+' · '+esc(x.phone||'')+'</small></td><td>'+dt(loan.start)+'</td><td>'+dt(dueDate)+'</td><td class="num">'+rs(x.expected)+'</td><td class="num">'+rs(x.collected)+'</td><td class="num">'+rs(pending)+'</td><td><span class="tag '+statusClass+'">'+status+'</span></td><td><span class="tag '+riskClass+'">'+currentRisk+'</span></td></tr>';
     }).join('') || '<tr><td colspan="8">No active loans with scheduled payments for this month.</td></tr>';
   };
   const selected = months.find(m=>m.month===initialMonth);
