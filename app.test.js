@@ -175,7 +175,7 @@ test('privacy and security', async t => {
   assert.deepEqual((await b.call('GET', '/api/daily-transactions'))[1], []);
   assert.equal((await b.call('DELETE', '/api/daily-transactions/' + tx.id))[0], 404);
   const [debitStatus] = await a.call('POST', '/api/daily-transactions', {
-    date: txDate, name: 'Daily debit', amount: 50, type: 'debit', bank_name: 'SBI', category: 'Bills'
+    date: txDate, name: 'Daily debit', amount: 50, type: 'debit', bank_name: 'SBI', category: 'Bills & Utilities'
   });
   assert.equal(debitStatus, 200);
   assert.equal((await a.call('GET', '/api/finance-overview'))[1].accounts.find(x => x.bank_name === 'SBI').live_balance, 10057550);
