@@ -288,7 +288,7 @@ function quote(loan, payments, date, principal) {
     outstanding: s.outstanding, month_interest: s.month_interest, interest_due: s.interest_due,
     current_unbilled: s.current_unbilled, closing, after,
     after_month_interest: after ? evaluate({ ...loan, principal: loan.method === 'flat' ? loan.principal : after }, [], loan.start).month_interest : 0,
-    required: principal > 0 ? s.interest_due + (closing ? s.current_unbilled : 0) : 0,
+    required: principal > 0 ? s.interest_due + (closing ? (s.current_unbilled || (s.interest_due ? 0 : s.month_interest)) : 0) : 0,
   };
 }
 

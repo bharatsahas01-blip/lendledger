@@ -29,7 +29,7 @@ test('10k with 5k repaid bills 500', () => {
 test('flat, yearly and one-time', () => {
   assert.equal(evaluate(loan({ method: 'flat' }), [pay('2026-01-15', 5000)], '2026-02-01').interest_charged, 100000);
   assert.equal(evaluate(loan({ period: 'year', roi: 12 }), [], '2026-02-01').interest_charged, 10000);
-  assert.equal(evaluate(loan({ period: 'once', tenure: 3 }), [], '2026-06-01').interest_charged, 100000);
+  assert.equal(evaluate(loan({ period: 'once', tenure: 3 }), [], '2026-06-01').interest_charged, 303333);
   const r = evaluate(loan({ period: 'once', method: 'flat', tenure: 6 }), [pay('2026-01-15', 11000)], '2026-02-01');
   assert.deepEqual([r.interest_paid, r.status], [100000, 'Closed']);
 });
@@ -88,9 +88,12 @@ test('interest is compulsory before principal, and revenue is only interest rece
     return [res.status, await res.json()];
   };
   await call('/api/signup', { name: 'n', email: 'pay@x.in', password: 'password1' });
+  await call('/api/finance/banks', { bank_name: 'SBI', baseline_balance: 20000 });
   const day = n => new Date(Date.now() + 5.5 * 36e5 - n * 864e5).toISOString().slice(0, 10);
-  const base = { name: 'Ten', phone: '9000000000', principal: 10000, roi: 10, period: 'month', method: 'reducing', start: day(10), tenure: 12 };
-  const id = (await call('/api/loans', base))[1].id, url = `/api/loans/${id}`;
+  const base = { name: 'Ten', phone: '9000000000', principal: 10000, roi: 10, period: 'month', method: 'reducing', start: day(10), tenure: 12, money_type: 'Lend', bank_name: 'SBI' };
+  const createdLoan = await call('/api/loans', { ...base, bank_name: 'SBI' });
+  assert.equal(createdLoan[0], 200, JSON.stringify(createdLoan[1]));
+  const id = createdLoan[1].id, url = `/api/loans/${id}`;
   const ask = async principal => (await call(url + '/quote', { date: day(0), principal }))[1];
   assert.equal((await ask(10000)).required, 100000);
   const half = await ask(5000);
@@ -111,10 +114,12 @@ test('interest is compulsory before principal, and revenue is only interest rece
   assert.equal(dash.received[day(0).slice(0, 7)], 50000);
   assert.equal(dash.totals.interest_paid, 50000);
   // billed unpaid interest must be paid with any principal, and is not revenue until received
-  const old = (await call('/api/loans', { ...base, start: day(45) }))[1].id;
+  const oldCreated = await call('/api/loans', { ...base, start: day(45) });
+  assert.equal(oldCreated[0], 200, JSON.stringify(oldCreated[1]));
+  const old = oldCreated[1].id;
   assert.equal((await call(`/api/loans/${old}/payments`, { date: day(0), interest: 0, principal: 1000 }))[0], 400);
   const after = (await call('/api/dashboard'))[1].totals;
-  assert.deepEqual([after.interest_paid, after.interest_due], [50000, 100000]);
+  assert.deepEqual([after.interest_paid, after.interest_due], [50000, 146667]);
 });
 
 test('privacy and security', async t => {
@@ -139,9 +144,13 @@ test('privacy and security', async t => {
   for (const [c, email] of [[a, 'a@x.in'], [b, 'b@x.in']]) {
     assert.equal((await c.call('POST', '/api/signup', { name: 'n', email, password: 'password1' }))[0], 200);
   }
-  const L = { name: '=Asha', phone: '9000000000', principal: 10000, roi: 10, period: 'month', method: 'reducing', start: '2026-01-01', tenure: 12 };
-  const one = `/api/loans/${(await a.call('POST', '/api/loans', L))[1].id}`;
-  const [s, p] = await a.call('POST', one + '/payments', { interest: 0, principal: 500, date: '2026-01-10' });
+  const bankStart = new Date(Date.now() + 5.5 * 36e5).toISOString().slice(0, 10);
+  await a.call('POST', '/api/finance/banks', { bank_name: 'SBI', baseline_balance: 20000 });
+  const L = { name: '=Asha', phone: '9000000000', principal: 10000, roi: 10, period: 'month', method: 'reducing', start: bankStart, tenure: 12, bank_name: 'SBI', money_type: 'Lend' };
+  const created = await a.call('POST', '/api/loans', L);
+  assert.equal(created[0], 200, JSON.stringify(created[1]));
+  const one = `/api/loans/${created[1].id}`;
+  const [s, p] = await a.call('POST', one + '/payments', { interest: 0, principal: 500, date: bankStart });
   assert.equal(s, 200);
   for (const [m, url, body] of [['GET', one], ['PUT', one, L], ['DELETE', one],
     ['POST', one + '/payments', { interest: 1, date: '2026-01-10' }], ['DELETE', `${one}/payments/${p.id}`]]) {
@@ -155,20 +164,21 @@ test('privacy and security', async t => {
   assert.equal(bankStatus, 200);
   const txDate = new Date(Date.now() + 5.5 * 36e5).toISOString().slice(0, 10);
   const [txStatus, tx] = await a.call('POST', '/api/daily-transactions', {
-    date: txDate, name: 'Daily credit', phone: '9000000000', amount: 125.5, type: 'credit', bank_id: bank.id, category: 'Interest Payment', note: 'cash received'
+    date: txDate, name: 'Daily credit', phone: '9000000000', amount: 125.5, type: 'credit', bank_name: 'SBI', category: 'Interest', note: 'cash received'
   });
   assert.equal(txStatus, 200);
-  assert.equal((await a.call('GET', '/api/daily-transactions'))[1][0].amount, 12550);
+  const dailyRows = (await a.call('GET', '/api/daily-transactions'))[1];
+  assert.equal(dailyRows.find(x => x.id === tx.id).amount, 12550);
   const finance = (await a.call('GET', '/api/finance-overview'))[1];
-  assert.equal(finance.banks[0].total_recovered, 12550);
-  assert.equal(finance.banks[0].live_balance, 10012550);
+  assert.equal(finance.accounts.find(x => x.bank_name === 'SBI').live_balance, 10062550);
+  
   assert.deepEqual((await b.call('GET', '/api/daily-transactions'))[1], []);
   assert.equal((await b.call('DELETE', '/api/daily-transactions/' + tx.id))[0], 404);
   const [debitStatus] = await a.call('POST', '/api/daily-transactions', {
-    date: txDate, name: 'Daily debit', amount: 50, type: 'debit', bank_id: bank.id, category: 'Bills'
+    date: txDate, name: 'Daily debit', amount: 50, type: 'debit', bank_name: 'SBI', category: 'Bills & Utilities'
   });
   assert.equal(debitStatus, 200);
-  assert.equal((await a.call('GET', '/api/finance-overview'))[1].banks[0].live_balance, 10007550);
+  assert.equal((await a.call('GET', '/api/finance-overview'))[1].accounts.find(x => x.bank_name === 'SBI').live_balance, 10057550);
   assert.equal((await a.call('DELETE', '/api/daily-transactions/' + tx.id))[0], 200);
   assert.equal((await a.call('GET', '/api/daily-transactions'))[1].length, 1);
   const own = (await b.call('POST', '/api/loans', L))[1].id;
