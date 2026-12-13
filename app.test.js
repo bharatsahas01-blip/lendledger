@@ -144,7 +144,7 @@ test('privacy and security', async t => {
   await a.call('POST', '/api/finance/banks', { bank_name: 'SBI', baseline_balance: 20000 });
   const L = { name: '=Asha', phone: '9000000000', principal: 10000, roi: 10, period: 'month', method: 'reducing', start: bankStart, tenure: 12, bank_name: 'SBI' };
   const one = `/api/loans/${(await a.call('POST', '/api/loans', L))[1].id}`;
-  const [s, p] = await a.call('POST', one + '/payments', { interest: 0, principal: 500, date: '2026-01-10' });
+  const [s, p] = await a.call('POST', one + '/payments', { interest: 0, principal: 500, date: bankStart });
   assert.equal(s, 200);
   for (const [m, url, body] of [['GET', one], ['PUT', one, L], ['DELETE', one],
     ['POST', one + '/payments', { interest: 1, date: '2026-01-10' }], ['DELETE', `${one}/payments/${p.id}`]]) {
