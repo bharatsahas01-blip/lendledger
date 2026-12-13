@@ -670,10 +670,16 @@ function allocationPage(main) {
       (isLendTab ? '<th>Name</th><th>Phone</th><th class="num">Lend allocation</th><th class="num">Received</th><th class="num">Pending</th><th>Date</th><th>Bank</th><th>Type</th><th></th>' : '<th>Name</th><th>Phone</th><th class="num">Savings amount</th><th>Date</th><th>Bank</th><th>Investment type</th><th></th>') +
       '</tr></thead><tbody>' + list.map(x => isLendTab
         ? '<tr><td><b><button type="button" class="allocation-person-pay" data-id="'+x.id+'">'+esc(x.name)+'</button></b></td><td>'+esc(x.phone||'—')+'</td><td class="num">'+rs(x.amount)+'</td><td class="num">'+rs(Number(x.received||0))+'</td><td class="num">'+rs(Number(x.pending||0))+'</td><td>'+dt(x.date)+'</td><td>'+esc(x.bank_name)+'</td><td><span class="tag Current">Lend</span></td><td><button class="btn alt allocation-delete" data-id="'+x.id+'">Delete</button></td></tr>'
-        : '<tr><td><b>'+esc(x.name)+'</b></td><td>'+esc(x.phone||'—')+'</td><td class="num">'+rs(x.amount)+'</td><td>'+dt(x.date)+'</td><td>'+esc(x.bank_name)+'</td><td><span class="tag SMA-0">'+esc(x.saving_type||'Unspecified')+'</span></td><td><button class="btn alt allocation-delete" data-id="'+x.id+'">Delete</button></td></tr>'
+        : '<tr><td><b>'+esc(x.name)+'</b></td><td>'+esc(x.phone||'—')+'</td><td class="num">'+rs(x.amount)+'</td><td>'+dt(x.date)+'</td><td>'+esc(x.bank_name)+'</td><td><span class="tag SMA-0">'+esc(x.saving_type||'Unspecified')+'</span></td><td><button class="btn alt allocation-edit" data-id="'+x.id+'">Edit</button> <button class="btn alt allocation-delete" data-id="'+x.id+'">Delete</button></td></tr>'
       ).join('') + '</tbody><tfoot><tr><td colspan="'+(isLendTab?2:2)+'">Total</td><td class="num">'+rs(isLendTab?lendAllocated:savingsTotal)+'</td>'+(isLendTab?'<td class="num">'+rs(lendReceived)+'</td><td class="num">'+rs(lendPending)+'</td><td colspan="4"></td>':'<td colspan="4"></td>')+'</tr></tfoot></table>'
       : '<div class="panel-empty">No '+(isLendTab?'active lending':'savings')+' records match your search.</div>';
   };
+  $('#allocation-list').addEventListener('click', event => {
+    const edit = event.target.closest('.allocation-edit');
+    if (!edit) return;
+    const item = savingRows.find(x => Number(x.id) === Number(edit.dataset.id));
+    if (item) allocationForm('Saving', item);
+  });
   const tabs = [...main.querySelectorAll('[data-allocation-tab]')];
   tabs.forEach(btn => btn.onclick = () => {
     activeTab = btn.dataset.allocationTab;
