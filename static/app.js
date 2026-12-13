@@ -717,18 +717,27 @@ async function allocationPaymentDialog(id) {
   const sync=()=>{const full=kind.value==='full';wrap.hidden=full;amount.required=!full;if(full)amount.value='';};
   kind.onchange=sync;sync();
 }
-function allocationForm(defaultType) {
-  const form = modal('Add money allocation', `<div class="fields">
-    <label>Name *<input name="name" required maxlength="100"></label>
-    <label>Phone<input name="phone" type="tel" maxlength="20"></label>
-    <label>Amount (₹) *<input name="amount" required type="number" min="1" step="0.01"></label>
-    <label>Date *<input name="date" required type="date" value="${today()}" max="${today()}"></label>
-    <label>Bank *<select name="bank_name">${['SBI','KOTAK','ICICI','AXIS','CASH'].map(x=>`<option value="${x}">${x}</option>`).join('')}</select></label>
-    <label>Money purpose *<select name="money_type" id="allocation-money-type">${[['Lend','Lend'],['Saving','Saving']].map(([v,n])=>`<option value="${v}" ${v===defaultType?'selected':''}>${n}</option>`).join('')}</select></label>
-    <label id="allocation-saving-type-wrap">Investment type *<select name="saving_type"><option value="RD">Recurring Deposit (RD)</option><option value="FD">Fixed Deposit (FD)</option><option value="PPF">PPF</option><option value="Gold">Gold</option><option value="Mutual Fund">Mutual Fund</option><option value="Other">Other</option></select></label>
+function allocationForm(defaultType, existing = null) {
+  const editing = Boolean(existing);
+  const value = (key, fallback = '') => existing && existing[key] !== undefined ? existing[key] : fallback;
+  const selectedBank = value('bank_name', 'SBI');
+  const selectedSavingType = value('saving_type', 'RD');
+  const form = modal(editing ? 'Edit savings record' : 'Add money allocation', `<div class="fields">
+    <label>Name *<input name="name" required maxlength="100" value="${esc(value('name'))}"></label>
+    <label>Phone<input name="phone" type="tel" maxlength="20" value="${esc(value('phone'))}"></label>
+    <label>Amount (₹) *<input name="amount" required type="number" min="0.01" step="0.01" value="${editing ? esc((Number(existing.amount)/100).toFixed(2)) : ''}"></label>
+    <label>Date *<input name="date" required type="date" value="${esc(value('date', today()))}" max="${today()}"></label>
+    <label>Bank *<select name="bank_name">${['SBI','KOTAK','ICICI','AXIS','CASH'].map(x => `<option value="${x}" ${x===selectedBank?'selected':''}>${x}</option>`).join('')}</select></label>
+    <label>Money purpose *<select name="money_type" id="allocation-money-type"><option value="Lend" ${defaultType==='Lend'?'selected':''}>Lend</option><option value="Saving" ${defaultType==='Saving'?'selected':''}>Saving</option></select></label>
+    <label id="allocation-saving-type-wrap">Investment type *<select name="saving_type">${[['RD','Recurring Deposit (RD)'],['FD','Fixed Deposit (FD)'],['PPF','PPF'],['Gold','Gold'],['Mutual Fund','Mutual Fund'],['Other','Other']].map(([v,n])=>`<option value="${v}" ${v===selectedSavingType?'selected':''}>${n}</option>`).join('')}</select></label>
     <label id="allocation-transaction-type-wrap">Transaction type *<select name="transaction_type"><option value="debit">DR · Debit</option><option value="credit">CR · Credit</option></select></label>
-    </div>`, 'Save allocation', async f => { await call('money-allocations','POST',f); dlg.close(); await route(); });
+    </div>`, editing ? 'Save changes' : 'Save allocation', async f => {
+      if (editing) await call('money-allocations/' + existing.id, 'PUT', {...f, money_type:'Saving'});
+      else await call('money-allocations','POST',f);
+      dlg.close(); await route();
+    });
   const purpose = $('#allocation-money-type',form), transactionType = $('#allocation-transaction-type-wrap',form), savingType = $('#allocation-saving-type-wrap',form);
+  if (editing) purpose.disabled = true;
   const sync = () => { transactionType.hidden = purpose.value === 'Saving'; savingType.hidden = purpose.value !== 'Saving'; };
   purpose.onchange = sync;
   sync();
