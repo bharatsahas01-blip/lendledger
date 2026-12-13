@@ -499,6 +499,31 @@ async function api(req, method, url, body, headers) {
     return { id: Number(result.lastInsertRowid) };
   }
   const allocationDeletePrefix = '/api/money-allocations/';
+  if (method === 'PUT' && url.startsWith(allocationDeletePrefix)) {
+    const allocationId = Number(url.slice(allocationDeletePrefix.length));
+    if (!Number.isSafeInteger(allocationId) || allocationId < 1) throw bad('Invalid allocation ID.');
+    const existing = await get('SELECT id,name,amount,date,bank_name,money_type,saving_type FROM money_allocations WHERE id=? AND user_id=?', allocationId, uid);
+    if (!existing) throw new HttpError(404, 'Savings record not found.');
+    if (existing.money_type !== 'Saving') throw bad('Only savings records can be edited here.');
+    const name = text(body, 'name', 100, true, 'Name');
+    const phoneValue = phone(body, 'phone', 'Phone', false);
+    const amount = money(body, 'amount', 'Amount');
+    const date = day(body.date, 'Date');
+    const bank_name = choice(body, 'bank_name', ['SBI','KOTAK','ICICI','AXIS','CASH']);
+    const saving_type = text(body, 'saving_type', 60, true, 'Investment type');
+    if (date >= BANK_LEDGER_START_DATE) {
+      let available = await getBankLiveBalance(uid, bank_name);
+      if (bank_name === existing.bank_name && existing.date >= BANK_LEDGER_START_DATE) available += Number(existing.amount);
+      if (amount > available) {
+        const display = (Math.max(0, available) / 100).toLocaleString('en-IN', {minimumFractionDigits:2, maximumFractionDigits:2});
+        throw bad('Insufficient ' + bank_name + ' balance. Available for this edit: ₹' + display + '.');
+      }
+    }
+    await run('UPDATE money_allocations SET name=?,phone=?,amount=?,date=?,bank_name=?,saving_type=? WHERE id=? AND user_id=? AND money_type=?',
+      name, phoneValue, amount, date, bank_name, saving_type, allocationId, uid, 'Saving');
+    await log(uid, 'Savings allocation edited', name + ' · ' + bank_name + ' · Rs ' + (amount/100).toFixed(2));
+    return { ok:true };
+  }
   if (method === 'DELETE' && url.startsWith(allocationDeletePrefix)) {
     const allocationId = Number(url.slice(allocationDeletePrefix.length));
     if (!Number.isSafeInteger(allocationId) || allocationId < 1) throw bad('Invalid allocation ID.');
