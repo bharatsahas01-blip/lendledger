@@ -20,6 +20,9 @@ const dbReady = db.init();
 const today = () => new Date(Date.now() + 5.5 * 36e5).toISOString().slice(0, 10); // India time
 // Bank cash ledger cutover: count actual receipts and daily transactions from this date onward.
 const BANK_LEDGER_START_DATE = '2026-12-02';
+// From this date onward, new loans given and money allocations (lend / savings) also move the bank balance.
+// Older records are intentionally NOT counted, so existing balances stay exactly as they are.
+const FULL_LEDGER_START_DATE = /^\d{4}-\d{2}-\d{2}$/.test(process.env.FULL_LEDGER_START_DATE || '') ? process.env.FULL_LEDGER_START_DATE : '2026-12-15';
 const DAILY_CATEGORIES = ['Lend','Interest','Principal received','Savings / RD','Salary / Income','Business','Transfer','Cash withdrawal','Bills & Utilities','Rent','Internet','Electricity','Water','Mobile recharge','Groceries','Food & Dining','Zomato / Swiggy','Fuel','Travel','Shopping','Medical','Insurance','EMI / Loan repayment','Education','Entertainment','Subscriptions','Repairs & Maintenance','Taxes','Donation','Other'];
 const flag = (name, def = '0') => (process.env[name] ?? def) === '1';
 const now = () => Math.floor(Date.now() / 1000);
@@ -122,6 +125,11 @@ async function getBankLiveBalance(uid, bankName) {
   for (const x of borrowerPayments) balance += Number(x.amount);
   const lenderPayments = await all("SELECT p.amount FROM money_allocation_payments p JOIN money_allocations a ON a.id=p.allocation_id AND a.user_id=p.user_id WHERE p.user_id=? AND p.date>=? AND a.money_type='Lend' AND UPPER(COALESCE(NULLIF(p.bank_name,''),a.bank_name,'CASH'))=?", uid, BANK_LEDGER_START_DATE, bank);
   for (const x of lenderPayments) balance += Number(x.amount);
+  // New loans given (money going out) and new allocations, dated on/after FULL_LEDGER_START_DATE.
+  const givenLoans = await all("SELECT principal FROM loans WHERE user_id=? AND start>=? AND UPPER(COALESCE(NULLIF(bank_name,''),'CASH'))=?", uid, FULL_LEDGER_START_DATE, bank);
+  for (const x of givenLoans) balance -= Number(x.principal);
+  const allocRows = await all("SELECT amount,transaction_type FROM money_allocations WHERE user_id=? AND date>=? AND UPPER(COALESCE(NULLIF(bank_name,''),'CASH'))=?", uid, FULL_LEDGER_START_DATE, bank);
+  for (const x of allocRows) balance += x.transaction_type === 'credit' ? Number(x.amount) : -Number(x.amount);
   return balance;
 }
 // Father's joint accounts: loans can be tagged to them, but they are never part of this ledger's bank balances.
@@ -516,9 +524,9 @@ async function api(req, method, url, body, headers) {
     const date = day(body.date, 'Date');
     const bank_name = choice(body, 'bank_name', ALL_BANKS);
     const saving_type = text(body, 'saving_type', 60, true, 'Investment type');
-    if (date >= BANK_LEDGER_START_DATE) {
+    if (date >= FULL_LEDGER_START_DATE) {
       let available = await getBankLiveBalance(uid, bank_name);
-      if (bank_name === existing.bank_name && existing.date >= BANK_LEDGER_START_DATE) available += Number(existing.amount);
+      if (bank_name === existing.bank_name && existing.date >= FULL_LEDGER_START_DATE) available += Number(existing.amount);
       if (amount > available) {
         const display = (Math.max(0, available) / 100).toLocaleString('en-IN', {minimumFractionDigits:2, maximumFractionDigits:2});
         throw bad('Insufficient ' + bank_name + ' balance. Available for this edit: ₹' + display + '.');
@@ -543,8 +551,8 @@ async function api(req, method, url, body, headers) {
     const daily = await all("SELECT id,date,name,phone,amount,type,COALESCE(NULLIF(bank_name,''),'CASH') AS bank_name,category,note FROM daily_transactions WHERE user_id=? AND date>=? ORDER BY date DESC,id DESC", uid, BANK_LEDGER_START_DATE);
     // Only records dated on/after the bank-ledger cutover are included. This intentionally
     // leaves every older loan/allocation out of the opening bank balance.
-    const newLoans = await all("SELECT id,code,name,principal,start AS date,COALESCE(NULLIF(bank_name,''),'CASH') AS bank_name,money_type FROM loans WHERE user_id=? AND start>=?", uid, BANK_LEDGER_START_DATE);
-    const newAllocations = await all("SELECT id,name,amount,date,COALESCE(NULLIF(bank_name,''),'CASH') AS bank_name,money_type,transaction_type FROM money_allocations WHERE user_id=? AND date>=?", uid, BANK_LEDGER_START_DATE);
+    const newLoans = await all("SELECT id,code,name,principal,start AS date,COALESCE(NULLIF(bank_name,''),'CASH') AS bank_name,money_type FROM loans WHERE user_id=? AND start>=?", uid, FULL_LEDGER_START_DATE);
+    const newAllocations = await all("SELECT id,name,amount,date,COALESCE(NULLIF(bank_name,''),'CASH') AS bank_name,money_type,transaction_type FROM money_allocations WHERE user_id=? AND date>=?", uid, FULL_LEDGER_START_DATE);
     const borrowerPayments = await all("SELECT p.id,p.loan_id,p.date,p.amount,p.kind,COALESCE(NULLIF(p.bank_name,''),l.bank_name,'CASH') AS bank_name,l.name,l.code FROM payments p JOIN loans l ON l.id=p.loan_id WHERE l.user_id=? AND p.date>=?", uid, BANK_LEDGER_START_DATE);
     // Attribute collected interest to the bank selected on the actual payment,
     // not to the bank where the original loan principal was disbursed.
@@ -557,6 +565,8 @@ async function api(req, method, url, body, headers) {
     for(const x of daily)pushEvent(x.bank_name,{id:Number(x.id),date:x.date,amount:x.type==='credit'?Number(x.amount):-Number(x.amount),label:(x.type==='credit'?'CR':'DR')+' · '+(x.category||'Other')+' · '+x.name,detail:x.note||'',source:'Daily transaction'});
     // Cash position includes actual daily cash movements and payments received only.
     // New loans and portfolio allocations are displayed separately in the allocation dashboard.
+    for(const x of newLoans)pushEvent(x.bank_name,{id:Number(x.id),date:x.date,amount:-Number(x.principal),label:'Loan given · '+x.name+' · '+x.code,detail:x.money_type||'',source:'Loans · New loan'});
+    for(const x of newAllocations)pushEvent(x.bank_name,{id:Number(x.id),date:x.date,amount:x.transaction_type==='credit'?Number(x.amount):-Number(x.amount),label:(x.money_type==='Saving'?'Savings':'Lend')+' · '+x.name,detail:x.transaction_type==='credit'?'Credit':'Debit',source:'Lending · '+(x.money_type==='Saving'?'Savings':'Lend')+' entry'});
     for(const x of borrowerPayments)pushEvent(x.bank_name,{date:x.date,amount:Number(x.amount),label:(x.kind==='interest'?'Interest received':'Principal received')+' · '+x.name+' · '+x.code,detail:'Borrower payment',source:'Borrowers · Record payment'});
     for(const x of lenderPayments)pushEvent(x.bank_name,{date:x.date,amount:Number(x.amount),label:'Lender recovery · '+x.name,detail:'Lender payment received',source:'Ledger · Record payment'});
     const priority=access.full ? ['SBI','KOTAK','ICICI','AXIS','CASH'] : LIMITED_BANKS;
