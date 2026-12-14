@@ -1396,6 +1396,14 @@ td small{font-size:11.5px}
   .acct-bal{font-size:18px}
 }
 
+
+/* Keep the application frame inside the viewport; content panels own overflow. */
+@media (min-width:821px){
+  html,body{height:100%;overflow:hidden}
+  main{height:100dvh;min-height:0;box-sizing:border-box;overflow-y:auto;overscroll-behavior:contain}
+  #allocation-list{max-height:40vh;overflow:auto}
+  #allocation-payment-history .table{max-height:14vh;overflow:auto}
+}
 /* ---------------------------------------------------------------------
    Compact desktop workspace: restore the reference sidebar/header and
    make more financial context visible without changing page logic.
