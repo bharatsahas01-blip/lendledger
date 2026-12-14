@@ -871,7 +871,7 @@ async function dailyTransactions(main) {
 function bankAccountDialog(bankName) {
   const account=(data.bankOverview?.accounts||[]).find(x=>x.bank_name===bankName);
   if(!account)return;
-  const rows=(account.transactions||[]).map(x=>'<tr><td>'+dt(x.date)+'</td><td><b>'+esc(x.label)+'</b><small>'+esc(x.source||'')+'</small></td><td class="num '+(Number(x.amount)>=0?'bank-credit':'bank-debit')+'">'+(Number(x.amount)>=0?'+':'−')+rs(Math.abs(Number(x.amount)))+'</td></tr>').join('');
+  const rows=(account.transactions||[]).map(x=>'<tr><td>'+dt(x.date)+entryClock(x.at)+'</td><td><b>'+esc(x.label)+'</b><small>'+esc(x.source||'')+'</small></td><td class="num '+(Number(x.amount)>=0?'bank-credit':'bank-debit')+'">'+(Number(x.amount)>=0?'+':'−')+rs(Math.abs(Number(x.amount)))+'</td></tr>').join('');
   modal(bankName+' · Bank account',`<div class="payment-balance-line">Current balance <b>${rs(account.live_balance)}</b> · Baseline <b>${rs(account.baseline_balance)}</b></div>
     <div class="fields"><label class="wide">Baseline balance (₹)<input name="baseline_balance" type="number" min="0" step="0.01" value="${(Number(account.baseline_balance||0)/100).toFixed(2)}" required></label></div>
     <div class="bank-ledger-table"><table><thead><tr><th>Date</th><th>Transaction</th><th class="num">Amount</th></tr></thead><tbody>${rows||'<tr><td colspan="3">No transactions recorded for this bank yet.</td></tr>'}</tbody></table></div>
@@ -1070,6 +1070,7 @@ async function bankToolsPage(main) {
   });
 }
 
+const entryClock = at => at ? '<small>' + new Date(at).toLocaleTimeString('en-IN', {hour: '2-digit', minute: '2-digit', hour12: true, timeZone: 'Asia/Kolkata'}) + '</small>' : '';
 async function statementsPage(main) {
   const overview = await call('finance-overview');
   const accounts = overview.accounts || [], num = v => Number(v ?? 0) || 0;
@@ -1086,7 +1087,7 @@ async function statementsPage(main) {
   let rows = [];
   const draw = () => {
     const sel = f.bank ? accounts.filter(a => a.bank_name === f.bank) : accounts;
-    const ev = sel.flatMap(a => (a.transactions || []).map(t => ({...t, bank: a.bank_name, amount: num(t.amount)}))).sort((p, q) => String(p.date).localeCompare(q.date));
+    const ev = sel.flatMap(a => (a.transactions || []).map(t => ({...t, bank: a.bank_name, amount: num(t.amount)}))).sort((p, q) => String(p.date).localeCompare(q.date) || String(p.at || '').localeCompare(String(q.at || '')) || num(p.id) - num(q.id));
     const opening0 = sel.reduce((t, a) => t + num(a.baseline_balance), 0);
     const before = ev.filter(t => f.from && t.date < f.from).reduce((t, v) => t + v.amount, 0);
     let bal = opening0 + before;
@@ -1096,14 +1097,14 @@ async function statementsPage(main) {
     const cr = rows.filter(t => t.amount > 0).reduce((t, v) => t + v.amount, 0), dr = rows.filter(t => t.amount < 0).reduce((t, v) => t + Math.abs(v.amount), 0);
     $('#stKpis').innerHTML = kpi('Opening balance', rs(opening), f.from ? 'On ' + dt(f.from) : 'Baseline') + kpi('Total credits', rs(cr), rows.filter(t => t.amount > 0).length + ' entries', 'rev') + kpi('Total debits', rs(dr), rows.filter(t => t.amount < 0).length + ' entries', 'due') + kpi('Closing balance', rs(opening + (rows.length && !f.type && !f.q ? rows[rows.length - 1].bal - opening : cr - dr)), f.type || f.q ? 'Of the filtered entries' : 'After last entry');
     $('#stTable').innerHTML = '<table><thead><tr><th>Date</th>' + (f.bank ? '' : '<th>Account</th>') + '<th>Description</th><th>Source</th><th class="num">Credit</th><th class="num">Debit</th>' + (f.bank && !f.type && !f.q ? '<th class="num">Balance</th>' : '') + '</tr></thead><tbody>' +
-      ([...rows].reverse().map(t => '<tr><td>' + dt(t.date) + '</td>' + (f.bank ? '' : '<td><b>' + esc(t.bank) + '</b></td>') + '<td><b>' + esc(t.label) + '</b></td><td>' + esc(t.source || t.detail || '') + '</td><td class="num bank-credit">' + (t.amount > 0 ? rs(t.amount) : '—') + '</td><td class="num bank-debit">' + (t.amount < 0 ? rs(Math.abs(t.amount)) : '—') + '</td>' + (f.bank && !f.type && !f.q ? '<td class="num"><b>' + rs(t.bal) + '</b></td>' : '') + '</tr>').join('') || '<tr><td colspan="7" class="panel-empty">No entries match these filters.</td></tr>') + '</tbody></table>';
+      ([...rows].reverse().map(t => '<tr><td>' + dt(t.date) + entryClock(t.at) + '</td>' + (f.bank ? '' : '<td><b>' + esc(t.bank) + '</b></td>') + '<td><b>' + esc(t.label) + '</b></td><td>' + esc(t.source || t.detail || '') + '</td><td class="num bank-credit">' + (t.amount > 0 ? rs(t.amount) : '—') + '</td><td class="num bank-debit">' + (t.amount < 0 ? rs(Math.abs(t.amount)) : '—') + '</td>' + (f.bank && !f.type && !f.q ? '<td class="num"><b>' + rs(t.bal) + '</b></td>' : '') + '</tr>').join('') || '<tr><td colspan="7" class="panel-empty">No entries match these filters.</td></tr>') + '</tbody></table>';
   };
   const bind = (id, k) => { $(id).oninput = e => { f[k] = e.target.value; draw(); }; };
   bind('#stBank', 'bank'); bind('#stFrom', 'from'); bind('#stTo', 'to'); bind('#stType', 'type'); bind('#stQ', 'q');
   $('#stPrint').onclick = () => window.print();
   $('#stCsv').onclick = () => {
     const cell = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
-    const csv = ['Date,Account,Description,Source,Credit,Debit', ...rows.map(t => [t.date, t.bank, t.label, t.source || t.detail || '', t.amount > 0 ? (t.amount / 100).toFixed(2) : '', t.amount < 0 ? (Math.abs(t.amount) / 100).toFixed(2) : ''].map(cell).join(','))].join('\n');
+    const csv = ['Date,Time,Account,Description,Source,Credit,Debit', ...rows.map(t => [t.date, t.at ? new Date(t.at).toLocaleTimeString('en-IN', {hour: '2-digit', minute: '2-digit', hour12: true, timeZone: 'Asia/Kolkata'}) : '', t.bank, t.label, t.source || t.detail || '', t.amount > 0 ? (t.amount / 100).toFixed(2) : '', t.amount < 0 ? (Math.abs(t.amount) / 100).toFixed(2) : ''].map(cell).join(','))].join('\n');
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], {type: 'text/csv'})); a.download = 'statement-' + (f.bank || 'all') + '.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   };
   draw();
@@ -1162,7 +1163,7 @@ async function eodPage(main) {
         <label class="wide">Note<input name="note" maxlength="200" placeholder="Optional"></label>
         <div class="wide"><button class="btn">Save transaction</button></div></form></div>
     <div class="card" style="margin-top:18px"><h2>Recent transactions</h2><div class="table scroll"><table><thead><tr><th>Date</th><th>Name</th><th>Bank</th><th>Purpose</th><th>CR / DR</th><th class="num">Amount</th><th></th></tr></thead><tbody>
-      ${recent.map(x => '<tr><td>' + dt(x.date) + '</td><td><b>' + esc(x.name) + '</b></td><td>' + esc(x.bank_name || '—') + '</td><td>' + esc(x.category) + '</td><td><span class="' + (x.type === 'credit' ? 'bank-credit' : 'bank-debit') + '">' + (x.type === 'credit' ? 'CR' : 'DR') + '</span></td><td class="num">' + rs(x.amount) + '</td><td><button type="button" class="btn danger small" data-eod-del="' + x.id + '">Delete</button></td></tr>').join('') || '<tr><td colspan="7" class="panel-empty">No transactions yet.</td></tr>'}
+      ${recent.map(x => '<tr><td>' + dt(x.date) + entryClock(x.at) + '</td><td><b>' + esc(x.name) + '</b></td><td>' + esc(x.bank_name || '—') + '</td><td>' + esc(x.category) + '</td><td><span class="' + (x.type === 'credit' ? 'bank-credit' : 'bank-debit') + '">' + (x.type === 'credit' ? 'CR' : 'DR') + '</span></td><td class="num">' + rs(x.amount) + '</td><td><button type="button" class="btn danger small" data-eod-del="' + x.id + '">Delete</button></td></tr>').join('') || '<tr><td colspan="7" class="panel-empty">No transactions yet.</td></tr>'}
       </tbody></table></div></div>
     </div></div>`;
 

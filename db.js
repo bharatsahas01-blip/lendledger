@@ -168,6 +168,8 @@ function open() {
       await pool.query(PG_SCHEMA);
       await pool.query("ALTER TABLE money_allocations ADD COLUMN IF NOT EXISTS transaction_type TEXT NOT NULL DEFAULT 'debit'");
       await pool.query("ALTER TABLE money_allocations ADD COLUMN IF NOT EXISTS saving_type TEXT NOT NULL DEFAULT ''");
+      // Entry time (UTC ISO) so history can be ordered by date and time. Older rows stay ''.
+      for (const t of ['loans', 'payments', 'money_allocations', 'money_allocation_payments']) await pool.query(`ALTER TABLE ${t} ADD COLUMN IF NOT EXISTS created TEXT NOT NULL DEFAULT ''`);
        await pool.query("ALTER TABLE loans ADD COLUMN IF NOT EXISTS followup TEXT NOT NULL DEFAULT ''");
       await pool.query("ALTER TABLE loans ADD COLUMN IF NOT EXISTS daily_interest_enabled INTEGER NOT NULL DEFAULT 1");
       await pool.query("ALTER TABLE loans ADD COLUMN IF NOT EXISTS bank_name TEXT NOT NULL DEFAULT 'CASH'");
@@ -198,6 +200,9 @@ function open() {
       const allocationCols = sqlite.prepare('PRAGMA table_info(money_allocations)').all().map(c => c.name);
        if (!allocationCols.includes('transaction_type')) sqlite.exec("ALTER TABLE money_allocations ADD COLUMN transaction_type TEXT NOT NULL DEFAULT 'debit'");
        if (!allocationCols.includes('saving_type')) sqlite.exec("ALTER TABLE money_allocations ADD COLUMN saving_type TEXT NOT NULL DEFAULT ''");
+       for (const t of ['loans', 'payments', 'money_allocations', 'money_allocation_payments']) {
+         if (!sqlite.prepare(`PRAGMA table_info(${t})`).all().some(c => c.name === 'created')) sqlite.exec(`ALTER TABLE ${t} ADD COLUMN created TEXT NOT NULL DEFAULT ''`);
+       }
        const dailyCols = sqlite.prepare('PRAGMA table_info(daily_transactions)').all().map(c => c.name);
       if (!dailyCols.includes('bank_id')) sqlite.exec('ALTER TABLE daily_transactions ADD COLUMN bank_id INTEGER');
       if (!dailyCols.includes('category')) sqlite.exec("ALTER TABLE daily_transactions ADD COLUMN category TEXT NOT NULL DEFAULT 'Others'");

@@ -111,6 +111,15 @@ function choice(d, key, options) {
   if (!options.includes(d[key])) throw bad(`Invalid value for ${key}.`);
   return d[key];
 }
+// Normalise a stored creation time (SQLite 'YYYY-MM-DD HH:MM:SS', Postgres '... +00' or ISO) to a UTC ISO string.
+function entryTime(c) {
+  let v = String(c || '').trim();
+  if (!v) return '';
+  v = v.replace(' ', 'T').replace(/([+-]\d\d)$/, '$1:00');
+  if (!/[zZ]$|[+-]\d\d:\d\d$/.test(v)) v += 'Z';
+  const d = new Date(v);
+  return Number.isNaN(d.getTime()) ? '' : d.toISOString();
+}
 async function getBankLiveBalance(uid, bankName) {
   const bank = String(bankName || 'CASH').trim().toUpperCase();
   const configured = await all('SELECT bank_name,saving_type,baseline_balance FROM finance_banks WHERE user_id=? ORDER BY id', uid);
@@ -202,7 +211,7 @@ const log = async (uid, action, detail) => run('INSERT INTO audit(user_id,at,act
 async function insertLoan(uid, data) {
   await run('UPDATE users SET loan_seq=loan_seq+1 WHERE id=?', uid);
   const code = 'LN-' + String((await get('SELECT loan_seq FROM users WHERE id=?', uid)).loan_seq).padStart(4, '0');
-  const row = { ...data, user_id: uid, code };
+  const row = { ...data, user_id: uid, code, created: new Date().toISOString() };
   const keys = Object.keys(row);
   const r = await run(`INSERT INTO loans(${keys.join(',')}) VALUES(${keys.map(() => '?').join(',')}) RETURNING id`, ...Object.values(row));
   return { id: Number(r.lastInsertRowid), code };
@@ -492,7 +501,7 @@ async function api(req, method, url, body, headers) {
       const amount = fullyPaid ? pending : money(body, 'amount', 'Payment amount');
       if (amount > pending) throw bad('Payment cannot exceed the remaining balance of Rs ' + (pending/100).toFixed(2) + '.');
       const bank_name = body.bank_name === undefined ? allocation.bank_name : choice(body, 'bank_name', ALL_BANKS);
-      await run('INSERT INTO money_allocation_payments(user_id,allocation_id,amount,date,bank_name) VALUES(?,?,?,?,?)', uid, allocationId, amount, date, bank_name);
+      await run('INSERT INTO money_allocation_payments(user_id,allocation_id,amount,date,bank_name,created) VALUES(?,?,?,?,?,?)', uid, allocationId, amount, date, bank_name, new Date().toISOString());
       await log(uid, 'Lending allocation payment received', allocation.name + ' · Rs ' + (amount/100).toFixed(2));
       return { ok:true, received:Number(receivedRow.received||0)+amount, pending:pending-amount };
     }
@@ -507,7 +516,7 @@ async function api(req, method, url, body, headers) {
     const transaction_type = money_type === 'Lend' ? choice(body, 'transaction_type', ['credit','debit']) : 'debit';
     const saving_type = money_type === 'Saving' ? text(body, 'saving_type', 60, true, 'Investment type') : '';
     if (transaction_type === 'debit') await requireBankFunds(uid, bank_name, amount, money_type === 'Saving' ? 'This savings allocation' : 'This lending debit');
-    const result = await run('INSERT INTO money_allocations(user_id,name,phone,amount,date,bank_name,money_type,transaction_type,saving_type) VALUES(?,?,?,?,?,?,?,?,?) RETURNING id', uid, name, phoneValue, amount, date, bank_name, money_type, transaction_type, saving_type);
+    const result = await run('INSERT INTO money_allocations(user_id,name,phone,amount,date,bank_name,money_type,transaction_type,saving_type,created) VALUES(?,?,?,?,?,?,?,?,?,?) RETURNING id', uid, name, phoneValue, amount, date, bank_name, money_type, transaction_type, saving_type, new Date().toISOString());
     await log(uid, 'Money allocation added', name + ' · ' + money_type + ' · ' + bank_name + ' · Rs ' + (amount / 100).toFixed(2));
     return { id: Number(result.lastInsertRowid) };
   }
@@ -548,33 +557,33 @@ async function api(req, method, url, body, headers) {
   if (is('GET', '/api/dashboard')) return await dashboard(uid);
   if (is('GET', '/api/finance-overview')) {
     const configured = await all('SELECT id,bank_name,saving_type,baseline_balance,total_disbursed,total_recovered FROM finance_banks WHERE user_id=? ORDER BY id', uid);
-    const daily = await all("SELECT id,date,name,phone,amount,type,COALESCE(NULLIF(bank_name,''),'CASH') AS bank_name,category,note FROM daily_transactions WHERE user_id=? AND date>=? ORDER BY date DESC,id DESC", uid, BANK_LEDGER_START_DATE);
+    const daily = await all("SELECT id,date,name,phone,amount,type,COALESCE(NULLIF(bank_name,''),'CASH') AS bank_name,category,note,created FROM daily_transactions WHERE user_id=? AND date>=? ORDER BY date DESC,id DESC", uid, BANK_LEDGER_START_DATE);
     // Only records dated on/after the bank-ledger cutover are included. This intentionally
     // leaves every older loan/allocation out of the opening bank balance.
-    const newLoans = await all("SELECT id,code,name,principal,start AS date,COALESCE(NULLIF(bank_name,''),'CASH') AS bank_name,money_type FROM loans WHERE user_id=? AND start>=?", uid, FULL_LEDGER_START_DATE);
-    const newAllocations = await all("SELECT id,name,amount,date,COALESCE(NULLIF(bank_name,''),'CASH') AS bank_name,money_type,transaction_type FROM money_allocations WHERE user_id=? AND date>=?", uid, FULL_LEDGER_START_DATE);
-    const borrowerPayments = await all("SELECT p.id,p.loan_id,p.date,p.amount,p.kind,COALESCE(NULLIF(p.bank_name,''),l.bank_name,'CASH') AS bank_name,l.name,l.code FROM payments p JOIN loans l ON l.id=p.loan_id WHERE l.user_id=? AND p.date>=?", uid, BANK_LEDGER_START_DATE);
+    const newLoans = await all("SELECT id,code,name,principal,start AS date,COALESCE(NULLIF(bank_name,''),'CASH') AS bank_name,money_type,created FROM loans WHERE user_id=? AND start>=?", uid, FULL_LEDGER_START_DATE);
+    const newAllocations = await all("SELECT id,name,amount,date,COALESCE(NULLIF(bank_name,''),'CASH') AS bank_name,money_type,transaction_type,created FROM money_allocations WHERE user_id=? AND date>=?", uid, FULL_LEDGER_START_DATE);
+    const borrowerPayments = await all("SELECT p.id,p.loan_id,p.date,p.amount,p.kind,p.created,COALESCE(NULLIF(p.bank_name,''),l.bank_name,'CASH') AS bank_name,l.name,l.code FROM payments p JOIN loans l ON l.id=p.loan_id WHERE l.user_id=? AND p.date>=?", uid, BANK_LEDGER_START_DATE);
     // Attribute collected interest to the bank selected on the actual payment,
     // not to the bank where the original loan principal was disbursed.
     const interestPayments = await all("SELECT p.id,p.loan_id,p.date,p.amount,COALESCE(NULLIF(p.bank_name,''),NULLIF(l.bank_name,''),'CASH') AS bank_name,l.name,l.code FROM payments p JOIN loans l ON l.id=p.loan_id WHERE l.user_id=? AND p.kind='interest' ORDER BY p.date DESC,p.id DESC", uid);
-    const lenderPayments = await all("SELECT p.id,p.amount,p.date,COALESCE(NULLIF(p.bank_name,''),a.bank_name,'CASH') AS bank_name,a.name FROM money_allocation_payments p JOIN money_allocations a ON a.id=p.allocation_id AND a.user_id=p.user_id WHERE p.user_id=? AND p.date>=? AND a.money_type='Lend'", uid, BANK_LEDGER_START_DATE);
+    const lenderPayments = await all("SELECT p.id,p.amount,p.date,p.created,COALESCE(NULLIF(p.bank_name,''),a.bank_name,'CASH') AS bank_name,a.name FROM money_allocation_payments p JOIN money_allocations a ON a.id=p.allocation_id AND a.user_id=p.user_id WHERE p.user_id=? AND p.date>=? AND a.money_type='Lend'", uid, BANK_LEDGER_START_DATE);
     const names = new Set(access.full ? ['SBI','KOTAK','ICICI','AXIS','CASH'] : LIMITED_BANKS);
     for(const x of configured)names.add(String(x.bank_name||'').trim().toUpperCase());
     const eventMap=new Map();
     const pushEvent=(bank,event)=>{const key=String(bank||'CASH').trim().toUpperCase();if(isJointBank(key))return;if(!eventMap.has(key))eventMap.set(key,[]);eventMap.get(key).push(event);names.add(key);};
-    for(const x of daily)pushEvent(x.bank_name,{id:Number(x.id),date:x.date,amount:x.type==='credit'?Number(x.amount):-Number(x.amount),label:(x.type==='credit'?'CR':'DR')+' · '+(x.category||'Other')+' · '+x.name,detail:x.note||'',source:'Daily transaction'});
+    for(const x of daily)pushEvent(x.bank_name,{id:Number(x.id),at:entryTime(x.created),date:x.date,amount:x.type==='credit'?Number(x.amount):-Number(x.amount),label:(x.type==='credit'?'CR':'DR')+' · '+(x.category||'Other')+' · '+x.name,detail:x.note||'',source:'Daily transaction'});
     // Cash position includes actual daily cash movements and payments received only.
     // New loans and portfolio allocations are displayed separately in the allocation dashboard.
-    for(const x of newLoans)pushEvent(x.bank_name,{id:Number(x.id),date:x.date,amount:-Number(x.principal),label:'Loan given · '+x.name+' · '+x.code,detail:x.money_type||'',source:'Loans · New loan'});
-    for(const x of newAllocations)pushEvent(x.bank_name,{id:Number(x.id),date:x.date,amount:x.transaction_type==='credit'?Number(x.amount):-Number(x.amount),label:(x.money_type==='Saving'?'Savings':'Lend')+' · '+x.name,detail:x.transaction_type==='credit'?'Credit':'Debit',source:'Lending · '+(x.money_type==='Saving'?'Savings':'Lend')+' entry'});
-    for(const x of borrowerPayments)pushEvent(x.bank_name,{date:x.date,amount:Number(x.amount),label:(x.kind==='interest'?'Interest received':'Principal received')+' · '+x.name+' · '+x.code,detail:'Borrower payment',source:'Borrowers · Record payment'});
-    for(const x of lenderPayments)pushEvent(x.bank_name,{date:x.date,amount:Number(x.amount),label:'Lender recovery · '+x.name,detail:'Lender payment received',source:'Ledger · Record payment'});
+    for(const x of newLoans)pushEvent(x.bank_name,{id:Number(x.id),at:entryTime(x.created),date:x.date,amount:-Number(x.principal),label:'Loan given · '+x.name+' · '+x.code,detail:x.money_type||'',source:'Loans · New loan'});
+    for(const x of newAllocations)pushEvent(x.bank_name,{id:Number(x.id),at:entryTime(x.created),date:x.date,amount:x.transaction_type==='credit'?Number(x.amount):-Number(x.amount),label:(x.money_type==='Saving'?'Savings':'Lend')+' · '+x.name,detail:x.transaction_type==='credit'?'Credit':'Debit',source:'Lending · '+(x.money_type==='Saving'?'Savings':'Lend')+' entry'});
+    for(const x of borrowerPayments)pushEvent(x.bank_name,{at:entryTime(x.created),date:x.date,amount:Number(x.amount),label:(x.kind==='interest'?'Interest received':'Principal received')+' · '+x.name+' · '+x.code,detail:'Borrower payment',source:'Borrowers · Record payment'});
+    for(const x of lenderPayments)pushEvent(x.bank_name,{at:entryTime(x.created),date:x.date,amount:Number(x.amount),label:'Lender recovery · '+x.name,detail:'Lender payment received',source:'Ledger · Record payment'});
     const priority=access.full ? ['SBI','KOTAK','ICICI','AXIS','CASH'] : LIMITED_BANKS;
     const accounts=[...names].filter(Boolean).sort((a,b)=>{const ai=priority.indexOf(a),bi=priority.indexOf(b);return (ai<0?99:ai)-(bi<0?99:bi)||a.localeCompare(b)}).map(bank_name=>{
       const bankRows=configured.filter(x=>String(x.bank_name||'').trim().toUpperCase()===bank_name);
       const baselineRow=bankRows.find(x=>!String(x.saving_type||'').trim())||bankRows[0];
       const baseline_balance=Number(baselineRow?.baseline_balance||0);
-      const transactions=(eventMap.get(bank_name)||[]).sort((a,b)=>String(b.date).localeCompare(String(a.date))||Number(b.id||0)-Number(a.id||0));
+      const transactions=(eventMap.get(bank_name)||[]).sort((a,b)=>String(b.date).localeCompare(String(a.date))||String(b.at||'').localeCompare(String(a.at||''))||Number(b.id||0)-Number(a.id||0));
       const live_balance=baseline_balance+transactions.reduce((sum,x)=>sum+Number(x.amount||0),0);
       return {bank_name,baseline_balance,live_balance,transactions};
     });
@@ -693,7 +702,7 @@ async function api(req, method, url, body, headers) {
   }
   if (is('GET', '/api/activity')) return await all('SELECT at,action,detail FROM audit WHERE user_id=? ORDER BY at DESC,id DESC LIMIT 250', uid);
   if (is('GET', '/api/daily-transactions')) {
-    return await all("SELECT t.id,t.date,t.name,t.phone,t.amount,t.type,t.bank_id,COALESCE(NULLIF(t.bank_name,''),b.bank_name,'') AS bank_name,COALESCE(t.baseline_balance,0) AS baseline_balance,t.category,t.note,b.saving_type FROM daily_transactions t LEFT JOIN finance_banks b ON b.id=t.bank_id AND b.user_id=t.user_id WHERE t.user_id=? ORDER BY t.date DESC,t.id DESC", uid);
+    return (await all("SELECT t.id,t.date,t.created,t.name,t.phone,t.amount,t.type,t.bank_id,COALESCE(NULLIF(t.bank_name,''),b.bank_name,'') AS bank_name,COALESCE(t.baseline_balance,0) AS baseline_balance,t.category,t.note,b.saving_type FROM daily_transactions t LEFT JOIN finance_banks b ON b.id=t.bank_id AND b.user_id=t.user_id WHERE t.user_id=? ORDER BY t.date DESC,t.id DESC", uid)).map(x => ({ ...x, at: entryTime(x.created) }));
   }
   if (is('POST', '/api/daily-transactions/bank')) {
     const txId = Number(body.transaction_id), bankId = Number(body.bank_id);
@@ -810,7 +819,7 @@ async function api(req, method, url, body, headers) {
       // Interest is saved first, then principal.
       for (const [kind, amount] of [['interest', interest], ['principal', principal]]) {
         if (!amount) continue;
-        const r = await run('INSERT INTO payments(loan_id,date,amount,kind,mode,bank_name,note) VALUES(?,?,?,?,?,?,?) RETURNING id', lid, d, amount, kind, mode, kind === 'principal' ? principal_bank : bank_name, note);
+        const r = await run('INSERT INTO payments(loan_id,date,amount,kind,mode,bank_name,note,created) VALUES(?,?,?,?,?,?,?,?) RETURNING id', lid, d, amount, kind, mode, kind === 'principal' ? principal_bank : bank_name, note, new Date().toISOString());
         ids.push(Number(r.lastInsertRowid));
         await log(uid, `Payment added (${kind})`, describe({ amount, date: d }));
       }
