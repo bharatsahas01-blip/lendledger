@@ -480,6 +480,72 @@ function overview(main) {
       hero.before(grid); grid.append(col, rail); after.forEach(n => { if (n !== lower) col.append(n); }); rail.append(lower);
     }
   }
+  // Split the long portfolio page into two in-widget workspaces.
+  // Keep the dashboard summary and action rail together; move analytics and reports
+  // into their own tab without re-rendering or changing any source calculations.
+  const portfolioGrid = main.querySelector('.home-grid');
+  const portfolioMain = portfolioGrid?.querySelector('.home-main');
+  const portfolioInsightHeading = portfolioMain && [...portfolioMain.children].find(node =>
+    node.classList?.contains('section-heading') &&
+    node.querySelector('h2')?.textContent.trim() === 'Portfolio insights'
+  );
+  if (portfolioGrid && portfolioMain && portfolioInsightHeading) {
+    const insightNodes = [];
+    for (let node = portfolioInsightHeading; node;) {
+      const next = node.nextElementSibling;
+      insightNodes.push(node);
+      node = next;
+    }
+    const workspace = document.createElement('section');
+    workspace.className = 'portfolio-tab-workspace';
+    const tabs = document.createElement('div');
+    tabs.className = 'bank-tool-tabs portfolio-dashboard-tabs';
+    tabs.setAttribute('role', 'tablist');
+    tabs.setAttribute('aria-label', 'Portfolio dashboard sections');
+    tabs.innerHTML = `
+      <button type="button" class="btn alt on" role="tab" id="portfolioDashboardTab"
+        aria-controls="portfolioDashboardPanel" aria-selected="true" data-portfolio-tab="dashboard">Portfolio dashboard</button>
+      <button type="button" class="btn alt" role="tab" id="portfolioInsightsTab"
+        aria-controls="portfolioInsightsPanel" aria-selected="false" data-portfolio-tab="insights">Insights & reports</button>`;
+    const dashboardPanel = document.createElement('div');
+    dashboardPanel.className = 'portfolio-tab-panel';
+    dashboardPanel.id = 'portfolioDashboardPanel';
+    dashboardPanel.setAttribute('role', 'tabpanel');
+    dashboardPanel.setAttribute('aria-labelledby', 'portfolioDashboardTab');
+    const insightsPanel = document.createElement('div');
+    insightsPanel.className = 'portfolio-tab-panel';
+    insightsPanel.id = 'portfolioInsightsPanel';
+    insightsPanel.setAttribute('role', 'tabpanel');
+    insightsPanel.setAttribute('aria-labelledby', 'portfolioInsightsTab');
+    insightsPanel.hidden = true;
+    workspace.append(tabs, dashboardPanel, insightsPanel);
+    main.insertBefore(workspace, portfolioGrid);
+    dashboardPanel.append(portfolioGrid);
+    insightNodes.forEach(node => insightsPanel.append(node));
+    const tabButtons = [...tabs.querySelectorAll('[data-portfolio-tab]')];
+    const setPortfolioTab = selected => {
+      tabButtons.forEach(button => {
+        const active = button.dataset.portfolioTab === selected;
+        button.classList.toggle('on', active);
+        button.setAttribute('aria-selected', String(active));
+        button.tabIndex = active ? 0 : -1;
+      });
+      dashboardPanel.hidden = selected !== 'dashboard';
+      insightsPanel.hidden = selected !== 'insights';
+    };
+    tabButtons.forEach((button, index) => {
+      button.onclick = () => setPortfolioTab(button.dataset.portfolioTab);
+      button.onkeydown = event => {
+        if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+        event.preventDefault();
+        const next = event.key === 'Home' ? 0 : event.key === 'End' ? tabButtons.length - 1
+          : (index + (event.key === 'ArrowRight' ? 1 : -1) + tabButtons.length) % tabButtons.length;
+        tabButtons[next].focus();
+        tabButtons[next].click();
+      };
+    });
+  }
+
   const interestToggle = $('#interestCollectionToggle');
   const interestDetail = $('#interestCollectionDetail');
   const interestMonthSelect = $('#interestCollectionMonth');
