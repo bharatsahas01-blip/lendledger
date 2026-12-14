@@ -794,11 +794,13 @@ async function api(req, method, url, body, headers) {
       }
       const mode = text(body, 'mode', 30) || 'Cash', note = text(body, 'note', 200);
       const bank_name = body.bank_name === undefined ? loan.bank_name : choice(body, 'bank_name', LOAN_BANKS);
+      // Optional: principal can be received into a different bank than the interest (default: same bank).
+      const principal_bank = String(body.principal_bank_name || '').trim() ? choice(body, 'principal_bank_name', LOAN_BANKS) : bank_name;
       const ids = [];
       // Interest is saved first, then principal.
       for (const [kind, amount] of [['interest', interest], ['principal', principal]]) {
         if (!amount) continue;
-        const r = await run('INSERT INTO payments(loan_id,date,amount,kind,mode,bank_name,note) VALUES(?,?,?,?,?,?,?) RETURNING id', lid, d, amount, kind, mode, bank_name, note);
+        const r = await run('INSERT INTO payments(loan_id,date,amount,kind,mode,bank_name,note) VALUES(?,?,?,?,?,?,?) RETURNING id', lid, d, amount, kind, mode, kind === 'principal' ? principal_bank : bank_name, note);
         ids.push(Number(r.lastInsertRowid));
         await log(uid, `Payment added (${kind})`, describe({ amount, date: d }));
       }
