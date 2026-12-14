@@ -757,11 +757,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--brand);box-shadow:0 0
 .forecast-col b{font-size:13px}.forecast-col small{color:var(--muted)}
 .forecast-bar{display:flex;align-items:flex-end;width:100%;max-width:56px;height:110px;border-radius:8px;background:var(--soft)}
 .forecast-bar i{display:block;width:100%;border-radius:8px;background:linear-gradient(180deg,#19a79a,var(--brand))}
-/* Loan calculator */
-.calc-grid{display:grid;grid-template-columns:minmax(260px,340px) minmax(0,1fr);gap:16px;align-items:start}
-.calc-grid .fields{grid-template-columns:minmax(0,1fr)}
 @media (max-width:820px){
-  .calc-grid{grid-template-columns:minmax(0,1fr)}
   .collect-row{grid-template-columns:30px minmax(0,1fr) auto}
   .collect-actions{grid-column:1/-1;justify-content:flex-start}
   .collect-row .collect-actions .btn{flex:1}
