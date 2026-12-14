@@ -1659,3 +1659,135 @@ td small{font-size:11.5px}
  input:not([type=checkbox]):not([type=radio]),select,textarea{min-height:34px;font-size:12px}
  .card,.bank-panel,.bank-tool-card{padding:11px}
 }
+
+
+/* GLOBAL COLOURED-CARD CONTRAST FIX
+   Coloured financial cards: white text, every nested label and value.
+   Light/white content cards intentionally retain dark text. */
+:root{
+  --finance-card-1:#07564f;
+  --finance-card-2:#08796f;
+  --finance-card-3:#176b72;
+}
+.kpi,.metric-card,.hero-mini,.balance-hero-main,
+.eod-detail-card,.eod-page-head .eod-total-kpi,.acct-card{
+  color:#fff!important;
+}
+.kpi *,
+.metric-card *,
+.hero-mini *,
+.balance-hero-main *,
+.eod-detail-card *,
+.eod-page-head .eod-total-kpi *,
+.acct-card *{
+  color:#fff!important;
+}
+.kpi,.metric-card,.hero-mini,.eod-detail-card{
+  background:linear-gradient(135deg,var(--finance-card-1),var(--finance-card-2))!important;
+}
+.kpis>:nth-child(3n+2),.bank-metrics>:nth-child(3n+2),
+.balance-hero-side>:nth-child(3n+2){
+  background:linear-gradient(135deg,#08675f,#10998c)!important;
+}
+.kpis>:nth-child(3n+3),.bank-metrics>:nth-child(3n+3),
+.balance-hero-side>:nth-child(3n+3){
+  background:linear-gradient(135deg,#155c68,#237f88)!important;
+}
+.kpi.rev,.kpi.due{
+  background:linear-gradient(135deg,#07564f,#08796f)!important;
+  border-color:transparent!important;
+}
+.metric-icon,.metric-icon.amber,.metric-icon.violet{
+  background:#ffffff26!important;
+  color:#fff!important;
+}
+.kpi small,.kpi em,.metric-card small,.metric-label,
+.hero-mini span,.hero-mini small,
+.eod-detail-card small,.eod-total-kpi small,
+.eod-total-kpi .metric-label{
+  color:#e5f5f2!important;
+}
+.balance-hero-main,.balance-hero-main *{
+  color:#fff!important;
+}
+.acct-card{color:#fff!important}
+.acct-card .acct-top,.acct-card .acct-bal,.acct-card .acct-foot,
+.acct-card small,.acct-card span,.acct-card b{
+  color:#fff!important;
+}
+/* Keep primary action text legible on its amber button. */
+.balance-hero-main .hero-button.primary,
+.balance-hero-main .hero-button.primary *{
+  color:#17211f!important;
+}
+/* Text on neutral cards remains dark for proper contrast. */
+.card,.bank-panel,.central-money-widget,.bank-accounts-widget,
+.interest-collection-widget,.bank-tool-card,.followup-list-card,
+.followup-all-card,.statement-filters,.tile{
+  color:var(--ink);
+}
+
+
+/* FINAL CONSISTENT FINANCIAL WIDGET SYSTEM
+   All KPI/summary tiles use a dark banking surface and white text.
+   Neutral work panels/forms retain their normal dark text. */
+:root{
+  --ll-kpi-a:#07564f;
+  --ll-kpi-b:#08796f;
+  --ll-kpi-c:#155c68;
+  --ll-kpi-text:#ffffff;
+  --ll-kpi-muted:#e4f3f1;
+}
+.kpis>.kpi,
+.kpis>.kpi.rev,.kpis>.kpi.due,
+.bank-metrics>.metric-card,
+.balance-hero-side>.hero-mini,
+.eod-detail-card,
+.eod-page-head .eod-total-kpi,
+#stKpis>.kpi{
+  color:var(--ll-kpi-text)!important;
+  background:linear-gradient(135deg,var(--ll-kpi-a),var(--ll-kpi-b))!important;
+  border:1px solid #ffffff20!important;
+}
+.kpis>.kpi:nth-child(3n+2),
+.bank-metrics>.metric-card:nth-child(3n+2),
+.balance-hero-side>.hero-mini:nth-child(3n+2),
+#stKpis>.kpi:nth-child(3n+2){
+  background:linear-gradient(135deg,#08675f,#10998c)!important;
+}
+.kpis>.kpi:nth-child(3n+3),
+.bank-metrics>.metric-card:nth-child(3n+3),
+.balance-hero-side>.hero-mini:nth-child(3n+3),
+#stKpis>.kpi:nth-child(3n+3){
+  background:linear-gradient(135deg,#155c68,#237f88)!important;
+}
+.kpis>.kpi *,
+.bank-metrics>.metric-card *,
+.balance-hero-side>.hero-mini *,
+.eod-detail-card *,
+.eod-page-head .eod-total-kpi *,
+#stKpis>.kpi *{
+  color:#fff!important;
+}
+.kpis>.kpi small,.kpis>.kpi em,
+.bank-metrics>.metric-card small,
+.bank-metrics>.metric-card .metric-label,
+.balance-hero-side>.hero-mini span,
+.balance-hero-side>.hero-mini small,
+.eod-detail-card small,
+.eod-page-head .eod-total-kpi small,
+#stKpis>.kpi small,#stKpis>.kpi em{
+  color:var(--ll-kpi-muted)!important;
+}
+.bank-metrics .metric-icon{
+  background:#ffffff25!important;color:#fff!important;
+}
+#list table{table-layout:auto}
+#list th,#list td{font-size:11px;line-height:1.3}
+#list th{font-size:10px}
+#list td small{font-size:9.5px}
+#list td.roi-cell{white-space:nowrap;min-width:116px}
+#list td.roi-cell b{font-size:11px;font-weight:700;letter-spacing:0}
+@media(max-width:1100px){
+  #list td.roi-cell{min-width:108px}
+}
