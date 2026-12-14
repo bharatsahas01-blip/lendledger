@@ -53,7 +53,6 @@ const navIcon = key => {
     eod: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
     finance: '<path d="M3 10h18M5 10v10m4-10v10m6-10v10m4-10v10M2 20h20M12 3 2 8h20z"/>',
     collections: '<path d="M4 5h16v14H4z"/><path d="M8 10h8M8 14h5"/><path d="M4 5l8 6 8-6"/>',
-    calculator: '<rect x="5" y="2" width="14" height="20" rx="2"/><path d="M8 6h8M8 11h2m4 0h2M8 15h2m4 0h2M8 19h2m4 0h2"/>',
     statements: '<path d="M6 2h9l5 5v15H6z"/><path d="M14 2v6h6M9 13h8M9 17h8"/>',
     'bank-portfolio': '<path d="M3 21h18M4 18h16M5 18V9m4 9V9m6 9V9m4 9V9M2 9h20L12 3 2 9z"/>',
     'follow-ups': '<path d="M8 2v4m8-4v4M3 10h18"/><rect x="3" y="4" width="18" height="18" rx="2"/><path d="m8 15 2.5 2.5L16 12"/>'
@@ -140,10 +139,10 @@ const route = safely(async () => {
   // Accounts without full access (display only) see just these screens.
   const limited = me.access?.full === false;
   if (limited && !['overview', 'eod', 'borrowers', 'loan', 'follow-ups', 'activity', 'account'].includes(page || 'overview')) { location.hash = '#overview'; return; }
-  const current = ['borrowers', 'lending', 'loan', 'activity', 'daily-transactions', 'finance', 'bank-portfolio', 'statements', 'bank-tools', 'collections', 'calculator', 'account', 'follow-ups', 'eod'].includes(page) ? page : 'overview';
+  const current = ['borrowers', 'lending', 'loan', 'activity', 'daily-transactions', 'finance', 'bank-portfolio', 'statements', 'bank-tools', 'collections' , 'account', 'follow-ups', 'eod'].includes(page) ? page : 'overview';
   const navItems = (limited
     ? [['overview', 'Dashboard'], ['borrowers', 'Loans'], ['eod', 'Accounts'], ['follow-ups', 'Reminders'], ['activity', 'Activity log'], ['account', 'Profile & security']]
-    : [['overview', 'Dashboard'], ['collections', 'Collections'], ['eod', 'Accounts'], ['statements', 'Statements'], ['bank-tools', 'Bank tools'], ['borrowers', 'Loans'], ['lending', 'Lending'], ['follow-ups', 'Reminders'], ['calculator', 'Loan calculator'], ['activity', 'Activity log'], ['account', 'Profile & security']]);
+    : [['overview', 'Dashboard'], ['collections', 'Collections'], ['eod', 'Accounts'], ['statements', 'Statements'], ['bank-tools', 'Bank tools'], ['borrowers', 'Loans'], ['lending', 'Lending'], ['follow-ups', 'Reminders'], ['activity', 'Activity log'], ['account', 'Profile & security']]);
   root.innerHTML = `<header class="bank-sidebar sfdc-global-header">
     <button type="button" class="mobile-menu-toggle" id="mobileNavToggle" aria-label="Open navigation" aria-expanded="false">☰</button>
     <div class="sfdc-header-right"><span class="sfdc-context">LOAN LEDGER WORKSPACE</span><button type="button" class="appearance-toggle" id="refreshData" aria-label="Refresh all data" title="Refresh all data"><span aria-hidden="true">↻</span></button><button type="button" class="notification-bell" id="notificationBell" aria-label="Follow-up notifications" title="Follow-up notifications"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg><span class="notification-count" id="notificationCount" hidden>0</span></button><button type="button" class="appearance-toggle" id="appearanceToggle" aria-label="Switch to dark appearance" title="Switch to dark appearance"><span aria-hidden="true">${currentTheme === 'dark' ? '☀' : '☾'}</span></button><button class="sfdc-signout" id="out" title="Sign out" aria-label="Sign out">⇥</button></div>
@@ -161,7 +160,7 @@ const route = safely(async () => {
   <div class="drawer-backdrop" id="drawerBack" hidden></div>
   <aside class="nav-drawer" id="navDrawer" role="dialog" aria-modal="true" aria-label="Main menu" aria-hidden="true">
     <div class="drawer-head"><b>Menu</b><button type="button" class="drawer-close" id="drawerClose" aria-label="Close menu">✕</button></div>
-    ${(limited ? [['', [['overview', 'Dashboard'], ['borrowers', 'Loans'], ['eod', 'Accounts'], ['follow-ups', 'Reminders'], ['activity', 'Activity log']]], ['You', [['account', 'Profile & security']]]] : [['', [['overview', 'Dashboard']]], ['Money', [['eod', 'Accounts'], ['statements', 'Statements'], ['bank-tools', 'Bank tools']]], ['Lending', [['collections', 'Collections'], ['borrowers', 'Loans'], ['lending', 'Lending'], ['follow-ups', 'Reminders']]], ['Tools', [['calculator', 'Loan calculator'], ['activity', 'Activity log']]], ['You', [['account', 'Profile & security']]]]).map(([h, items]) => (h ? '<h4>' + h + '</h4>' : '') + items.map(([k, n]) => '<a href="#' + k + '" class="' + (k === current || (k === 'borrowers' && current === 'loan') ? 'on' : '') + '"><span class="nav-icon">' + navIcon(k) + '</span>' + n + '</a>').join('')).join('')}
+    ${(limited ? [['', [['overview', 'Dashboard'], ['borrowers', 'Loans'], ['eod', 'Accounts'], ['follow-ups', 'Reminders'], ['activity', 'Activity log']]], ['You', [['account', 'Profile & security']]]] : [['', [['overview', 'Dashboard']]], ['Money', [['eod', 'Accounts'], ['statements', 'Statements'], ['bank-tools', 'Bank tools']]], ['Lending', [['collections', 'Collections'], ['borrowers', 'Loans'], ['lending', 'Lending'], ['follow-ups', 'Reminders']]], ['Tools', [['activity', 'Activity log']]], ['You', [['account', 'Profile & security']]]]).map(([h, items]) => (h ? '<h4>' + h + '</h4>' : '') + items.map(([k, n]) => '<a href="#' + k + '" class="' + (k === current || (k === 'borrowers' && current === 'loan') ? 'on' : '') + '"><span class="nav-icon">' + navIcon(k) + '</span>' + n + '</a>').join('')).join('')}
   </aside><main></main>`;
   const drawer = $('#navDrawer'), backdrop = $('#drawerBack'), menuBtn = $('#menuBtn');
   const setDrawer = open => { drawer.classList.toggle('open', open); backdrop.hidden = !open; drawer.setAttribute('aria-hidden', String(!open)); menuBtn.setAttribute('aria-expanded', String(open)); if (open) $('#drawerClose').focus(); };
@@ -265,7 +264,6 @@ const route = safely(async () => {
   if (current === 'statements') return statementsPage(main);
   if (current === 'bank-tools') return bankToolsPage(main);
   if (current === 'collections') return collectionsPage(main);
-  if (current === 'calculator') return calculatorPage(main);
   if (current === 'activity') return activity(main);
   if (current === 'account') return account(main);
   if (current === 'follow-ups') return followUps(main);
@@ -295,7 +293,7 @@ function chart(months) {
 const launcherTiles = () => {
   const loans = data.loans || [], active = loans.filter(l => l.status !== 'Closed'), late = active.filter(l => Number(l.overdue_amount) > 0).length;
   const alerts = followupAlerts(loans, data.today || '').length;
-  const t = [['collections', 'Collections', late ? late + ' overdue' : 'All on track'], ['eod', 'Accounts', 'Balances & cards'], ['statements', 'Statements', 'Credits & debits'], ['bank-tools', 'Bank tools', 'Transfers & receipts'], ['borrowers', 'Loans', active.length + ' active'], ['lending', 'Lending', 'Money allocations'], ['follow-ups', 'Reminders', alerts + ' alert(s)'], ['calculator', 'Loan calculator', 'Quote a loan'], ['activity', 'Activity log', 'Audit trail'], ['account', 'Profile', 'Settings & security']];
+  const t = [['collections', 'Collections', late ? late + ' overdue' : 'All on track'], ['eod', 'Accounts', 'Balances & cards'], ['statements', 'Statements', 'Credits & debits'], ['bank-tools', 'Bank tools', 'Transfers & receipts'], ['borrowers', 'Loans', active.length + ' active'], ['lending', 'Lending', 'Money allocations'], ['follow-ups', 'Reminders', alerts + ' alert(s)'], ['activity', 'Activity log', 'Audit trail'], ['account', 'Profile', 'Settings & security']];
   if (me.access?.full === false) {
     const mine = [['borrowers', 'Loans', active.length + ' active'], ['eod', 'Accounts', 'Add transaction'], ['follow-ups', 'Reminders', alerts ? alerts + ' alert(s)' : 'Nothing due'], ['activity', 'Activity log', 'Audit trail'], ['account', 'Profile & security', 'Your login']];
     t.length = 0; t.push(...mine);
@@ -960,30 +958,6 @@ async function collectionsPage(main) {
     main.querySelectorAll('[data-done]').forEach(b => b.onclick = () => { const id = Number(b.dataset.done), cur = getDone(); setDone(cur.includes(id) ? cur.filter(x => x !== id) : [...cur, id]); render(); });
   };
   render();
-}
-
-// ---------- Loan calculator: quote a borrower before lending (nothing is saved) ----------
-async function calculatorPage(main) {
-  main.innerHTML = '<div class="bank-page-head"><div><div class="eyebrow">QUOTE A LOAN</div><h1>Loan calculator</h1><p class="page-subtitle">Work out interest before you lend. Nothing is saved or recorded.</p></div></div>' +
-    '<div class="calc-grid"><div class="card"><div class="fields"><label>Principal (₹)<input id="cPrincipal" type="number" min="0" step="1" value="50000" inputmode="decimal"></label><label>Interest rate (%)<input id="cRate" type="number" min="0" step="0.01" value="3" inputmode="decimal"></label>' +
-    '<label>Rate is per<select id="cPer"><option value="month">Month</option><option value="year">Year</option></select></label><label>Period (months)<input id="cMonths" type="number" min="1" step="1" value="12" inputmode="numeric"></label>' +
-    '<label class="wide">Interest method<select id="cMethod"><option value="flat">Flat · interest on the full principal every month</option><option value="reducing">Reducing · interest on the balance, principal repaid in equal parts</option><option value="emi">EMI · equal monthly instalments on the reducing balance</option></select></label></div></div>' +
-    '<div><div class="kpis" id="cOut"></div><div class="card"><div class="table scroll" id="cTable"></div></div></div></div>';
-  const calc = () => {
-    const P = Number($('#cPrincipal').value) || 0, n = Math.max(1, Math.round(Number($('#cMonths').value) || 1)), r = (Number($('#cRate').value) || 0) / 100 / ($('#cPer').value === 'year' ? 12 : 1), m = $('#cMethod').value;
-    let bal = P, rows = [], paidI = 0;
-    const emi = r ? P * r * Math.pow(1 + r, n) / (Math.pow(1 + r, n) - 1) : P / n;
-    for (let i = 1; i <= n; i++) {
-      const interest = m === 'flat' ? P * r : bal * r;
-      const principal = m === 'emi' ? emi - interest : m === 'reducing' ? P / n : (i === n ? P : 0);
-      bal = Math.max(0, bal - principal); paidI += interest;
-      rows.push({i, interest, principal, total: interest + principal, bal});
-    }
-    const total = P + paidI;
-    $('#cOut').innerHTML = kpi('First month', rs(Math.round((rows[0]?.total || 0) * 100)), m === 'flat' ? 'Interest only until the last month' : 'Interest + principal') + kpi('Total interest', rs(Math.round(paidI * 100)), n + ' months', 'rev') + kpi('Total to receive', rs(Math.round(total * 100)), 'Principal + interest') + kpi('Effective yearly rate', P ? (paidI * 100 / P * 12 / n).toFixed(1) + '%' : '0%', 'On the original principal');
-    $('#cTable').innerHTML = '<table><thead><tr><th>Month</th><th class="num">Interest</th><th class="num">Principal</th><th class="num">Payment</th><th class="num">Balance</th></tr></thead><tbody>' + rows.map(x => '<tr><td>' + x.i + '</td><td class="num">' + rs(Math.round(x.interest * 100)) + '</td><td class="num">' + rs(Math.round(x.principal * 100)) + '</td><td class="num"><b>' + rs(Math.round(x.total * 100)) + '</b></td><td class="num">' + rs(Math.round(x.bal * 100)) + '</td></tr>').join('') + '</tbody></table>';
-  };
-  main.querySelectorAll('input,select').forEach(el => el.oninput = calc); calc();
 }
 
 async function bankToolsPage(main) {
