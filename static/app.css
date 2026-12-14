@@ -2053,3 +2053,31 @@ textarea{min-height:48px}
   .acct-body .insight-grid>.insight:nth-child(3){grid-area:auto}
   .acct-body .insight-grid .alert-row input{width:130px!important}
 }
+
+
+/* Portfolio dashboard: two compact in-widget views. */
+.portfolio-tab-workspace{min-width:0;margin-top:10px}
+.portfolio-dashboard-tabs{margin:0 0 9px!important;padding:0;gap:6px!important}
+.portfolio-dashboard-tabs button{min-height:29px!important;padding:5px 11px!important;font-size:10px!important}
+.portfolio-dashboard-tabs button[aria-selected="true"]{background:var(--brand)!important;color:#fff!important;border-color:var(--brand)!important}
+.portfolio-tab-panel{min-width:0}
+.portfolio-tab-panel[hidden]{display:none!important}
+.portfolio-tab-panel>.home-grid{margin-top:0}
+.portfolio-tab-panel>.section-heading{margin-top:5px}
+.portfolio-tab-panel>.bank-insights-grid{margin-top:0}
+.portfolio-tab-panel>.grid2.report{margin-top:7px}
+.portfolio-tab-panel .bank-chart-panel{min-height:280px}
+.portfolio-tab-panel .bank-chart-panel>svg{max-height:210px}
+.portfolio-tab-panel .bank-lower-grid{margin-bottom:0}
+@media(max-width:1100px){
+  .portfolio-tab-panel>.home-grid{grid-template-columns:minmax(0,1fr) 280px;gap:10px}
+}
+@media(max-width:820px){
+  .portfolio-tab-workspace{margin-top:8px}
+  .portfolio-dashboard-tabs{display:flex;overflow-x:auto;flex-wrap:nowrap}
+  .portfolio-dashboard-tabs button{white-space:nowrap;flex:0 0 auto}
+  .portfolio-tab-panel>.home-grid{grid-template-columns:minmax(0,1fr)}
+  .portfolio-tab-panel>.home-grid>.home-rail{position:static}
+  .portfolio-tab-panel>.bank-insights-grid{grid-template-columns:minmax(0,1fr)}
+  .portfolio-tab-panel>.grid2.report{grid-template-columns:minmax(0,1fr)}
+}
