@@ -1493,3 +1493,90 @@ td small{font-size:11.5px}
   input,select,textarea{min-height:36px;padding:6px 8px}
   .btn{min-height:32px;padding:6px 9px}
 }
+
+/* ---------------------------------------------------------------------
+   Screenshot-led page tuning: statements, accounts, reminders, bank
+   tools and lending schedules. Presentation only; no data/logic changes.
+   --------------------------------------------------------------------- */
+@media (min-width:821px){
+  /* Statements: compact filter panel, four compact totals, dense ledger. */
+  .statement-filters{padding:9px 12px;margin-bottom:9px}
+  .statement-filters .fields{gap:8px 10px;margin:0}
+  .statement-filters label{font-size:10px}
+  .statement-filters input,.statement-filters select{min-height:31px}
+  #stKpis{gap:7px;margin:8px 0}
+  #stKpis .kpi{min-height:62px;padding:7px 10px}
+  #stKpis .kpi b{font-size:17px!important;margin:1px 0}
+  #stKpis .kpi small,#stKpis .kpi em{font-size:9px!important}
+  #stTable{max-height:calc(100dvh - 300px);min-height:0}
+  #stTable th,#stTable td{padding:5px 8px;font-size:10.5px;line-height:1.2}
+  #stTable td small{font-size:9px}
+  /* Accounts: reclaim width for insights and make account cards short. */
+  .acct-split{grid-template-columns:220px minmax(0,1fr);gap:12px}
+  .acct-side{top:8px}
+  .acct-side .acct-cards{gap:7px}
+  .acct-side .acct-card{min-height:88px;padding:9px 11px;gap:5px;border-radius:9px}
+  .acct-side .acct-bal{font-size:18px}
+  .acct-side .acct-top{font-size:10px}
+  .acct-side .acct-foot{font-size:9px}
+  .acct-body .insight-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:10px}
+  .acct-body .insight{padding:10px 12px}
+  .acct-body .panel-heading{margin-bottom:6px}
+  .acct-body .account-row{grid-template-columns:34px minmax(0,1fr) auto 8px;gap:8px;padding:7px 4px}
+  .acct-body .spend-row{gap:7px;padding:4px 0;font-size:10.5px}
+  .acct-body .spend-bar{height:6px}
+  /* Collections/reminders: rows rather than oversized borrower cards. */
+  .collect-tools{padding:8px 10px;gap:8px 12px;margin-bottom:4px}
+  .collect-tools label{min-width:170px}
+  .collect-list{padding:3px 11px}
+  .collect-row{grid-template-columns:28px minmax(0,1fr) auto auto;gap:5px 9px;padding:7px 0}
+  .collect-main b,.collect-amt b{font-size:12px}
+  .collect-main small,.collect-amt small{font-size:9.5px}
+  .collect-amt b{font-size:13px}
+  .collect-actions{gap:4px}
+  .collect-actions .btn{min-height:25px;padding:3px 7px;font-size:9px}
+  .forecast{gap:7px;padding:9px}
+  .forecast-col{gap:3px}
+  .forecast-col b{font-size:10px}
+  .forecast-col small{font-size:9px}
+  .forecast-bar{height:54px;max-width:40px}
+  /* Interest due schedule: compact date, borrower, status and amount rows. */
+  .followup-list-card,.followup-all-card{margin-bottom:9px}
+  .followup-list-card,.followup-all-card{padding:10px 12px}
+  .followup-row{grid-template-columns:34px minmax(0,1fr) auto minmax(82px,auto) 8px;gap:8px;padding:6px 5px}
+  .followup-date{width:34px;padding:3px 0}
+  .followup-person b,.followup-amount b{font-size:12px}
+  .followup-person small,.followup-amount small{font-size:9px}
+  .followup-status{padding:2px 7px;font-size:9px}
+  /* Bank tools: use the available workspace instead of leaving a blank half. */
+  .bank-tools-grid{grid-template-columns:minmax(0,1fr);gap:8px;margin-bottom:9px}
+  .bank-tool-card{padding:11px;margin-bottom:9px}
+  .bank-tool-card .hint{margin-bottom:7px;font-size:10px}
+  .bank-tool-form{gap:8px;margin:8px 0}
+  .transfer-balances{gap:7px}
+  .tb-tile{padding:8px 10px;border-radius:8px}
+  .tb-tile b{font-size:16px}
+  .tb-tile small{font-size:9px}
+  .bank-tool-heading{margin-bottom:7px}
+}
+@media (min-width:821px) and (max-height:800px){
+  .acct-side .acct-card{min-height:76px;padding:7px 9px}
+  .acct-body .insight{padding:8px 10px}
+  .followup-row{padding:4px 4px}
+  .collect-row{padding:5px 0}
+  .forecast-bar{height:42px}
+}
+@media (max-width:820px){
+  .acct-split{grid-template-columns:minmax(0,1fr);gap:12px}
+  .acct-side{position:static}
+  .acct-side .acct-cards{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .acct-body .insight-grid{grid-template-columns:minmax(0,1fr)}
+  .followup-row{grid-template-columns:34px minmax(0,1fr) auto;gap:7px;padding:8px 3px}
+  .followup-status{grid-column:2;grid-row:2}
+  .followup-amount{grid-column:3;grid-row:1/3}
+  .collect-row{grid-template-columns:28px minmax(0,1fr) auto;gap:6px 8px;padding:8px 0}
+  .collect-actions{grid-column:2/-1;justify-content:flex-start}
+  .forecast{gap:5px;padding:9px}
+  .forecast-bar{height:65px}
+  .bank-tools-grid{grid-template-columns:minmax(0,1fr)}
+}
