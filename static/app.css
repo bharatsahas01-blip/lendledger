@@ -2000,3 +2000,56 @@ textarea{min-height:48px}
   .collect-actions{grid-column:2/-1;justify-content:flex-start}
   #list table{min-width:1050px}
 }
+
+
+/* Accounts insights: balanced two-column dashboard grid.
+   Collections occupy the left column; spending and low-balance alerts
+   are stacked in the right column with a tight, consistent gutter. */
+@media(min-width:1101px){
+  .acct-body .insight-grid{
+    display:grid!important;
+    grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;
+    grid-template-rows:minmax(0,auto) minmax(0,auto)!important;
+    grid-template-areas:"collections spending" "collections lowbalance";
+    gap:8px!important;
+    align-items:stretch!important;
+    margin-bottom:8px!important;
+  }
+  .acct-body .insight-grid>.insight:nth-child(1){grid-area:collections;min-width:0}
+  .acct-body .insight-grid>.insight:nth-child(2){grid-area:spending;min-width:0}
+  .acct-body .insight-grid>.insight:nth-child(3){grid-area:lowbalance;min-width:0}
+}
+/* Compact, even low-balance rows; retain usable inputs. */
+.acct-body .insight-grid>.insight{padding:9px 10px!important;border-radius:9px}
+.acct-body .insight-grid .panel-heading{margin-bottom:5px!important}
+.acct-body .insight-grid .panel-heading h3{font-size:12px!important}
+.acct-body .insight-grid .panel-heading p{font-size:9px!important}
+.acct-body .insight-grid .panel-period{font-size:9px!important;padding:4px 7px}
+.acct-body .insight-grid .account-row{padding:4px 3px!important;gap:6px!important}
+.acct-body .insight-grid .account-avatar{width:25px;height:25px;flex-basis:25px;font-size:10px}
+.acct-body .insight-grid .account-details b,
+.acct-body .insight-grid .account-balance b{font-size:11px!important}
+.acct-body .insight-grid .account-details small,
+.acct-body .insight-grid .account-balance small{font-size:8.5px!important}
+.acct-body .insight-grid .alert-row{gap:8px!important;padding:4px 0!important;min-height:34px}
+.acct-body .insight-grid .alert-row>span b{font-size:10px!important}
+.acct-body .insight-grid .alert-row>span small{font-size:8.5px!important;line-height:1.15}
+.acct-body .insight-grid .alert-row input{
+  width:118px!important;min-width:100px;min-height:27px!important;
+  padding:4px 7px!important;font-size:10px!important;margin:0!important;
+}
+.acct-body .insight-grid .spend-row{padding:3px 0!important;gap:7px!important;font-size:10px!important}
+.acct-body .insight-grid .spend-row>b{font-size:10px!important}
+.acct-body .insight-grid .spend-bar{height:6px!important}
+/* More specific than legacy .kpi.rev b / .kpi.due b rules:
+   all labels, values and supporting text in these two tiles stay white. */
+.kpis>.kpi.rev,.kpis>.kpi.due{color:#fff!important}
+.kpis>.kpi.rev *,.kpis>.kpi.due *{color:#fff!important}
+.kpis>.kpi.rev b,.kpis>.kpi.due b{color:#fff!important}
+@media(max-width:1100px){
+  .acct-body .insight-grid{grid-template-columns:minmax(0,1fr)!important;grid-template-areas:none!important;grid-template-rows:auto!important;gap:8px!important}
+  .acct-body .insight-grid>.insight:nth-child(1),
+  .acct-body .insight-grid>.insight:nth-child(2),
+  .acct-body .insight-grid>.insight:nth-child(3){grid-area:auto}
+  .acct-body .insight-grid .alert-row input{width:130px!important}
+}
