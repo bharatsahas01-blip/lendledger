@@ -1074,15 +1074,14 @@ async function statementsPage(main) {
   const overview = await call('finance-overview');
   const accounts = overview.accounts || [], num = v => Number(v ?? 0) || 0;
   const names = accounts.map(a => a.bank_name);
-  const f = {bank: names[0] || '', from: '', to: '', type: '', q: '', memo: true};
+  const f = {bank: names[0] || '', from: '', to: '', type: '', q: ''};
   main.innerHTML = `<div class="bank-page-head"><div><div class="eyebrow">STATEMENTS</div><h1>Account statement</h1><p class="page-subtitle">Read-only view of every credit and debit on an account. Nothing here changes your records.</p></div>
     <div class="bank-head-actions"><button type="button" class="btn alt" id="stCsv">Download CSV</button><button type="button" class="btn" id="stPrint">Print / save PDF</button></div></div>
     <div class="card statement-filters"><div class="fields">
       <label>Account<select id="stBank">${names.map(n => '<option>' + esc(n) + '</option>').join('')}<option value="">All accounts</option></select></label>
       <label>From date<input id="stFrom" type="date"></label><label>To date<input id="stTo" type="date"></label>
       <label>Type<select id="stType"><option value="">Credit and debit</option><option value="cr">Credit only</option><option value="dr">Debit only</option></select></label>
-      <label class="wide">Search description<input id="stQ" type="search" placeholder="Name, purpose, loan ID…"></label>
-      <label class="check"><input id="stMemo" type="checkbox" checked> Show earlier activity (before the ledger start, not counted in balance)</label></div></div>
+      <label class="wide">Search description<input id="stQ" type="search" placeholder="Name, purpose, loan ID…"></label></div></div>
     <div class="kpis" id="stKpis"></div><div class="card"><div class="table scroll" id="stTable"></div></div>`;
   let rows = [];
   const draw = () => {
@@ -1094,24 +1093,17 @@ async function statementsPage(main) {
     const opening = bal, q = f.q.toLowerCase();
     rows = ev.filter(t => (!f.from || t.date >= f.from) && (!f.to || t.date <= f.to)).map(t => ({...t, bal: (bal += t.amount)}))
       .filter(t => (!f.type || (f.type === 'cr' ? t.amount > 0 : t.amount < 0)) && (!q || [t.label, t.detail, t.source, t.bank].join(' ').toLowerCase().includes(q)));
-    const counted = rows;
-    const memoRows = !f.memo ? [] : sel.flatMap(a => (a.activity || []).map(t => ({...t, bank: a.bank_name, amount: num(t.amount), bal: null})))
-      .filter(t => (!f.from || t.date >= f.from) && (!f.to || t.date <= f.to) && (!f.type || (f.type === 'cr' ? t.amount > 0 : t.amount < 0)) && (!q || [t.label, t.detail, t.source, t.bank].join(' ').toLowerCase().includes(q)));
     const cr = rows.filter(t => t.amount > 0).reduce((t, v) => t + v.amount, 0), dr = rows.filter(t => t.amount < 0).reduce((t, v) => t + Math.abs(v.amount), 0);
     $('#stKpis').innerHTML = kpi('Opening balance', rs(opening), f.from ? 'On ' + dt(f.from) : 'Baseline') + kpi('Total credits', rs(cr), rows.filter(t => t.amount > 0).length + ' entries', 'rev') + kpi('Total debits', rs(dr), rows.filter(t => t.amount < 0).length + ' entries', 'due') + kpi('Closing balance', rs(opening + (rows.length && !f.type && !f.q ? rows[rows.length - 1].bal - opening : cr - dr)), f.type || f.q ? 'Of the filtered entries' : 'After last entry');
-    const merged = [...[...counted].reverse().map((t, i) => ({t, k: 0, i})), ...memoRows.map((t, i) => ({t, k: 1, i}))]
-      .sort((a, b) => String(b.t.date).localeCompare(String(a.t.date)) || a.k - b.k || a.i - b.i).map(x => x.t);
-    rows = merged;
     $('#stTable').innerHTML = '<table><thead><tr><th>Date</th>' + (f.bank ? '' : '<th>Account</th>') + '<th>Description</th><th>Source</th><th class="num">Credit</th><th class="num">Debit</th>' + (f.bank && !f.type && !f.q ? '<th class="num">Balance</th>' : '') + '</tr></thead><tbody>' +
-      (merged.map(t => '<tr' + (t.memo ? ' class="memo-row" title="Earlier activity - not counted in the balance"' : '') + '><td>' + dt(t.date) + '</td>' + (f.bank ? '' : '<td><b>' + esc(t.bank) + '</b></td>') + '<td><b>' + esc(t.label) + '</b></td><td>' + esc(t.source || t.detail || '') + '</td><td class="num bank-credit">' + (t.amount > 0 ? rs(t.amount) : '—') + '</td><td class="num bank-debit">' + (t.amount < 0 ? rs(Math.abs(t.amount)) : '—') + '</td>' + (f.bank && !f.type && !f.q ? '<td class="num">' + (t.memo ? '<small>not counted</small>' : '<b>' + rs(t.bal) + '</b>') + '</td>' : '') + '</tr>').join('') || '<tr><td colspan="7" class="panel-empty">No entries match these filters.</td></tr>') + '</tbody></table>';
+      ([...rows].reverse().map(t => '<tr><td>' + dt(t.date) + '</td>' + (f.bank ? '' : '<td><b>' + esc(t.bank) + '</b></td>') + '<td><b>' + esc(t.label) + '</b></td><td>' + esc(t.source || t.detail || '') + '</td><td class="num bank-credit">' + (t.amount > 0 ? rs(t.amount) : '—') + '</td><td class="num bank-debit">' + (t.amount < 0 ? rs(Math.abs(t.amount)) : '—') + '</td>' + (f.bank && !f.type && !f.q ? '<td class="num"><b>' + rs(t.bal) + '</b></td>' : '') + '</tr>').join('') || '<tr><td colspan="7" class="panel-empty">No entries match these filters.</td></tr>') + '</tbody></table>';
   };
   const bind = (id, k) => { $(id).oninput = e => { f[k] = e.target.value; draw(); }; };
-  $('#stMemo').onchange = e => { f.memo = e.target.checked; draw(); };
   bind('#stBank', 'bank'); bind('#stFrom', 'from'); bind('#stTo', 'to'); bind('#stType', 'type'); bind('#stQ', 'q');
   $('#stPrint').onclick = () => window.print();
   $('#stCsv').onclick = () => {
     const cell = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
-    const csv = ['Date,Account,Description,Source,Credit,Debit,Counted in balance', ...rows.map(t => [t.date, t.bank, t.label, t.source || t.detail || '', t.amount > 0 ? (t.amount / 100).toFixed(2) : '', t.amount < 0 ? (Math.abs(t.amount) / 100).toFixed(2) : '', t.memo ? 'No' : 'Yes'].map(cell).join(','))].join('\n');
+    const csv = ['Date,Account,Description,Source,Credit,Debit', ...rows.map(t => [t.date, t.bank, t.label, t.source || t.detail || '', t.amount > 0 ? (t.amount / 100).toFixed(2) : '', t.amount < 0 ? (Math.abs(t.amount) / 100).toFixed(2) : ''].map(cell).join(','))].join('\n');
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], {type: 'text/csv'})); a.download = 'statement-' + (f.bank || 'all') + '.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   };
   draw();

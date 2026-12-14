@@ -852,9 +852,3 @@ input:focus,select:focus,textarea:focus{border-color:var(--brand);box-shadow:0 0
 .tag.upcoming{background:var(--warn-bg);color:var(--warn)}
 tr.risk-missed td{background:var(--bad-bg)}
 tr.risk-missed td .risk-borrower-link{color:var(--bad)}
-
-/* Statement: earlier activity (not counted in balance) */
-tr.memo-row td{color:var(--muted,#6b7a78);background:rgba(0,0,0,.025)}
-tr.memo-row td .bank-credit,tr.memo-row td.bank-credit,tr.memo-row td.bank-debit{color:inherit;opacity:.75}
-.statement-filters .check{display:flex;align-items:center;gap:8px;grid-column:1/-1}
-.statement-filters .check input{width:auto}
