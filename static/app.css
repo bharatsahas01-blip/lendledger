@@ -1791,3 +1791,212 @@ td small{font-size:11.5px}
 @media(max-width:1100px){
   #list td.roi-cell{min-width:108px}
 }
+
+
+/* FINAL SCREENSHOT-LED DENSITY + FINANCIAL TILE CONTRAST
+   Neutral panels keep dark text. Every financial KPI tile is dark teal
+   with white labels, values and supporting copy. */
+:root{
+  --ll-tile-a:#07564f;
+  --ll-tile-b:#08796f;
+  --ll-tile-c:#155c68;
+  --ll-tile-ink:#fff;
+  --ll-tile-muted:#e5f4f2;
+}
+/* Force white text on every financial KPI family, including nested values. */
+.kpis>.kpi,
+#allocation-kpis>.kpi,
+#stKpis>.kpi,
+.followup-summary-grid>.card.kpi,
+.bank-metrics>.metric-card,
+.eod-action-kpis>.metric-card,
+.balance-hero-side>.hero-mini,
+.eod-page-head>.eod-total-kpi,
+.eod-detail-card,
+#eodPrincipalCard,#eodLendCard,#eodSavingsCard,#eodBankCard{
+  color:var(--ll-tile-ink)!important;
+  background:linear-gradient(135deg,var(--ll-tile-a),var(--ll-tile-b))!important;
+  border:1px solid #ffffff24!important;
+  box-shadow:0 3px 9px #092d2a12!important;
+}
+.kpis>.kpi:nth-child(3n+2),
+#allocation-kpis>.kpi:nth-child(3n+2),
+#stKpis>.kpi:nth-child(3n+2),
+.bank-metrics>.metric-card:nth-child(3n+2),
+.balance-hero-side>.hero-mini:nth-child(3n+2),
+.eod-action-kpis>.metric-card:nth-child(3n+2){
+  background:linear-gradient(135deg,#08675f,#10998c)!important;
+}
+.kpis>.kpi:nth-child(3n+3),
+#allocation-kpis>.kpi:nth-child(3n+3),
+#stKpis>.kpi:nth-child(3n+3),
+.bank-metrics>.metric-card:nth-child(3n+3),
+.balance-hero-side>.hero-mini:nth-child(3n+3),
+.eod-action-kpis>.metric-card:nth-child(3n+3){
+  background:linear-gradient(135deg,#155c68,#237f88)!important;
+}
+.kpis>.kpi *,
+#allocation-kpis>.kpi *,
+#stKpis>.kpi *,
+.followup-summary-grid>.card.kpi *,
+.bank-metrics>.metric-card *,
+.eod-action-kpis>.metric-card *,
+.eod-page-head>.eod-total-kpi *,
+.eod-detail-card *,
+#eodPrincipalCard *,#eodLendCard *,#eodSavingsCard *,#eodBankCard *{
+  color:#fff!important;
+}
+.kpis>.kpi small,.kpis>.kpi em,
+#allocation-kpis>.kpi small,#allocation-kpis>.kpi em,
+#stKpis>.kpi small,#stKpis>.kpi em,
+.followup-summary-grid>.card.kpi small,.followup-summary-grid>.card.kpi em,
+.bank-metrics>.metric-card small,.bank-metrics>.metric-card .metric-label,
+.eod-action-kpis>.metric-card small,.eod-action-kpis>.metric-card .metric-label,
+.eod-page-head>.eod-total-kpi small{
+  color:var(--ll-tile-muted)!important;
+}
+.kpis>.kpi::before,.kpis>.kpi::after,
+#allocation-kpis>.kpi::before,#allocation-kpis>.kpi::after,
+#stKpis>.kpi::before,#stKpis>.kpi::after,
+.eod-action-kpis>.metric-card::before,.eod-action-kpis>.metric-card::after,
+.bank-metrics>.metric-card::before,.bank-metrics>.metric-card::after{
+  display:none!important;
+}
+/* Compact and consistent type scale across the whole workspace. */
+body{font-size:12px;line-height:1.4}
+h1{font-size:19px;line-height:1.2}
+h2{font-size:14px;line-height:1.25}
+h3{font-size:12px;line-height:1.25}
+.bar h1,.bank-page-head h1{font-size:19px}
+.page-subtitle,.bar h1 small{font-size:10px;line-height:1.35}
+.section-title h2,.section-heading h2{font-size:13px}
+.section-title .hint,.section-heading p,.hint{font-size:9.5px;line-height:1.35}
+label,form label,.fields label{font-size:10px;line-height:1.25}
+input,select,textarea,
+input:not([type=checkbox]):not([type=radio]){
+  min-height:30px;padding:5px 8px;font-size:11px;line-height:1.25;border-radius:6px;
+}
+textarea{min-height:48px}
+.btn,button.btn{min-height:27px;padding:4px 9px;font-size:10px;line-height:1.2}
+.btn.small{min-height:23px;padding:3px 7px;font-size:9px}
+.card,.bank-panel,.bank-tool-card,.central-money-widget,.bank-accounts-widget{padding:10px 11px;border-radius:8px}
+.card h2,.bank-panel h2{font-size:13px;margin-bottom:7px}
+.panel-heading{gap:6px;margin-bottom:6px}
+.panel-heading h3{font-size:12px}
+.panel-heading p{font-size:9.5px}
+.section-title,.section-heading{margin:10px 0 6px}
+/* KPI cards: short, uniform and readable. */
+.kpis,.bank-metrics,.followup-summary-grid{gap:7px;margin-bottom:8px}
+.kpis>.kpi,#allocation-kpis>.kpi,#stKpis>.kpi,
+.followup-summary-grid>.card.kpi,.bank-metrics>.metric-card,
+.eod-action-kpis>.metric-card,.eod-page-head>.eod-total-kpi{
+  min-height:62px!important;padding:7px 9px!important;border-radius:8px!important;
+  gap:2px!important;justify-content:center!important;
+}
+.kpi b,.metric-card>b,.eod-total-kpi>b{
+  font-size:16px!important;line-height:1.15!important;margin:2px 0!important;font-weight:700!important;
+}
+.kpi small,.kpi em,.metric-card small,.metric-label{font-size:9px!important;line-height:1.2!important}
+.eod-action-kpis{grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:7px!important}
+.eod-action-kpis>.metric-card{min-width:0;overflow-wrap:anywhere}
+.eod-action-kpis>.metric-card .metric-label{font-size:9px!important;font-weight:650}
+.eod-action-kpis>.metric-card>b{font-size:16px!important}
+.eod-action-kpis>.metric-card>small{font-size:9px!important}
+/* Upcoming collections and follow-up lists: compact banking rows. */
+.account-row{grid-template-columns:28px minmax(0,1fr) auto 8px;gap:7px;padding:5px 4px;border-radius:6px}
+.account-avatar{width:26px;height:26px;font-size:11px}
+.account-details b,.account-balance b{font-size:11.5px;line-height:1.2}
+.account-details small,.account-balance small{font-size:9px;line-height:1.2}
+.account-chevron{font-size:12px}
+.followup-row{grid-template-columns:32px minmax(0,1fr) auto minmax(76px,auto) 7px;gap:7px;padding:5px 4px}
+.followup-date{width:32px;padding:3px 0}
+.followup-date b{font-size:14px}
+.followup-person b,.followup-amount b{font-size:11.5px;line-height:1.2}
+.followup-person small,.followup-amount small{font-size:9px;line-height:1.2}
+.followup-status{font-size:9px;padding:2px 6px}
+.followup-list-card,.followup-all-card{padding:9px 10px;margin-bottom:8px}
+.collect-tools{padding:8px 10px;gap:7px 10px}
+.collect-tools label{min-width:160px}
+.collect-list{padding:3px 10px}
+.collect-row{grid-template-columns:26px minmax(0,1fr) auto auto;gap:5px 8px;padding:5px 0}
+.collect-main b,.collect-amt b{font-size:11.5px;line-height:1.2}
+.collect-main small,.collect-amt small{font-size:9px;line-height:1.2}
+.collect-amt b{font-size:12px}
+.collect-actions{gap:3px}
+.collect-actions .btn{min-height:22px;padding:2px 6px;font-size:8.5px}
+.rate{width:24px;height:24px;font-size:10px}
+.forecast{gap:5px;padding:8px}
+.forecast-col b{font-size:10px}
+.forecast-col small{font-size:8.5px}
+.forecast-bar{height:44px}
+/* Borrower/lending table: compact row height, aligned figures, no date wrapping. */
+#list table{width:100%;table-layout:auto}
+#list th{padding:5px 6px!important;font-size:9px!important;line-height:1.15!important;white-space:nowrap}
+#list td{padding:5px 6px!important;font-size:10px!important;line-height:1.2!important;vertical-align:middle}
+#list td small{font-size:8.5px!important;line-height:1.15!important}
+#list td b{font-size:10px!important}
+#list td:nth-child(6),#list td:nth-child(7),#list td:nth-child(8),
+#list td:nth-child(9),#list td:nth-child(10){white-space:nowrap}
+#list td.roi-cell{min-width:96px!important;width:96px;white-space:nowrap!important}
+#list td.roi-cell b{font-size:10px!important;font-weight:700!important;white-space:nowrap}
+#list .tag{font-size:9px;padding:3px 6px}
+#list .bank-tag{min-width:0;padding:4px 6px}
+#list .meter{height:6px}
+#list .meter+small{font-size:8.5px}
+/* Allocation and statements: fit more rows and keep their KPI values white. */
+#allocation-kpis{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+#allocation-kpis>.kpi{min-height:60px!important;padding:7px 9px!important}
+#allocation-kpis>.kpi b{font-size:16px!important}
+.allocation-list-card{padding:9px 10px}
+.allocation-list-summary{font-size:10px;gap:5px;margin-bottom:6px}
+#allocation-list th,#allocation-list td{padding:5px 7px;font-size:10px;line-height:1.2}
+#stKpis{grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+#stKpis>.kpi{min-height:60px!important;padding:7px 9px!important}
+#stKpis>.kpi b{font-size:15px!important}
+#stTable th,#stTable td{padding:5px 7px;font-size:9.5px;line-height:1.2}
+/* Transaction and transfer forms: smaller fields, consistent label rhythm. */
+.eod-tx,.bank-tool-card{padding:10px!important}
+.eod-tx h2,.bank-tool-card h2{font-size:13px;margin-bottom:5px}
+.eod-tx>.hint,.bank-tool-card>.hint{font-size:9px;line-height:1.3}
+.eod-tx .fields,.bank-tool-card .fields{gap:7px 9px;margin:8px 0}
+.eod-tx label,.bank-tool-card label{font-size:9.5px;line-height:1.2}
+.eod-tx input,.eod-tx select,.eod-tx textarea,
+.bank-tool-card input,.bank-tool-card select,.bank-tool-card textarea{
+  min-height:29px!important;padding:4px 7px!important;font-size:10.5px!important;
+}
+.eod-tx .btn,.bank-tool-card .btn{min-height:25px;padding:4px 8px;font-size:9.5px}
+.eod-tx textarea,.bank-tool-card textarea{min-height:40px!important}
+/* Account cards and account insight panels. */
+.acct-cards{gap:6px}
+.acct-card{min-height:70px!important;padding:7px 9px!important;gap:4px!important;border-radius:8px}
+.acct-top{font-size:10px!important}
+.acct-bal{font-size:16px!important}
+.acct-foot{font-size:8.5px!important}
+.insight-grid{gap:7px;margin-bottom:8px}
+.insight{padding:9px 10px}
+.spend-row{gap:6px;padding:3px 0;font-size:9.5px}
+.spend-bar{height:6px}
+/* Keep neutral white panels dark-text for readability. */
+.card:not(.kpi),.bank-panel,.statement-filters,.collect-list,.followup-list-card,
+.followup-all-card,.eod-tx,.bank-tool-card,.interest-collection-widget,
+.allocation-list-card,.tile,.account-row,.followup-row{
+  color:var(--ink);
+}
+@media(max-width:1100px) and (min-width:821px){
+  .eod-action-kpis{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  #list table{min-width:1100px}
+}
+@media(max-width:820px){
+  body{font-size:12px}
+  h1{font-size:18px}h2{font-size:14px}h3{font-size:12px}
+  .eod-action-kpis{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  #allocation-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #stKpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .followup-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .followup-row{grid-template-columns:30px minmax(0,1fr) auto;gap:6px;padding:6px 2px}
+  .followup-status{grid-column:2;grid-row:2}
+  .followup-amount{grid-column:3;grid-row:1/3}
+  .collect-row{grid-template-columns:24px minmax(0,1fr) auto;gap:5px 7px}
+  .collect-actions{grid-column:2/-1;justify-content:flex-start}
+  #list table{min-width:1050px}
+}
