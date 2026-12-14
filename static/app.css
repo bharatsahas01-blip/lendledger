@@ -757,11 +757,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--brand);box-shadow:0 0
 .forecast-col b{font-size:13px}.forecast-col small{color:var(--muted)}
 .forecast-bar{display:flex;align-items:flex-end;width:100%;max-width:56px;height:110px;border-radius:8px;background:var(--soft)}
 .forecast-bar i{display:block;width:100%;border-radius:8px;background:linear-gradient(180deg,#19a79a,var(--brand))}
-/* Loan calculator */
-.calc-grid{display:grid;grid-template-columns:minmax(260px,340px) minmax(0,1fr);gap:16px;align-items:start}
-.calc-grid .fields{grid-template-columns:minmax(0,1fr)}
 @media (max-width:820px){
-  .calc-grid{grid-template-columns:minmax(0,1fr)}
   .collect-row{grid-template-columns:30px minmax(0,1fr) auto}
   .collect-actions{grid-column:1/-1;justify-content:flex-start}
   .collect-row .collect-actions .btn{flex:1}
@@ -889,4 +885,238 @@ tr.risk-missed td .risk-borrower-link{color:var(--bad)}
   .acct-side .acct-cards{grid-template-columns:repeat(2,minmax(0,1fr))}
   .acct-label{display:none}
   .acct-card .acct-foot span:last-child{display:none}
+}
+
+
+/* =====================================================================
+   LendLedger compact banking workspace — presentation-only redesign.
+   Keeps all data sources, event handlers, API routes and calculations intact.
+   ===================================================================== */
+:root{
+  --app-side:248px;
+  --app-top:64px;
+  --font:"Segoe UI",system-ui,-apple-system,Roboto,"Helvetica Neue",Arial,sans-serif;
+  --display:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+
+/* Fixed, simple left navigation with search and account at the bottom. */
+@media (min-width:821px){
+  header.bank-sidebar.sfdc-global-header{
+    position:fixed;inset:0 0 auto var(--app-side);z-index:50;
+    display:flex;justify-content:flex-end;align-items:center;
+    height:var(--app-top);padding:0 26px;
+    background:var(--card);border-bottom:1px solid var(--line);
+  }
+  header.bank-sidebar::before{content:none}
+  .sfdc-header-right{gap:9px}
+  .notification-bell,.appearance-toggle,.sfdc-signout{
+    color:var(--ink);border:1px solid var(--line);background:var(--card);
+  }
+  .notification-bell:hover,.appearance-toggle:hover,.sfdc-signout:hover{
+    border-color:var(--brand);background:var(--brand-soft);color:var(--brand)
+  }
+  .notification-panel{top:calc(var(--app-top) - 4px);right:20px}
+  .sfdc-nav-bar#appNav{
+    position:fixed;inset:0 auto 0 0;z-index:55;
+    display:flex;flex-direction:column;align-items:stretch;gap:0;
+    width:var(--app-side);height:100dvh;min-height:0;
+    padding:20px 14px 12px;
+    background:var(--deep);border:0;border-right:1px solid #ffffff18;
+    overflow:hidden;
+  }
+  .sfdc-nav-bar .menu-btn,.sfdc-nav-bar .sfdc-nav-meta{display:none!important}
+  .loanledger-side-brand{display:flex;grid-area:auto;margin:0 4px 24px}
+  .loanledger-logo-mark{width:34px;height:34px;flex-basis:34px}
+  .loanledger-side-brand b{font-size:13px;letter-spacing:.11em}
+  .loanledger-side-brand small{font-size:9px}
+  .loanledger-side-search{display:block;grid-area:auto;margin:0 2px 18px}
+  .loanledger-search-title{display:block;margin:0 0 6px;color:#a9b8cd;font-size:9px;font-weight:750;letter-spacing:.14em}
+  .loanledger-search-input input{width:100%;min-height:38px}
+  .sfdc-nav-bar .sfdc-nav{
+    display:flex!important;flex:1 1 auto;flex-direction:column;align-items:stretch;
+    gap:4px;min-height:0;margin:0;padding:0;overflow-x:hidden;overflow-y:auto;
+    scrollbar-width:thin;scrollbar-color:#ffffff35 transparent;
+  }
+  .sfdc-nav-bar .sfdc-nav a{
+    display:flex;flex:0 0 auto;align-items:center;gap:11px;
+    min-height:40px;padding:8px 11px;border:0;border-left:3px solid transparent;
+    border-radius:8px;color:#c2cede;font-size:13px;font-weight:600;
+  }
+  .sfdc-nav-bar .sfdc-nav a:hover{background:#ffffff12;color:#fff}
+  .sfdc-nav-bar .sfdc-nav a.on{
+    border-left-color:var(--accent);background:#ffffff18;color:#fff;
+  }
+  .sfdc-nav-bar .nav-icon{width:18px;height:18px;flex-basis:18px}
+  .sfdc-nav-bar .nav-icon svg{width:17px;height:17px}
+  .sfdc-nav-bar .nav-more{display:none!important}
+  .loanledger-account-link{
+    display:flex;flex:0 0 auto;align-items:center;max-width:none;
+    margin-top:14px;padding:13px 8px 4px;border-top:1px solid #ffffff25;
+    color:#fff;
+  }
+  .loanledger-account-avatar{width:34px;height:34px;flex-basis:34px}
+  .loanledger-account-copy{display:block;min-width:0}
+  .loanledger-account-copy b{font-size:12px}
+  .loanledger-account-copy small{color:#a9b8cd}
+  .loanledger-account-chevron{display:none}
+  .crumbs{
+    position:fixed;top:var(--app-top);left:var(--app-side);right:0;z-index:18;
+    min-height:36px;margin:0;padding:7px 28px;background:var(--card);
+    border-bottom:1px solid var(--line);
+  }
+  .crumbs[hidden]{display:none}
+  main{
+    width:auto;max-width:none;min-width:0;
+    margin:0 0 0 var(--app-side);
+    padding:calc(var(--app-top) + 22px) clamp(18px,2.2vw,32px) 44px;
+  }
+  .crumbs:not([hidden])~main{padding-top:calc(var(--app-top) + 48px)}
+}
+
+/* Tighter page rhythm and smaller cards throughout every workspace page. */
+.bank-page-head{gap:10px;margin-bottom:14px}
+.bank-page-head h1{font-size:22px}
+.page-subtitle{font-size:12px;line-height:1.45}
+.section-heading{margin:20px 0 10px}
+.section-heading h2{font-size:15px}
+.section-heading p{font-size:11.5px}
+.launcher{
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:8px;margin:0 0 14px;
+}
+.tile{min-height:48px;padding:8px 10px;border-radius:9px;gap:8px}
+.tile-ico{width:28px;height:28px;flex-basis:28px;border-radius:8px}
+.tile-ico svg{width:16px;height:16px}
+.tile b{font-size:12.5px}
+.tile small{font-size:10.5px;line-height:1.25}
+.balance-hero{
+  grid-template-columns:minmax(0,1.15fr) minmax(0,2fr);
+  margin-bottom:14px;border-radius:10px;
+}
+.balance-hero-main{padding:13px 16px;min-height:0}
+.balance-amount{margin:7px 0 2px;font-size:clamp(23px,2vw,29px)}
+.balance-caption,.balance-hint{font-size:11px}
+.balance-hero-actions{gap:7px;margin-top:10px}
+.hero-button{min-height:30px;padding:5px 10px;font-size:11.5px}
+.balance-hero-side{grid-template-columns:repeat(3,minmax(0,1fr))}
+.hero-mini{gap:4px;padding:12px 13px}
+.hero-mini b{font:650 17px/1.25 var(--display);letter-spacing:-.03em}
+.hero-mini span,.hero-mini small{font-size:10.5px}
+.kpis,.bank-metrics,.followup-summary-grid{
+  grid-template-columns:repeat(auto-fit,minmax(155px,1fr));
+  gap:8px;margin-bottom:12px;
+}
+.kpi,.metric-card,.eod-detail-card,.eod-page-head .eod-total-kpi{
+  min-height:0;padding:10px 12px;border-radius:10px;
+}
+.kpi b,.metric-card>b,.eod-detail-card>b,.eod-page-head .eod-total-kpi>b{
+  margin:2px 0;font:650 17px/1.3 var(--display)!important;
+  letter-spacing:-.035em;overflow-wrap:anywhere;
+}
+.kpi small,.kpi em,.metric-label,.metric-card small,.eod-total-kpi small{
+  font-size:10.5px!important;line-height:1.35;
+}
+.metric-top{gap:7px;margin-bottom:6px}
+.metric-icon{width:26px;height:26px;flex-basis:26px;font-size:12px}
+.card,.bank-panel,.central-money-widget,.bank-accounts-widget,
+.bank-tool-card,.eod-banks,.eod-tx{
+  padding:14px;border-radius:10px;
+}
+.card h2,.bank-panel h2{margin-bottom:9px;font-size:14px}
+.grid2,.bank-insights-grid,.bank-lower-grid{gap:10px;margin-bottom:12px}
+.grid2{grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))}
+.interest-collection-summary{gap:9px 18px;padding:12px 15px}
+.interest-collection-heading>span:last-child b{font-size:14px}
+.interest-collection-numbers b,.interest-collection-pending b{font:650 16px var(--display)}
+.interest-collection-summary small{font-size:10.5px}
+.interest-collection-progress{height:7px}
+.central-money-head{margin-bottom:12px}
+.central-money-total{padding:10px 13px;gap:5px 12px}
+.central-money-total b{font:650 21px var(--display)}
+.central-money-grid{margin:10px 0 13px}
+.central-money-grid>div{padding:3px 12px}
+.central-money-grid b{font:650 17px var(--display)}
+.central-money-banklist,.bank-account-cards{gap:8px}
+.central-money-bank,.bank-account-card{padding:10px;border-radius:9px}
+.central-money-bank>b,.bank-account-card>b{margin:4px 0;font:650 16px var(--display)}
+.acct-split{grid-template-columns:250px minmax(0,1fr);gap:14px}
+.acct-side .acct-cards{gap:8px}
+.acct-card{min-height:0;padding:10px 12px}
+.acct-bal{font:650 17px var(--display)}
+.acct-top{font-size:12px}
+.acct-foot{font-size:10px}
+.table th,.table td{padding:8px 10px}
+.table th{font-size:10px}
+.table td{font-size:12px}
+.row{padding:7px 0}
+.fields{gap:10px;margin:12px 0}
+input,select,textarea{min-height:38px;padding:8px 10px}
+.btn{min-height:33px;padding:6px 12px;font-size:12px}
+.btn.small{min-height:28px;padding:3px 9px;font-size:11px}
+.followup-row{gap:10px;padding:9px 7px}
+.followup-date{width:38px}
+.followup-status{font-size:10.5px;padding:3px 8px}
+.followup-person small,.followup-amount small{font-size:10.5px}
+
+/* Responsive sidebar and card grid. */
+@media (max-width:1180px) and (min-width:821px){
+  :root{--app-side:224px}
+  .launcher{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .acct-split{grid-template-columns:220px minmax(0,1fr)}
+}
+@media (max-width:980px) and (min-width:821px){
+  :root{--app-side:205px}
+  .sfdc-nav-bar#appNav{padding-left:10px;padding-right:10px}
+  .loanledger-account-copy{display:none}
+  .loanledger-account-link{justify-content:center}
+  .launcher{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .acct-split{grid-template-columns:minmax(0,1fr)}
+  .acct-side .acct-cards{grid-template-columns:repeat(auto-fill,minmax(160px,1fr))}
+}
+@media (max-width:820px){
+  header.bank-sidebar.sfdc-global-header{
+    position:static;display:flex;justify-content:flex-end;width:100%;height:56px;
+    padding:0 14px;background:var(--deep);border:0;
+  }
+  header.bank-sidebar::before{content:"LendLedger";margin-right:auto;color:#fff;font-size:16px;font-weight:700}
+  .sfdc-header-right{gap:7px}
+  .notification-bell,.appearance-toggle,.sfdc-signout{width:32px;height:32px;flex-basis:32px;color:#fff;border-color:#ffffff2e;background:transparent}
+  .sfdc-nav-bar#appNav{
+    position:static;display:block;width:auto;height:auto;min-height:0;
+    padding:8px 12px;background:var(--deep);border:0;overflow:visible;
+  }
+  .loanledger-side-brand,.loanledger-account-link,.loanledger-side-search{display:none!important}
+  .sfdc-nav-bar .sfdc-nav{
+    position:fixed;inset:auto 0 0 0;z-index:40;display:flex!important;
+    flex-direction:row;gap:0;padding:0 4px env(safe-area-inset-bottom);
+    background:var(--card);border-top:1px solid var(--line);overflow-x:auto;
+  }
+  .sfdc-nav-bar .sfdc-nav a{
+    display:flex;flex:1 0 66px;flex-direction:column;justify-content:center;
+    gap:3px;min-height:58px;padding:7px 3px 6px;border:0;border-top:2px solid transparent;
+    border-radius:0;color:var(--muted);font-size:9.5px;line-height:1.15;text-align:center;
+  }
+  .sfdc-nav-bar .sfdc-nav a.on{border-top-color:var(--accent);background:var(--brand-soft);color:var(--brand)}
+  .sfdc-nav-bar .nav-icon{width:16px;height:16px;flex-basis:16px}
+  .sfdc-nav-bar .nav-icon svg{width:15px;height:15px}
+  .sfdc-nav-bar .nav-more{display:none!important}
+  .crumbs{position:static;margin:0;padding:8px 14px}
+  main{width:100%;max-width:none;margin:0;padding:16px 14px calc(90px + env(safe-area-inset-bottom))}
+  .launcher{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .balance-hero{grid-template-columns:minmax(0,1fr)}
+  .balance-hero-side{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .acct-split{grid-template-columns:minmax(0,1fr)}
+}
+@media (max-width:560px){
+  .bank-page-head h1{font-size:20px}
+  .bank-head-actions{width:100%}
+  .bank-head-actions .btn{flex:1}
+  .balance-hero-side{grid-template-columns:minmax(0,1fr)}
+  .hero-mini{padding:10px 14px;border-left:0;border-top:1px solid var(--line)}
+  .hero-mini b{font-size:16px}
+  .kpis,.bank-metrics,.followup-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .tile{padding:8px;gap:7px}
+  .tile small{font-size:10px}
+  .interest-collection-summary{grid-template-columns:minmax(0,1fr)}
+  .interest-collection-progress{grid-column:1}
 }
