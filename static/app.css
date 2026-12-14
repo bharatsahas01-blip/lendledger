@@ -1396,3 +1396,80 @@ td small{font-size:11.5px}
   .acct-card{min-height:100px;padding:10px}
   .acct-bal{font-size:18px}
 }
+
+/* ---------------------------------------------------------------------
+   LendLedger workspace shell — one navigation rail, one utility header,
+   and one content canvas. This replaces the split header/menu/drawer UI.
+   --------------------------------------------------------------------- */
+.workspace-shell{display:grid;grid-template-columns:252px minmax(0,1fr);min-height:100vh;background:var(--bg)}
+.workspace-sidebar{position:sticky;top:0;display:flex;flex-direction:column;gap:22px;width:252px;height:100vh;min-height:620px;padding:24px 16px 16px;background:#102b46;color:#f5f8fc;border-right:1px solid #ffffff12;overflow:hidden}
+.workspace-brand{display:flex;align-items:center;gap:12px;padding:0 8px;color:#fff;text-decoration:none}
+.workspace-brand-mark{display:grid;place-items:center;width:42px;height:42px;flex:0 0 42px;border:1px solid #d8bd7a;border-radius:12px;background:#193c5c;color:#e6ca85;font-size:15px;font-weight:800;letter-spacing:.04em}
+.workspace-brand b{display:block;font-size:17px;letter-spacing:-.02em;line-height:1.25}
+.workspace-brand small{display:block;margin-top:3px;color:#9fb2c6;font-size:9px;font-weight:700;letter-spacing:.15em}
+.workspace-search{display:block;padding:0 4px;color:#a9bbce;font-size:10px;font-weight:750;letter-spacing:.11em}
+.workspace-search-field{position:relative;display:block;margin-top:8px}
+.workspace-search-field svg{position:absolute;left:12px;top:50%;width:16px;height:16px;transform:translateY(-50%);fill:none;stroke:#a9bbce;stroke-width:2}
+.workspace-search-field input{width:100%;min-height:42px;padding:8px 10px 8px 36px;border:1px solid #ffffff24;border-radius:9px;background:#ffffff10;color:#fff;font-size:12px}
+.workspace-search-field input::placeholder{color:#9fb2c6}
+.workspace-search-field input:focus{border-color:#d8bd7a;outline:2px solid #d8bd7a33}
+.workspace-nav{flex:1;min-height:0;overflow-y:auto;padding:2px 0;scrollbar-width:thin;scrollbar-color:#ffffff30 transparent}
+.workspace-nav-group{margin-bottom:18px}
+.workspace-nav-group h2{padding:0 10px;margin:0 0 7px;color:#8fa6bd;font-size:10px;font-weight:750;letter-spacing:.13em;text-transform:uppercase}
+.workspace-nav-group a{display:flex;align-items:center;gap:12px;min-height:42px;margin:2px 0;padding:9px 11px;border-radius:9px;color:#d3deea;font-size:13px;font-weight:550;text-decoration:none;transition:background .15s,color .15s}
+.workspace-nav-group a .nav-icon{width:18px;height:18px;color:#a9bfd4}
+.workspace-nav-group a .nav-icon svg{width:17px;height:17px}
+.workspace-nav-group a:hover{background:#ffffff12;color:#fff}
+.workspace-nav-group a.is-active{background:#244a6d;color:#fff;font-weight:700;box-shadow:inset 3px 0 #e0c27e}
+.workspace-nav-group a.is-active .nav-icon{color:#e0c27e}
+.workspace-account{display:flex;align-items:center;gap:10px;min-width:0;padding:13px 9px 5px;border-top:1px solid #ffffff20;color:#fff;text-decoration:none}
+.workspace-avatar{display:grid;place-items:center;width:36px;height:36px;flex:0 0 36px;border-radius:50%;background:#dce9f4;color:#173b5d;font-size:14px;font-weight:800}
+.workspace-account-copy{flex:1;min-width:0}
+.workspace-account-copy b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}
+.workspace-account-copy small{display:block;margin-top:2px;color:#a9bbce;font-size:11px}
+.workspace-account-arrow{color:#a9bbce;font-size:21px}
+.workspace-main{min-width:0;min-height:100vh}
+.workspace-topbar{position:sticky;top:0;z-index:24;display:flex;align-items:center;gap:16px;min-height:70px;padding:10px clamp(18px,3vw,42px);border-bottom:1px solid var(--line);background:var(--card);box-shadow:0 2px 10px #10223a08}
+.workspace-location{display:flex;flex-direction:column;gap:2px;margin-right:auto}
+.workspace-location span{color:var(--muted);font-size:9px;font-weight:750;letter-spacing:.14em}
+.workspace-location b{font-size:15px;font-weight:700;letter-spacing:-.01em}
+.workspace-actions{display:flex;align-items:center;gap:8px}
+.workspace-action{position:relative;display:grid;place-items:center;width:38px;height:38px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font-size:18px}
+.workspace-action:hover{border-color:var(--brand);background:var(--soft)}
+.workspace-action svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.workspace-action.is-refreshing{animation:workspace-spin .8s linear infinite}
+@keyframes workspace-spin{to{transform:rotate(360deg)}}
+.workspace-signout{color:var(--bad)}
+.workspace-mobile-toggle{display:none;place-items:center;width:40px;height:40px;border:1px solid var(--line);border-radius:9px;background:var(--card);color:var(--ink);font-size:20px}
+.workspace-main>main{width:100%;max-width:1600px;margin:0 auto;padding:28px clamp(18px,3vw,42px) 64px}
+.workspace-overlay{display:none}
+.workspace-shell .notification-panel{top:60px;right:clamp(12px,3vw,42px);z-index:35}
+@media(max-width:980px){
+  .workspace-shell{grid-template-columns:224px minmax(0,1fr)}
+  .workspace-sidebar{width:224px;padding-inline:13px}
+  .workspace-main>main{padding-inline:22px}
+}
+@media(max-width:760px){
+  .workspace-shell{display:block}
+  .workspace-sidebar{position:fixed;z-index:51;inset:0 auto 0 0;width:min(292px,86vw);height:100dvh;min-height:0;transform:translateX(-102%);transition:transform .22s ease;box-shadow:18px 0 44px #07182b40}
+  #root.workspace-nav-open .workspace-sidebar{transform:translateX(0)}
+  .workspace-overlay{position:fixed;inset:0;z-index:50;display:block;width:100%;height:100%;border:0;background:#07182b80}
+  .workspace-overlay[hidden]{display:none}
+  .workspace-topbar{min-height:64px;padding:9px 14px;gap:10px}
+  .workspace-mobile-toggle{display:grid;flex:0 0 40px}
+  .workspace-location{min-width:0}
+  .workspace-location b{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .workspace-actions{gap:5px}
+  .workspace-action{width:35px;height:35px;flex:0 0 35px}
+  .workspace-main>main{padding:18px 14px calc(42px + env(safe-area-inset-bottom))}
+}
+@media(max-width:430px){
+  .workspace-location span{font-size:8px}
+  .workspace-actions{gap:4px}
+  .workspace-action{width:32px;height:32px;flex-basis:32px;border-radius:8px}
+  .workspace-mobile-toggle{width:36px;height:36px;flex-basis:36px}
+}
+@media(prefers-reduced-motion:reduce){
+  .workspace-sidebar,.workspace-action{transition:none}
+  .workspace-action.is-refreshing{animation:none}
+}
