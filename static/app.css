@@ -855,3 +855,38 @@ tr.risk-missed td .risk-borrower-link{color:var(--bad)}
 
 /* Account cards: the hover popup covered the cards below, so it is switched off. Click a card for its full details. */
 .bank-hover{display:none!important}
+
+/* ---- Compact cards (display only): smaller cards so more fits on screen ---- */
+.kpis,.bank-metrics{grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px;margin-bottom:14px}
+.kpi,.metric-card,.hero-mini,.eod-detail-card,.eod-page-head .eod-total-kpi{min-height:0;padding:10px 14px 10px;border-radius:12px;gap:2px}
+.kpi b,.metric-card>b,.hero-mini b,.eod-total-kpi>b,.eod-detail-card>b{font-size:18px!important;margin:1px 0}
+.kpi small,.kpi em,.metric-card small,.metric-label,.hero-mini span,.hero-mini small,.eod-total-kpi small{font-size:11px!important}
+.kpi::before,.metric-card::before,.hero-mini::before,.eod-detail-card::before,.eod-page-head .eod-total-kpi::before{width:22px;height:16px;top:9px;right:11px;border-radius:4px}
+.kpi::after,.metric-card::after,.hero-mini::after,.eod-detail-card::after,.eod-page-head .eod-total-kpi::after{width:90px;height:90px;right:-28px;bottom:-44px}
+.balance-hero-main{min-height:0;padding:14px 16px}
+.acct-cards{grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px;margin-bottom:14px}
+.acct-card{min-height:0;padding:10px 14px;border-radius:12px;gap:4px;box-shadow:0 8px 16px -12px #07213f99}
+.acct-card::after{width:110px;height:110px;right:-30px;top:-40px}
+.acct-top{font-size:13px}
+.acct-label{margin-bottom:-4px;font-size:10px}
+.acct-bal{font-size:19px}
+.acct-foot{font-size:11px}
+.acct-chip{width:24px;height:17px;border-radius:4px}
+.acct-side .acct-cards{gap:8px;margin-bottom:6px}
+.launcher{gap:8px;margin-bottom:14px}
+.tile{flex-direction:row;align-items:center;gap:10px;padding:9px 12px;border-radius:12px}
+.tile-ico{width:30px;height:30px;margin:0;border-radius:9px;flex:0 0 auto}
+.tile-ico svg{width:17px;height:17px}
+.tile b{font-size:13.5px;display:block}
+.tile small{font-size:11.5px;display:block}
+.insight-grid{align-items:start;gap:10px;margin-bottom:14px}
+.card{border-radius:12px}
+@media (max-width:899px){
+  .launcher{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .acct-cards{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width:899px){
+  .acct-side .acct-cards{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .acct-label{display:none}
+  .acct-card .acct-foot span:last-child{display:none}
+}
