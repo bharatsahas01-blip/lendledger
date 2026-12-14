@@ -140,62 +140,40 @@ const route = safely(async () => {
   const limited = me.access?.full === false;
   if (limited && !['overview', 'eod', 'borrowers', 'loan', 'follow-ups', 'activity', 'account'].includes(page || 'overview')) { location.hash = '#overview'; return; }
   const current = ['borrowers', 'lending', 'loan', 'activity', 'daily-transactions', 'finance', 'bank-portfolio', 'statements', 'bank-tools', 'collections', 'account', 'follow-ups', 'eod'].includes(page) ? page : 'overview';
-  const navGroups = limited
-    ? [{label:'Overview',items:[['overview','Dashboard']]},{label:'Lending',items:[['borrowers','Loans'],['follow-ups','Reminders']]},{label:'Workspace',items:[['eod','Accounts'],['activity','Activity log'],['account','Profile & security']]}]
-    : [{label:'Overview',items:[['overview','Dashboard']]},{label:'Lending',items:[['borrowers','Loans'],['lending','Lending'],['collections','Collections'],['follow-ups','Reminders']]},{label:'Money',items:[['eod','Accounts'],['daily-transactions','Transactions'],['statements','Statements'],['bank-tools','Bank tools']]},{label:'Workspace',items:[['activity','Activity log'],['account','Profile & security']]}];
-  const navItems = navGroups.flatMap(group => group.items);
-  root.innerHTML = `<div class="workspace-shell">
-    <aside class="workspace-sidebar" id="workspaceSidebar" aria-label="Main navigation">
-      <a class="workspace-brand" href="#overview" aria-label="LendLedger dashboard">
-        <span class="workspace-brand-mark">LL</span>
-        <span><b>LendLedger</b><small>LENDING WORKSPACE</small></span>
-      </a>
-      <label class="workspace-search" for="crm-search">
-        <span>SEARCH RECORDS</span>
-        <span class="workspace-search-field"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg><input id="crm-search" type="search" placeholder="Name, phone or loan ID" value="${esc(filter.q)}" autocomplete="off"></span>
-      </label>
-      <nav class="workspace-nav">
-        ${navGroups.map(group => `<section class="workspace-nav-group"><h2>${esc(group.label)}</h2>${group.items.map(([key,label]) => `<a href="#${key}" class="${key===current||(key==='borrowers'&&current==='loan')?'is-active':''}" ${key===current?'aria-current="page"':''}><span class="nav-icon">${navIcon(key)}</span><span>${esc(label)}</span></a>`).join('')}</section>`).join('')}
-      </nav>
-      <a class="workspace-account" href="#account">
-        <span class="workspace-avatar">${esc((me.business || me.name || 'L').slice(0,1).toUpperCase())}</span>
-        <span class="workspace-account-copy"><b>${esc(me.business || me.name || 'My account')}</b><small>Account settings</small></span>
-        <span class="workspace-account-arrow">›</span>
-      </a>
-    </aside>
-    <div class="workspace-main">
-      <header class="workspace-topbar">
-        <button type="button" class="workspace-mobile-toggle" id="mobileNavToggle" aria-label="Open navigation" aria-expanded="false">☰</button>
-        <div class="workspace-location"><span>PRIVATE LENDING</span><b>${esc((navItems.find(([key])=>key===current||(key==='borrowers'&&current==='loan'))||['','Dashboard'])[1])}</b></div>
-        <div class="workspace-actions">
-          <button type="button" class="workspace-action" id="refreshData" aria-label="Refresh all data" title="Refresh data">↻</button>
-          <button type="button" class="workspace-action notification-bell" id="notificationBell" aria-label="Follow-up notifications" title="Follow-up notifications"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg><span class="notification-count" id="notificationCount" hidden>0</span></button>
-          <button type="button" class="workspace-action" id="appearanceToggle" aria-label="Switch appearance" title="Switch appearance"><span aria-hidden="true">${currentTheme === 'dark' ? '☀' : '☾'}</span></button>
-          <button type="button" class="workspace-action workspace-signout" id="out" title="Sign out" aria-label="Sign out">⇥</button>
-        </div>
-        <div class="notification-panel" id="notificationPanel" hidden><div class="notification-panel-head"><b>Follow-up alerts</b><a href="#follow-ups">View all</a></div><div id="notificationItems"><p class="panel-empty">Loading reminders…</p></div></div>
-      </header>
-      <main></main>
-    </div>
-    <button type="button" class="workspace-overlay" id="workspaceOverlay" aria-label="Close navigation" hidden></button>
-  </div>`;
-  const sidebar = $('#workspaceSidebar'), mobileToggle = $('#mobileNavToggle'), overlay = $('#workspaceOverlay');
-  const setMobileNav = open => {
-    root.classList.toggle('workspace-nav-open', open);
-    mobileToggle.setAttribute('aria-expanded', String(open));
-    mobileToggle.setAttribute('aria-label', open ? 'Close navigation' : 'Open navigation');
-    mobileToggle.textContent = open ? '×' : '☰';
-    overlay.hidden = !open;
-    if (open) sidebar.querySelector('a')?.focus();
-  };
-  mobileToggle.onclick = () => setMobileNav(!root.classList.contains('workspace-nav-open'));
-  overlay.onclick = () => setMobileNav(false);
-  sidebar.addEventListener('click', event => { if (event.target.closest('a')) setMobileNav(false); });
-  document.addEventListener('keydown', event => { if (event.key === 'Escape' && root.classList.contains('workspace-nav-open')) setMobileNav(false); });
+  const navItems = (limited
+    ? [['overview', 'Dashboard'], ['borrowers', 'Loans'], ['eod', 'Accounts'], ['follow-ups', 'Reminders'], ['activity', 'Activity log'], ['account', 'Profile & security']]
+    : [['overview', 'Dashboard'], ['collections', 'Collections'], ['eod', 'Accounts'], ['statements', 'Statements'], ['bank-tools', 'Bank tools'], ['borrowers', 'Loans'], ['lending', 'Lending'], ['follow-ups', 'Reminders'], ['activity', 'Activity log'], ['account', 'Profile & security']]);
+  root.innerHTML = `<header class="bank-sidebar sfdc-global-header">
+    <button type="button" class="mobile-menu-toggle" id="mobileNavToggle" aria-label="Open navigation" aria-expanded="false">☰</button>
+    <div class="sfdc-header-right"><span class="sfdc-context">LOAN LEDGER WORKSPACE</span><button type="button" class="appearance-toggle" id="refreshData" aria-label="Refresh all data" title="Refresh all data"><span aria-hidden="true">↻</span></button><button type="button" class="notification-bell" id="notificationBell" aria-label="Follow-up notifications" title="Follow-up notifications"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg><span class="notification-count" id="notificationCount" hidden>0</span></button><button type="button" class="appearance-toggle" id="appearanceToggle" aria-label="Switch to dark appearance" title="Switch to dark appearance"><span aria-hidden="true">${currentTheme === 'dark' ? '☀' : '☾'}</span></button><button class="sfdc-signout" id="out" title="Sign out" aria-label="Sign out">⇥</button></div>
+    <div class="notification-panel" id="notificationPanel" hidden><div class="notification-panel-head"><b>Follow-up alerts</b><a href="#follow-ups">View all</a></div><div id="notificationItems"><p class="panel-empty">Loading reminders…</p></div></div>
+  </header>
+  <div class="sfdc-nav-bar" id="appNav">
+    <button type="button" class="menu-btn" id="menuBtn" aria-haspopup="dialog" aria-controls="navDrawer" aria-expanded="false"><span class="menu-lines" aria-hidden="true"></span><span>Menu</span></button>
+    <a class="loanledger-side-brand" href="#overview" aria-label="Loan Ledger home"><span class="loanledger-logo-mark" aria-hidden="true"><svg viewBox="0 0 40 40"><path d="M7 16.5 20 7l13 9.5v15a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2z"/><path d="M14 33V21h12v12M12 16h16M17 16v-4h6v4"/></svg></span><span><b>LOAN LEDGER</b><small>LENDING MANAGEMENT</small></span></a>
+    <label class="sfdc-global-search loanledger-side-search" for="crm-search"><span class="loanledger-search-title">FIND A BORROWER</span><span class="loanledger-search-input"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg><input id="crm-search" type="search" placeholder="Name, phone or loan ID" value="${esc(filter.q)}" autocomplete="off"></span></label>
+    <nav class="sfdc-nav bank-nav">${navItems.map(([k, n]) => `<a href="#${k}" class="${k === current || (k === 'borrowers' && current === 'loan') ? 'on' : ''}" aria-current="${k === current ? 'page' : 'false'}"><span class="nav-icon">${navIcon(k)}</span><span class="nav-label">${n}</span></a>`).join('')}</nav>
+    <a class="loanledger-account-link" href="#account"><span class="loanledger-account-avatar">${esc((me.business || me.name || 'L').slice(0,1).toUpperCase())}</span><span class="loanledger-account-copy"><b>${esc(me.business || me.name)}</b><small>Account & settings</small></span><span class="loanledger-account-chevron">›</span></a>
+    <button type="button" class="sfdc-nav-meta" id="sidebarToggle" aria-label="Collapse sidebar" title="Collapse sidebar"><span class="sidebar-toggle-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M15 18l-6-6 6-6"/></svg></span><span class="sidebar-toggle-text">Collapse menu</span></button>
+  </div>
+  <div class="crumbs" id="crumbs" ${current === 'overview' ? 'hidden' : ''}><a href="#overview" class="crumb-back">← Home</a><span class="crumb-sep">›</span><b>${esc((navItems.find(([k]) => k === current || (k === 'borrowers' && current === 'loan')) || ['', 'Page'])[1])}</b></div>
+  <div class="drawer-backdrop" id="drawerBack" hidden></div>
+  <aside class="nav-drawer" id="navDrawer" role="dialog" aria-modal="true" aria-label="Main menu" aria-hidden="true">
+    <div class="drawer-head"><b>Menu</b><button type="button" class="drawer-close" id="drawerClose" aria-label="Close menu">✕</button></div>
+    ${(limited ? [['', [['overview', 'Dashboard'], ['borrowers', 'Loans'], ['eod', 'Accounts'], ['follow-ups', 'Reminders'], ['activity', 'Activity log']]], ['You', [['account', 'Profile & security']]]] : [['', [['overview', 'Dashboard']]], ['Money', [['eod', 'Accounts'], ['statements', 'Statements'], ['bank-tools', 'Bank tools']]], ['Lending', [['collections', 'Collections'], ['borrowers', 'Loans'], ['lending', 'Lending'], ['follow-ups', 'Reminders']]], ['Tools', [['activity', 'Activity log']]], ['You', [['account', 'Profile & security']]]]).map(([h, items]) => (h ? '<h4>' + h + '</h4>' : '') + items.map(([k, n]) => '<a href="#' + k + '" class="' + (k === current || (k === 'borrowers' && current === 'loan') ? 'on' : '') + '"><span class="nav-icon">' + navIcon(k) + '</span>' + n + '</a>').join('')).join('')}
+  </aside><main></main>`;
+  const drawer = $('#navDrawer'), backdrop = $('#drawerBack'), menuBtn = $('#menuBtn');
+  const setDrawer = open => { drawer.classList.toggle('open', open); backdrop.hidden = !open; drawer.setAttribute('aria-hidden', String(!open)); menuBtn.setAttribute('aria-expanded', String(open)); if (open) $('#drawerClose').focus(); };
+  menuBtn.onclick = () => setDrawer(!drawer.classList.contains('open'));
+  $('#drawerClose').onclick = backdrop.onclick = () => setDrawer(false);
+  drawer.addEventListener('click', e => { if (e.target.closest('a')) setDrawer(false); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && drawer.classList.contains('open')) setDrawer(false); });
+  const mobileToggle = $('#mobileNavToggle'), sidebarToggle = $('#sidebarToggle');
   const bell = $('#notificationBell'), notificationPanel = $('#notificationPanel');
   bell.setAttribute('aria-expanded', 'false');
   bell.addEventListener('click', event => {
-    event.preventDefault(); event.stopPropagation();
+    event.preventDefault();
+    event.stopPropagation();
     const alerts = followupAlerts(data?.loans || [], data?.today || '');
     $('#notificationItems').innerHTML = alerts.slice(0,12).map(l => `<a class="notification-item" href="#loan/${l.id}"><span class="notification-mark ${l.alertKind}">${l.alertKind === 'overdue' ? '!' : '•'}</span><span><b>${esc(l.name)}</b><small>${esc(l.alertLabel)} · ${dt(l.next_date)}</small></span><strong>${rs(l.outstanding)}</strong></a>`).join('') || '<p class="panel-empty">No follow-up alerts right now.</p>';
     const opening = notificationPanel.hidden;
@@ -206,12 +184,17 @@ const route = safely(async () => {
   notificationPanel.addEventListener('click', event => event.stopPropagation());
   document.addEventListener('click', event => {
     if (!notificationPanel.hidden && !notificationPanel.contains(event.target) && !bell.contains(event.target)) {
-      notificationPanel.hidden = true; notificationPanel.style.display = 'none'; bell.setAttribute('aria-expanded', 'false');
+      notificationPanel.hidden = true;
+      notificationPanel.style.display = 'none';
+      bell.setAttribute('aria-expanded', 'false');
     }
   });
   document.addEventListener('keydown', event => {
     if (event.key === 'Escape' && !notificationPanel.hidden) {
-      notificationPanel.hidden = true; notificationPanel.style.display = 'none'; bell.setAttribute('aria-expanded', 'false'); bell.focus();
+      notificationPanel.hidden = true;
+      notificationPanel.style.display = 'none';
+      bell.setAttribute('aria-expanded', 'false');
+      bell.focus();
     }
   });
   const appearanceToggle = $('#appearanceToggle');
@@ -224,6 +207,32 @@ const route = safely(async () => {
   };
   appearanceToggle.setAttribute('aria-label', `Switch to ${currentTheme === 'dark' ? 'light' : 'dark'} appearance`);
   appearanceToggle.title = `Switch to ${currentTheme === 'dark' ? 'light' : 'dark'} appearance`;
+  mobileToggle.onclick = () => {
+    const open = root.classList.toggle('mobile-nav-open');
+    mobileToggle.setAttribute('aria-expanded', String(open));
+    mobileToggle.setAttribute('aria-label', open ? 'Close navigation' : 'Open navigation');
+    mobileToggle.textContent = open ? '×' : '☰';
+  };
+  document.querySelectorAll('.sfdc-nav a').forEach(a => { a.title = a.textContent.trim(); });
+  const nav = $('.sfdc-nav'), more = document.createElement('button');
+  more.type = 'button'; more.className = 'nav-more'; more.id = 'moreNav'; more.setAttribute('aria-expanded', 'false');
+  more.innerHTML = '<span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></span><span>More</span>';
+  more.onclick = e => { e.stopPropagation(); more.setAttribute('aria-expanded', String(root.classList.toggle('more-open'))); };
+  nav.append(more);
+  nav.addEventListener('click', e => { if (e.target.closest('a')) root.classList.remove('more-open'); });
+  const syncSidebar = collapsed => {
+    sidebarToggle.setAttribute('aria-label', collapsed ? 'Expand sidebar' : 'Collapse sidebar');
+    sidebarToggle.setAttribute('aria-expanded', String(!collapsed));
+    sidebarToggle.title = collapsed ? 'Expand sidebar' : 'Collapse sidebar';
+    const t = $('.sidebar-toggle-text', sidebarToggle); if (t) t.textContent = collapsed ? 'Expand menu' : 'Collapse menu';
+  };
+  try { if (localStorage.getItem('ll-sidebar') === '1') root.classList.add('sidebar-collapsed'); } catch {}
+  syncSidebar(root.classList.contains('sidebar-collapsed'));
+  sidebarToggle.onclick = () => {
+    const collapsed = root.classList.toggle('sidebar-collapsed');
+    try { localStorage.setItem('ll-sidebar', collapsed ? '1' : '0'); } catch {}
+    syncSidebar(collapsed);
+  };
   $('#crm-search').onkeydown = e => { if (e.key === 'Enter' && filter.q !== e.target.value.trim()) { filter.q = e.target.value.trim(); location.hash = 'borrowers'; } else if (e.key === 'Enter') location.hash = 'borrowers'; };
   $('#crm-search').onchange = e => { filter.q = e.target.value.trim(); };
   $('#refreshData').onclick = safely(async () => {
