@@ -422,16 +422,16 @@ function overview(main) {
     ${launcherTiles()}
     <section class="balance-hero">
       <div class="balance-hero-main" id="principalPanelOpen" role="button" tabindex="0" aria-haspopup="dialog">
-        <div class="balance-label"><span class="balance-dot"></span> PRINCIPAL OUTSTANDING <span class="balance-info" title="Principal still to be returned. This is not bank cash balance.">i</span></div>
+        <div class="balance-label"><span class="balance-dot"></span> PRINCIPAL OUT. <span class="balance-info" title="Principal still to be returned. This is not bank cash balance.">i</span></div>
         <div class="balance-amount">${rs(t.outstanding)}</div>
-        <div class="balance-caption">Across ${t.active} active loans · ${t.loans} total accounts</div>
-        <div class="balance-hint">Click to see who has paid principal and who has not</div>
+        <div class="balance-caption">${t.active} active · ${t.loans} total</div>
+        <div class="balance-hint">View principal repayments</div>
         <div class="balance-hero-actions"><button class="hero-button primary" id="hero-add">＋ Disburse a loan</button><a class="hero-button" href="#borrowers">View loan accounts <span>→</span></a></div>
       </div>
       <div class="balance-hero-side">
-        <div class="hero-mini"><span>Total principal deployed</span><b>${rs(t.disbursed)}</b><small>${rs(t.principal_paid)} returned</small></div>
-        <div class="hero-mini"><span>Interest received</span><b>${rs(t.interest_paid)}</b><small>Collected revenue, all time</small></div>
-        <div class="hero-mini"><span>Unpaid interest</span><b>${rs(t.interest_due)}</b><small>${t.overdue_loans} loan(s) overdue</small></div>
+        <div class="hero-mini"><span>Principal lent</span><b>${rs(t.disbursed)}</b><small>${rs(t.principal_paid)} returned</small></div>
+        <div class="hero-mini"><span>Interest collected</span><b>${rs(t.interest_paid)}</b><small>Collected revenue, all time</small></div>
+        <div class="hero-mini"><span>Interest due</span><b>${rs(t.interest_due)}</b><small>${t.overdue_loans} loan(s) overdue</small></div>
       </div>
       <div class="hero-decoration" aria-hidden="true"><span></span><span></span><span></span></div>
     </section>
