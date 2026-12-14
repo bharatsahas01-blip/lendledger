@@ -1120,3 +1120,77 @@ input,select,textarea{min-height:38px;padding:8px 10px}
   .interest-collection-summary{grid-template-columns:minmax(0,1fr)}
   .interest-collection-progress{grid-column:1}
 }
+
+
+/* ---------------------------------------------------------------------
+   Compact workspace pass — tighter navigation and statement workspace.
+   CSS only: no data, API, ledger, balance or calculation behavior changes.
+   --------------------------------------------------------------------- */
+:root{--app-side:184px;--app-top:58px}
+@media(min-width:821px){
+  .sfdc-nav-bar#appNav{padding:16px 10px 10px}
+  .loanledger-side-brand{gap:8px;margin:0 2px 18px}
+  .loanledger-logo-mark{width:30px;height:30px;flex-basis:30px}
+  .loanledger-logo-mark svg{width:21px;height:21px}
+  .loanledger-side-brand b{font-size:11px;letter-spacing:.08em}
+  .loanledger-side-brand small{font-size:8px;letter-spacing:.12em}
+  .loanledger-side-search{margin:0 0 12px}
+  .loanledger-search-title{font-size:8px}
+  .loanledger-search-input input{min-height:34px;padding-left:31px;font-size:11px}
+  .sfdc-nav-bar .sfdc-nav{gap:2px}
+  .sfdc-nav-bar .sfdc-nav a{min-height:36px;padding:7px 8px;gap:8px;font-size:11.5px;border-radius:6px}
+  .sfdc-nav-bar .nav-icon,.sfdc-nav-bar .nav-icon svg{width:15px;height:15px;flex-basis:15px}
+  .loanledger-account-link{gap:8px;margin-top:10px;padding:10px 5px 2px}
+  .loanledger-account-avatar{width:29px;height:29px;flex-basis:29px}
+  .loanledger-account-copy b{font-size:11px}
+  .loanledger-account-copy small{font-size:10px}
+  header.bank-sidebar.sfdc-global-header{height:var(--app-top);padding:0 20px}
+  .crumbs{top:var(--app-top);min-height:34px;padding:6px 22px}
+  main{padding:calc(var(--app-top) + 18px) clamp(16px,1.5vw,24px) 36px}
+  .crumbs:not([hidden])~main{padding-top:calc(var(--app-top) + 42px)}
+}
+/* Statement page: filters are a compact toolbar, totals are a single-line
+   overview, and the ledger receives the visual priority. */
+.statement-filters{padding:14px 16px;margin-bottom:12px}
+.statement-filters .fields{
+  display:grid;grid-template-columns:repeat(4,minmax(130px,1fr));
+  gap:10px 12px;margin:0;
+}
+.statement-filters .fields label{font-size:11px}
+.statement-filters .fields label>input,
+.statement-filters .fields label>select{margin-top:4px;min-height:35px;padding:6px 9px;font-size:12px}
+.statement-filters .fields .wide{grid-column:1/-1}
+.bank-page-head:has(+.statement-filters){align-items:center;gap:12px;margin-bottom:12px}
+.bank-page-head:has(+.statement-filters) h1{font-size:20px}
+.bank-page-head:has(+.statement-filters) .page-subtitle{font-size:11.5px}
+.bank-page-head:has(+.statement-filters) .bank-head-actions{gap:7px}
+.bank-page-head:has(+.statement-filters) .btn{min-height:32px;padding:5px 10px;font-size:11.5px}
+#stKpis.kpis{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:0 0 12px}
+#stKpis .kpi{min-height:0;padding:10px 12px;border-radius:9px;box-shadow:none}
+#stKpis .kpi small{font-size:9.5px;letter-spacing:.055em;text-transform:uppercase}
+#stKpis .kpi b{font-size:17px!important;line-height:1.25;margin:4px 0 2px}
+#stKpis .kpi em{font-size:10px}
+#stTable{max-height:calc(100vh - 385px);min-height:240px}
+#stTable th{font-size:9px;letter-spacing:.06em}
+#stTable td{padding:8px 10px;font-size:11.5px}
+#stTable td small{font-size:9.5px}
+#stTable td b{font-weight:650}
+@media(max-width:1100px) and (min-width:821px){
+  :root{--app-side:174px}
+  .statement-filters .fields{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #stKpis.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:820px){
+  .statement-filters{padding:12px}
+  .statement-filters .fields{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .statement-filters .fields .wide{grid-column:1/-1}
+  .bank-page-head:has(+.statement-filters){align-items:flex-start}
+  .bank-page-head:has(+.statement-filters) .bank-head-actions{width:auto}
+  #stKpis.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #stTable{max-height:none}
+}
+@media(max-width:480px){
+  .statement-filters .fields{grid-template-columns:minmax(0,1fr)}
+  .statement-filters .fields .wide{grid-column:1}
+  .bank-page-head:has(+.statement-filters) .bank-head-actions{width:100%}
+}
