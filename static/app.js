@@ -139,7 +139,7 @@ const route = safely(async () => {
   // Accounts without full access (display only) see just these screens.
   const limited = me.access?.full === false;
   if (limited && !['overview', 'eod', 'borrowers', 'loan', 'follow-ups', 'activity', 'account'].includes(page || 'overview')) { location.hash = '#overview'; return; }
-  const current = ['borrowers', 'lending', 'loan', 'activity', 'daily-transactions', 'finance', 'bank-portfolio', 'statements', 'bank-tools', 'collections' , 'account', 'follow-ups', 'eod'].includes(page) ? page : 'overview';
+  const current = ['borrowers', 'lending', 'loan', 'activity', 'daily-transactions', 'finance', 'bank-portfolio', 'statements', 'bank-tools', 'collections', 'account', 'follow-ups', 'eod'].includes(page) ? page : 'overview';
   const navItems = (limited
     ? [['overview', 'Dashboard'], ['borrowers', 'Loans'], ['eod', 'Accounts'], ['follow-ups', 'Reminders'], ['activity', 'Activity log'], ['account', 'Profile & security']]
     : [['overview', 'Dashboard'], ['collections', 'Collections'], ['eod', 'Accounts'], ['statements', 'Statements'], ['bank-tools', 'Bank tools'], ['borrowers', 'Loans'], ['lending', 'Lending'], ['follow-ups', 'Reminders'], ['activity', 'Activity log'], ['account', 'Profile & security']]);
