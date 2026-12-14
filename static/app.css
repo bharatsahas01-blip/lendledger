@@ -852,3 +852,6 @@ input:focus,select:focus,textarea:focus{border-color:var(--brand);box-shadow:0 0
 .tag.upcoming{background:var(--warn-bg);color:var(--warn)}
 tr.risk-missed td{background:var(--bad-bg)}
 tr.risk-missed td .risk-borrower-link{color:var(--bad)}
+
+/* Account cards: the hover popup covered the cards below, so it is switched off. Click a card for its full details. */
+.bank-hover{display:none!important}
