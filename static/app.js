@@ -156,7 +156,7 @@ const route = safely(async () => {
     <a class="loanledger-account-link" href="#account"><span class="loanledger-account-avatar">${esc((me.business || me.name || 'L').slice(0,1).toUpperCase())}</span><span class="loanledger-account-copy"><b>${esc(me.business || me.name)}</b><small>Account & settings</small></span><span class="loanledger-account-chevron">›</span></a>
     <button type="button" class="sfdc-nav-meta" id="sidebarToggle" aria-label="Collapse sidebar" title="Collapse sidebar"><span class="sidebar-toggle-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M15 18l-6-6 6-6"/></svg></span><span class="sidebar-toggle-text">Collapse menu</span></button>
   </div>
-  <div class="crumbs" id="crumbs" ${current === 'overview' ? 'hidden' : ''}><a href="#overview" class="crumb-back">← Home</a><span class="crumb-sep">›</span><b>${esc((navItems.find(([k]) => k === current || (k === 'borrowers' && current === 'loan')) || ['', 'Page'])[1])}</b></div>
+  <div class="crumbs" id="crumbs" ${current === 'overview' ? 'hidden' : ''}><a href="#overview" class="crumb-back" aria-label="Back to Home" title="Back to Home">←</a><a href="#overview" class="crumb-home">Home</a><span class="crumb-sep">›</span><b>${esc((navItems.find(([k]) => k === current || (k === 'borrowers' && current === 'loan')) || ['', 'Page'])[1])}</b></div>
   <div class="drawer-backdrop" id="drawerBack" hidden></div>
   <aside class="nav-drawer" id="navDrawer" role="dialog" aria-modal="true" aria-label="Main menu" aria-hidden="true">
     <div class="drawer-head"><b>Menu</b><button type="button" class="drawer-close" id="drawerClose" aria-label="Close menu">✕</button></div>
