@@ -2700,3 +2700,72 @@ html body .balance-hero-side .hero-mini{min-height:0;padding:14px 16px}
   .bank-filter-drawer-foot{padding:12px 16px calc(12px + env(safe-area-inset-bottom))}
   .bank-filter-drawer-foot .btn{flex:1}
 }
+
+/* =====================================================================
+   HDFC-STYLE THEME: white surfaces, navy + red, flat cards, plain lists.
+   Presentation only. To change colours later, edit the tokens below.
+   ===================================================================== */
+:root{
+  --bg:#f4f6fa;--card:#fff;--soft:#f4f7fb;--ink:#1b2a41;--muted:#5d6c80;--line:#dde4ee;
+  --brand:#004c8f;--brand-soft:#e6eef8;--accent:#ed1c24;--deep:#00264d;--deep-2:#004c8f;
+  --good:#0f7a55;--good-bg:#e6f3ec;--bad:#c4161c;--bad-bg:#fdecea;--warn:#8a5a00;--warn-bg:#fdf1d6;
+  --radius:12px;--ring:0 1px 3px #00264d14,0 6px 18px -12px #00264d40;
+}
+body[data-theme="dark"],:root[data-theme="dark"]{--bg:#0a111d;--card:#111a29;--soft:#172234;--ink:#e8edf5;--muted:#93a1b7;--line:#25334a;--brand:#7fb2ee;--brand-soft:#1a2b46;--deep:#e8edf5;--ring:none}
+h1{color:var(--deep)}.eyebrow{color:var(--accent)}
+th,table th{background:#eef3f9;color:var(--deep);text-transform:uppercase;letter-spacing:.05em}
+body[data-theme="dark"] th{background:#172234}
+.card,.bank-panel,.interest-collection-widget,.central-money-widget,.bank-accounts-widget,details.fold{border-radius:12px;border:1px solid var(--line);box-shadow:var(--ring)}
+.btn,button.btn,a.btn{border-radius:8px}
+.btn:not(.alt){background:var(--brand);border-color:var(--brand);box-shadow:none}
+.btn.alt{color:var(--brand);border-color:#b7c9e0;background:#fff}
+input,select,textarea{border-radius:8px}
+.bank-tool-tabs .btn,.interest-tabs button{border-radius:8px}
+.bank-tool-tabs .btn.on,.interest-tabs button[aria-pressed=true]{background:var(--brand)!important;color:#fff!important;border-color:var(--brand)!important}
+
+/* flat figure cards: white, navy numbers, coloured top rule (no gradients) */
+html body :is(.kpi,.metric-card,.hero-mini,.eod-detail-card,.eod-page-head .eod-total-kpi):not(#x){background:var(--card)!important;color:var(--ink)!important;border:1px solid var(--line)!important;border-top:3px solid var(--brand)!important;border-radius:12px!important;box-shadow:var(--ring)!important}
+html body :is(.kpi,.metric-card,.hero-mini,.eod-detail-card,.eod-total-kpi):not(#x)::before,html body :is(.kpi,.metric-card,.hero-mini,.eod-detail-card,.eod-total-kpi):not(#x)::after{content:none!important}
+html body :is(.kpi,.metric-card,.hero-mini,.eod-detail-card,.eod-total-kpi):not(#x) :is(small,em,span,.metric-label){color:var(--muted)!important}
+html body :is(.kpi,.metric-card,.hero-mini,.eod-detail-card,.eod-total-kpi):not(#x) b{color:var(--deep)!important}
+html body :is(.kpi.due,.balance-hero-side .hero-mini:nth-child(4)):not(#x):not(#y){border-top-color:var(--accent)!important}
+html body :is(.kpi.rev,.balance-hero-side .hero-mini:nth-child(3)):not(#x):not(#y){border-top-color:var(--good)!important}
+html body .balance-hero-main{background:linear-gradient(135deg,#00264d,#004c8f)!important;color:#fff!important;border-radius:14px!important;box-shadow:var(--ring)!important}
+html body .balance-hero-main *{color:#fff}
+html body .balance-hero-main .balance-dot{background:var(--accent)}
+/* bank cards in HDFC blues + one red */
+.acct-card.t0{background:linear-gradient(135deg,#00264d,#004c8f)!important}
+.acct-card.t1{background:linear-gradient(135deg,#8e1b1f,#ed1c24)!important}
+.acct-card.t2{background:linear-gradient(135deg,#0b3d91,#1f78c8)!important}
+.acct-card.t3{background:linear-gradient(135deg,#16344f,#3b6c9c)!important}
+.acct-card.t4{background:linear-gradient(135deg,#2d3a4d,#5b6b80)!important}
+/* quick links + alert */
+html body .bk-quick .act{border-radius:12px;box-shadow:none}
+html body .bk-quick .act span{border-radius:50%}
+html body .bk-quick .act:first-child span{background:var(--accent)}
+.bk-alert{border-radius:10px}
+.calendar-tile,.account-avatar{background:var(--brand-soft);color:var(--brand)}
+
+/* desktop header: white banner, navy menu bar, red active underline */
+@media (min-width:1200px){
+  html body .sfdc-nav-bar#appNav{background:#fff!important;box-shadow:0 2px 10px -6px #00264d55;grid-template-rows:64px 46px}
+  html body .loanledger-side-brand b{color:var(--deep)}html body .loanledger-side-brand small{color:var(--muted)}
+  html body .loanledger-logo-mark{background:var(--brand);border-radius:8px}
+  html body .loanledger-search-input input{background:#f1f4f9;border:1px solid var(--line);color:var(--ink);border-radius:8px}
+  html body .loanledger-search-input input::placeholder{color:#7b8aa0}
+  html body .loanledger-account-copy b{color:var(--deep)}html body .loanledger-account-copy small{color:var(--muted)}
+  html body .loanledger-account-link{color:var(--deep)}
+  html body .notification-bell,html body .appearance-toggle,html body .sfdc-signout{color:var(--brand);border:1px solid #b7c9e0;background:#fff}
+  html body .notification-bell:hover,html body .appearance-toggle:hover,html body .sfdc-signout:hover{background:var(--brand-soft);color:var(--brand);border-color:var(--brand)}
+  html body .sfdc-nav-bar .sfdc-nav{background:var(--brand)!important;border:0!important;height:46px}
+  html body .sfdc-nav-bar .sfdc-nav a{color:#dbe7f6!important;height:46px;font-weight:600}
+  html body .sfdc-nav-bar .sfdc-nav a:hover{background:#ffffff1c!important;color:#fff!important}
+  html body .sfdc-nav-bar .sfdc-nav a.on{color:#fff!important;border-bottom-color:var(--accent)!important;background:#ffffff14!important}
+  html body{--app-top:110px}
+}
+/* phone/tablet: solid navy header, white bottom bar with red marker */
+@media (max-width:1199px){
+  html body header.bank-sidebar.sfdc-global-header{background:var(--brand)!important}
+  html body .sfdc-nav-bar .sfdc-nav{border-radius:16px;box-shadow:0 -4px 24px -8px #00264d66,0 0 0 1px var(--line)}
+  html body .sfdc-nav-bar .sfdc-nav a.on{background:var(--brand-soft);color:var(--brand);box-shadow:inset 0 3px 0 var(--accent)}
+}
