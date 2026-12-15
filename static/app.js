@@ -169,6 +169,7 @@ const route = safely(async () => {
   $('#drawerClose').onclick = backdrop.onclick = () => setDrawer(false);
   drawer.addEventListener('click', e => { if (e.target.closest('a')) setDrawer(false); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && drawer.classList.contains('open')) setDrawer(false); });
+  { const nav = $('.bank-nav'); if (nav) { const more = document.createElement('button'); more.type = 'button'; more.className = 'tab-more'; more.innerHTML = '<span class="nav-icon"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></span><span class="nav-label">More</span>'; more.onclick = () => setDrawer(true); nav.append(more); } }
   const mobileToggle = $('#mobileNavToggle'), sidebarToggle = $('#sidebarToggle');
   const bell = $('#notificationBell'), notificationPanel = $('#notificationPanel');
   bell.setAttribute('aria-expanded', 'false');
@@ -417,14 +418,20 @@ function overview(main) {
   const netCollected = t.interest_paid - t.interest_due;
   main.innerHTML = `
     <div class="bank-page-head dash-head">
-      <div><div class="eyebrow">${dt(data.today)}</div><h1>${new Date(Date.now() + 5.5 * 36e5).getUTCHours() < 12 ? "Good morning" : new Date(Date.now() + 5.5 * 36e5).getUTCHours() < 17 ? "Good afternoon" : "Good evening"}</h1><p class="page-subtitle">What would you like to do?</p></div>
+      <div><div class="eyebrow">${dt(data.today)}</div><h1>${new Date(Date.now() + 5.5 * 36e5).getUTCHours() < 12 ? "Good morning" : new Date(Date.now() + 5.5 * 36e5).getUTCHours() < 17 ? "Good afternoon" : "Good evening"}</h1><p class="page-subtitle">Here is your lending summary</p></div>
+      <button type="button" class="eye-toggle" id="eyeToggle" aria-pressed="false" aria-label="Hide or show amounts"><span class="eye-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg></span><span class="eye-txt">Hide amounts</span></button>
       <div class="bank-head-actions"><button class="btn alt" id="quick-tx">＋ Add money in / out</button><a class="btn alt" href="#borrowers">₹ Record a payment</a><button class="btn" id="add">＋ New loan</button></div>
     </div>
-    <section class="act-grid" aria-label="What do you want to do?">
-      <button type="button" class="act" data-act="loan"><span>＋</span><b>New loan</b><small>Give money to someone</small></button>
-      <a class="act" href="#borrowers"><span>₹</span><b>Record payment</b><small>Interest or principal received</small></a>
-      <a class="act" href="#eod"><span>⇅</span><b>Money in / out</b><small>Add a bank entry</small></a>
-      <a class="act" href="${me.access?.full === false ? '#follow-ups' : '#collections'}"><span>☎</span><b>Who to call</b><small>${late.length} late · ${soon.length} due soon</small></a>
+    ${late.length ? `<a class="bk-alert" href="${me.access?.full === false ? '#follow-ups' : '#collections'}"><span class="bk-alert-ico" aria-hidden="true">!</span><span><b>${late.length} ${late.length === 1 ? 'borrower has' : 'borrowers have'} not paid on time</b><small>Call them first — tap to see the list</small></span><span class="bk-alert-go" aria-hidden="true">›</span></a>` : ''}
+    <section class="act-grid bk-quick" aria-label="Quick links">
+      <button type="button" class="act" data-act="loan"><span>＋</span><b>New loan</b><small>Give money</small></button>
+      <a class="act" href="#borrowers"><span>₹</span><b>Record payment</b><small>Money received</small></a>
+      <a class="act" href="#eod"><span>⇅</span><b>Money in / out</b><small>Bank entry</small></a>
+      <a class="act" href="${me.access?.full === false ? '#follow-ups' : '#collections'}"><span>☎</span><b>Who to call</b><small>${late.length} late · ${soon.length} soon</small></a>
+      <a class="act" href="#borrowers"><span>${navIcon('borrowers')}</span><b>All loans</b><small>${t.active} running</small></a>
+      <a class="act" href="#eod"><span>${navIcon('eod')}</span><b>Accounts</b><small>Bank balances</small></a>
+      <a class="act" href="#follow-ups"><span>${navIcon('follow-ups')}</span><b>Reminders</b><small>Due dates</small></a>
+      <a class="act" href="${me.access?.full === false ? '#activity' : '#statements'}"><span>${navIcon(me.access?.full === false ? 'activity' : 'statements')}</span><b>${me.access?.full === false ? 'Activity log' : 'Statements'}</b><small>${me.access?.full === false ? 'What changed' : 'Bank history'}</small></a>
     </section>
     <section class="balance-hero">
       <div class="balance-hero-main" id="principalPanelOpen" role="button" tabindex="0" aria-haspopup="dialog">
@@ -436,6 +443,7 @@ function overview(main) {
       </div>
       <div class="balance-hero-side">
         <div class="hero-mini"><span>Total lent so far</span><b>${rs(t.disbursed)}</b><small>${rs(t.principal_paid)} already returned</small></div>
+        <div class="hero-mini"><span>Principal returned</span><b>${rs(t.principal_paid)}</b><small>Already back with you</small></div>
         <div class="hero-mini"><span>Interest earned</span><b>${rs(t.interest_paid)}</b><small>Received so far</small></div>
         <div class="hero-mini"><span>Interest still to receive</span><b>${rs(t.interest_due)}</b><small>${t.overdue_loans ? t.overdue_loans + " loan(s) are late" : "Nobody is late"}</small></div>
       </div>
@@ -520,6 +528,7 @@ function overview(main) {
     workspace.append(tabs, dashboardPanel, insightsPanel);
     main.insertBefore(workspace, portfolioGrid);
     dashboardPanel.append(portfolioGrid);
+    { const act = main.querySelector('.act-grid'), hero = portfolioGrid.querySelector('.balance-hero'); if (act && hero) hero.after(act); }
     insightNodes.forEach(node => insightsPanel.append(node));
     const tabButtons = [...tabs.querySelectorAll('[data-portfolio-tab]')];
     const setPortfolioTab = selected => {
@@ -588,9 +597,45 @@ function overview(main) {
   principalTrigger.onclick = e => { if (!e.target.closest('a,button')) openPrincipalPanel(); };
   principalTrigger.onkeydown = e => { if ((e.key === 'Enter' || e.key === ' ') && e.target === principalTrigger) { e.preventDefault(); openPrincipalPanel(); } };
   $('#hero-add').onclick = () => loanForm();
+  { const eye = $('#eyeToggle'); const apply = on => { document.body.classList.toggle('mask-money', on); eye.setAttribute('aria-pressed', String(on)); eye.querySelector('.eye-txt').textContent = on ? 'Show amounts' : 'Hide amounts'; };
+    let saved = false; try { saved = localStorage.getItem('ll-mask') === '1'; } catch (e) {}
+    apply(saved); eye.onclick = () => { const on = !document.body.classList.contains('mask-money'); apply(on); try { localStorage.setItem('ll-mask', on ? '1' : '0'); } catch (e) {} }; }
   main.querySelectorAll('[data-act=loan]').forEach(b => b.onclick = () => loanForm());
 }
 
+// Bank-style filter bar for a table: search, optional dropdowns on columns, and a date range (rows carry data-d="YYYY-MM-DD").
+// Display only: it hides/shows rows and never changes any record or total.
+function tableFilter(table, {selects = [], dates = true} = {}) {
+  const body = table?.tBodies?.[0];
+  if (!body) return;
+  const rows = [...body.rows].filter(r => r.cells.length > 1);
+  if (rows.length < 2) return;
+  const bar = document.createElement('div');
+  bar.className = 'filter-row';
+  const uniq = col => [...new Set(rows.map(r => (r.cells[col]?.textContent || '').trim()).filter(Boolean))].sort();
+  bar.innerHTML = '<input type="search" class="ft-q" placeholder="Search…" aria-label="Search">'
+    + selects.map((sel, i) => '<select class="ft-s" data-i="' + i + '" aria-label="' + esc(sel.label) + '"><option value="">' + esc(sel.label) + ': all</option>' + uniq(sel.col).map(v => '<option>' + esc(v) + '</option>').join('') + '</select>').join('')
+    + (dates ? '<label class="ft-d">From <input type="date" class="ft-from"></label><label class="ft-d">To <input type="date" class="ft-to"></label>' : '')
+    + '<span class="ft-count"></span><button type="button" class="btn alt ft-clear">Clear</button>';
+  (table.closest('.table') || table).before(bar);
+  const q = bar.querySelector('.ft-q'), from = bar.querySelector('.ft-from'), to = bar.querySelector('.ft-to'), count = bar.querySelector('.ft-count');
+  const apply = () => {
+    const term = q.value.trim().toLowerCase();
+    let shown = 0;
+    rows.forEach(r => {
+      const ok = (!term || r.textContent.toLowerCase().includes(term))
+        && [...bar.querySelectorAll('.ft-s')].every(el => !el.value || (r.cells[selects[Number(el.dataset.i)].col]?.textContent || '').trim() === el.value)
+        && (!from?.value || (r.dataset.d || '') >= from.value) && (!to?.value || (r.dataset.d || '') <= to.value);
+      r.hidden = !ok; if (ok) shown++;
+    });
+    count.textContent = 'Showing ' + shown + ' of ' + rows.length;
+  };
+  bar.addEventListener('input', apply);
+  bar.querySelector('.ft-clear').onclick = () => { q.value = ''; bar.querySelectorAll('select').forEach(el => el.value = ''); if (from) from.value = ''; if (to) to.value = ''; apply(); };
+  apply();
+}
+
+const recentFilter = main => { const card = [...main.querySelectorAll('.card')].find(c => c.querySelector('h2')?.textContent === 'Recent transactions'); if (card) tableFilter(card.querySelector('table'), {selects: [{label: 'Bank', col: 2}, {label: 'CR / DR', col: 4}], dates: true}); };
 function openPrintableReport(title, subtitle, tableHtml, summaryHtml = '') {
   const win = window.open('', '_blank');
   if (!win) { toast('Allow pop-ups to export the PDF report'); return; }
@@ -1329,7 +1374,7 @@ async function eodPage(main) {
         <label class="wide">Note<input name="note" maxlength="200" placeholder="Optional"></label>
         <div class="wide"><button class="btn">Save transaction</button></div></form></div>
     <div class="card" style="margin-top:18px"><h2>Recent transactions</h2><div class="table scroll"><table><thead><tr><th>Date</th><th>Name</th><th>Bank</th><th>Purpose</th><th>CR / DR</th><th class="num">Amount</th><th></th></tr></thead><tbody>
-      ${recent.map(x => '<tr><td>' + dt(x.date) + entryClock(x.at) + '</td><td><b>' + esc(x.name) + '</b></td><td>' + esc(x.bank_name || '—') + '</td><td>' + esc(x.category) + '</td><td><span class="' + (x.type === 'credit' ? 'bank-credit' : 'bank-debit') + '">' + (x.type === 'credit' ? 'CR' : 'DR') + '</span></td><td class="num">' + rs(x.amount) + '</td><td><button type="button" class="btn danger small" data-eod-del="' + x.id + '">Delete</button></td></tr>').join('') || '<tr><td colspan="7" class="panel-empty">No transactions yet.</td></tr>'}
+      ${recent.map(x => '<tr data-d="' + esc(x.date) + '"><td>' + dt(x.date) + entryClock(x.at) + '</td><td><b>' + esc(x.name) + '</b></td><td>' + esc(x.bank_name || '—') + '</td><td>' + esc(x.category) + '</td><td><span class="' + (x.type === 'credit' ? 'bank-credit' : 'bank-debit') + '">' + (x.type === 'credit' ? 'CR' : 'DR') + '</span></td><td class="num">' + rs(x.amount) + '</td><td><button type="button" class="btn danger small" data-eod-del="' + x.id + '">Delete</button></td></tr>').join('') || '<tr><td colspan="7" class="panel-empty">No transactions yet.</td></tr>'}
       </tbody></table></div></div>
     </div></div>`;
 
@@ -1344,6 +1389,7 @@ async function eodPage(main) {
     bankSel.addEventListener('change', showBal); showBal();
     submit($('#eodTxForm'), async f => { await call('daily-transactions', 'POST', f); toast('Transaction saved'); await route(); });
     main.querySelectorAll('[data-eod-del]').forEach(btn => btn.onclick = safely(async () => { if (!confirm('Delete this transaction? The bank balance will change.')) return; await call('daily-transactions/' + btn.dataset.eodDel, 'DELETE'); await route(); }));
+  recentFilter(main);
     return;
   }
   // Declutter: rarely needed blocks start folded (their contents and wiring are unchanged).
@@ -1499,6 +1545,7 @@ async function eodPage(main) {
   refreshEodTxBalance();
   submit($('#eodTxForm'), async f => { await call('daily-transactions', 'POST', f); toast('Transaction saved'); await route(); });
   main.querySelectorAll('[data-eod-del]').forEach(btn => btn.onclick = safely(async () => { if (!confirm('Delete this transaction? The bank balance will change.')) return; await call('daily-transactions/' + btn.dataset.eodDel, 'DELETE'); await route(); }));
+  recentFilter(main);
   $('#eodResetBaselines').onclick = safely(async () => {
     if (!confirm('Set the baseline of every bank to ₹0? Live balances will then show only recorded activity.')) return;
     for (const b of banks) await call('finance/banks', 'POST', {bank_name: b.bank_name, saving_type: '', baseline_balance: '0'});
@@ -1557,7 +1604,8 @@ async function financeOverview(main) {
 
 async function activity(main) {
   const a = await call('activity');
-  main.innerHTML = `<div class="bar"><h1>All records · latest first</h1><p class="hint">A combined timeline of records created across Borrowers, Lending, Savings, payments, and daily credit / debit forms. Sorted by the time each record was saved, not the transaction date entered.</p></div><div class="table scroll"><table><thead><tr><th>Recorded at (IST)</th><th>Form / action</th><th>Record details</th></tr></thead><tbody>${a.map(x => `<tr><td>${atTime(x.at).toLocaleString('en-IN', {timeZone: 'Asia/Kolkata',hour12:true})}</td><td><b>${esc(x.action)}</b></td><td>${esc(x.detail)}</td></tr>`).join('') || '<tr><td colspan="3">No activity yet.</td></tr>'}</tbody></table></div>`;
+  main.innerHTML = `<div class="bar"><h1>All records · latest first</h1><p class="hint">A combined timeline of records created across Borrowers, Lending, Savings, payments, and daily credit / debit forms. Sorted by the time each record was saved, not the transaction date entered.</p></div><div class="table scroll"><table><thead><tr><th>Recorded at (IST)</th><th>Form / action</th><th>Record details</th></tr></thead><tbody>${a.map(x => `<tr data-d="${atTime(x.at).toLocaleDateString('en-CA', {timeZone: 'Asia/Kolkata'})}"><td>${atTime(x.at).toLocaleString('en-IN', {timeZone: 'Asia/Kolkata',hour12:true})}</td><td><b>${esc(x.action)}</b></td><td>${esc(x.detail)}</td></tr>`).join('') || '<tr><td colspan="3">No activity yet.</td></tr>'}</tbody></table></div>`;
+  tableFilter(main.querySelector('table'), {selects: [{label: 'Form / action', col: 1}]});
 }
 async function account(main) {
   const status = await call('2fa/status');
