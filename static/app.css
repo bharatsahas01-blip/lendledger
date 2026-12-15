@@ -2227,3 +2227,39 @@ textarea{min-height:48px}
   .sfdc-nav-bar .sfdc-nav a{font-size:8.5px;flex-basis:54px;padding-left:2px;padding-right:2px}
   .sfdc-nav-bar .nav-icon{width:14px;height:14px;flex-basis:14px}
 }
+
+
+/* Phone/tablet loan register: purpose-built borrower cards, not stacked table cells. */
+.loan-mobile-list{display:none}
+@media(max-width:820px){
+  #list{overflow:visible!important}
+  #list>table{display:none!important}
+  #list>.loan-mobile-list{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;width:100%;min-width:0}
+  .loan-mobile-card{
+    display:flex;flex-direction:column;gap:11px;min-width:0;padding:13px;
+    border:1px solid var(--line);border-radius:13px;background:var(--card);
+    box-shadow:0 2px 8px rgba(15,45,65,.045);color:var(--ink);
+  }
+  .loan-mobile-card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;min-width:0}
+  .loan-mobile-identity{display:flex;flex-direction:column;align-items:flex-start;gap:3px;min-width:0}
+  .loan-mobile-id{font-size:10px;font-weight:750;letter-spacing:.09em;color:var(--muted)}
+  .loan-mobile-name{display:block!important;max-width:100%;font-size:16px!important;line-height:1.25!important;font-weight:750!important;color:var(--brand)!important;text-decoration:none!important;overflow-wrap:anywhere}
+  .loan-mobile-phone{font-size:12px;color:var(--muted);font-weight:500}
+  .loan-mobile-status{flex:0 0 auto;max-width:44%;text-align:right}
+  .loan-mobile-values{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .loan-mobile-values>div{display:flex;flex-direction:column;gap:3px;min-width:0;padding:9px 10px;border-radius:9px;background:var(--soft)}
+  .loan-mobile-values small,.loan-mobile-details small{font-size:10px;line-height:1.25;color:var(--muted);font-weight:650}
+  .loan-mobile-values b{font-size:13px;line-height:1.3;font-weight:750;overflow-wrap:anywhere}
+  .loan-mobile-details{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px 12px;padding-top:2px}
+  .loan-mobile-details>div{display:flex;flex-direction:column;gap:2px;min-width:0}
+  .loan-mobile-details span{font-size:11.5px;line-height:1.35;font-weight:600;overflow-wrap:anywhere}
+  .loan-mobile-open{display:flex;justify-content:center;align-items:center;gap:7px;min-height:36px;padding:7px 10px;border:1px solid var(--line);border-radius:8px;color:var(--brand);font-size:12px;font-weight:700;text-decoration:none}
+  .loan-mobile-open:active{background:var(--brand-soft)}
+  .loan-mobile-empty{padding:18px;border:1px dashed var(--line);border-radius:10px;text-align:center;color:var(--muted);font-size:13px}
+}
+@media(max-width:380px){
+  .loan-mobile-card{padding:11px;gap:9px}
+  .loan-mobile-name{font-size:14px!important}
+  .loan-mobile-values>div{padding:8px}
+  .loan-mobile-values b{font-size:12px}
+}
