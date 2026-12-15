@@ -417,14 +417,20 @@ function overview(main) {
   const netCollected = t.interest_paid - t.interest_due;
   main.innerHTML = `
     <div class="bank-page-head dash-head">
-      <div><div class="eyebrow">${dt(data.today)}</div><h1>${new Date(Date.now() + 5.5 * 36e5).getUTCHours() < 12 ? "Good morning" : new Date(Date.now() + 5.5 * 36e5).getUTCHours() < 17 ? "Good afternoon" : "Good evening"}</h1><p class="page-subtitle">What would you like to do?</p></div>
+      <div><div class="eyebrow">${dt(data.today)}</div><h1>${new Date(Date.now() + 5.5 * 36e5).getUTCHours() < 12 ? "Good morning" : new Date(Date.now() + 5.5 * 36e5).getUTCHours() < 17 ? "Good afternoon" : "Good evening"}</h1><p class="page-subtitle">Here is your lending summary</p></div>
+      <button type="button" class="eye-toggle" id="eyeToggle" aria-pressed="false" aria-label="Hide or show amounts"><span class="eye-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg></span><span class="eye-txt">Hide amounts</span></button>
       <div class="bank-head-actions"><button class="btn alt" id="quick-tx">＋ Add money in / out</button><a class="btn alt" href="#borrowers">₹ Record a payment</a><button class="btn" id="add">＋ New loan</button></div>
     </div>
-    <section class="act-grid" aria-label="What do you want to do?">
-      <button type="button" class="act" data-act="loan"><span>＋</span><b>New loan</b><small>Give money to someone</small></button>
-      <a class="act" href="#borrowers"><span>₹</span><b>Record payment</b><small>Interest or principal received</small></a>
-      <a class="act" href="#eod"><span>⇅</span><b>Money in / out</b><small>Add a bank entry</small></a>
-      <a class="act" href="${me.access?.full === false ? '#follow-ups' : '#collections'}"><span>☎</span><b>Who to call</b><small>${late.length} late · ${soon.length} due soon</small></a>
+    ${late.length ? `<a class="bk-alert" href="${me.access?.full === false ? '#follow-ups' : '#collections'}"><span class="bk-alert-ico" aria-hidden="true">!</span><span><b>${late.length} ${late.length === 1 ? 'borrower has' : 'borrowers have'} not paid on time</b><small>Call them first — tap to see the list</small></span><span class="bk-alert-go" aria-hidden="true">›</span></a>` : ''}
+    <section class="act-grid bk-quick" aria-label="Quick links">
+      <button type="button" class="act" data-act="loan"><span>＋</span><b>New loan</b><small>Give money</small></button>
+      <a class="act" href="#borrowers"><span>₹</span><b>Record payment</b><small>Money received</small></a>
+      <a class="act" href="#eod"><span>⇅</span><b>Money in / out</b><small>Bank entry</small></a>
+      <a class="act" href="${me.access?.full === false ? '#follow-ups' : '#collections'}"><span>☎</span><b>Who to call</b><small>${late.length} late · ${soon.length} soon</small></a>
+      <a class="act" href="#borrowers"><span>${navIcon('borrowers')}</span><b>All loans</b><small>${t.active} running</small></a>
+      <a class="act" href="#eod"><span>${navIcon('eod')}</span><b>Accounts</b><small>Bank balances</small></a>
+      <a class="act" href="#follow-ups"><span>${navIcon('follow-ups')}</span><b>Reminders</b><small>Due dates</small></a>
+      <a class="act" href="${me.access?.full === false ? '#activity' : '#statements'}"><span>${navIcon(me.access?.full === false ? 'activity' : 'statements')}</span><b>${me.access?.full === false ? 'Activity log' : 'Statements'}</b><small>${me.access?.full === false ? 'What changed' : 'Bank history'}</small></a>
     </section>
     <section class="balance-hero">
       <div class="balance-hero-main" id="principalPanelOpen" role="button" tabindex="0" aria-haspopup="dialog">
@@ -436,6 +442,7 @@ function overview(main) {
       </div>
       <div class="balance-hero-side">
         <div class="hero-mini"><span>Total lent so far</span><b>${rs(t.disbursed)}</b><small>${rs(t.principal_paid)} already returned</small></div>
+        <div class="hero-mini"><span>Principal returned</span><b>${rs(t.principal_paid)}</b><small>Already back with you</small></div>
         <div class="hero-mini"><span>Interest earned</span><b>${rs(t.interest_paid)}</b><small>Received so far</small></div>
         <div class="hero-mini"><span>Interest still to receive</span><b>${rs(t.interest_due)}</b><small>${t.overdue_loans ? t.overdue_loans + " loan(s) are late" : "Nobody is late"}</small></div>
       </div>
@@ -589,6 +596,9 @@ function overview(main) {
   principalTrigger.onclick = e => { if (!e.target.closest('a,button')) openPrincipalPanel(); };
   principalTrigger.onkeydown = e => { if ((e.key === 'Enter' || e.key === ' ') && e.target === principalTrigger) { e.preventDefault(); openPrincipalPanel(); } };
   $('#hero-add').onclick = () => loanForm();
+  { const eye = $('#eyeToggle'); const apply = on => { document.body.classList.toggle('mask-money', on); eye.setAttribute('aria-pressed', String(on)); eye.querySelector('.eye-txt').textContent = on ? 'Show amounts' : 'Hide amounts'; };
+    let saved = false; try { saved = localStorage.getItem('ll-mask') === '1'; } catch (e) {}
+    apply(saved); eye.onclick = () => { const on = !document.body.classList.contains('mask-money'); apply(on); try { localStorage.setItem('ll-mask', on ? '1' : '0'); } catch (e) {} }; }
   main.querySelectorAll('[data-act=loan]').forEach(b => b.onclick = () => loanForm());
 }
 
