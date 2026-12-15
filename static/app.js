@@ -623,8 +623,9 @@ function borrowers(main, mode = 'borrowers') {
   }
   main.innerHTML = `<div class="bar"><h1>${title}</h1><input id="q" type="search" placeholder="Search name, phone, loan ID" value="${esc(filter.q)}">
   <select id="st" aria-label="Status filter">${[['', 'All statuses'], ['Overdue', 'Overdue'], ['Active', 'On time']].map(([v, n]) => `<option value="${v}" ${v === filter.status ? 'selected' : ''}>${n}</option>`).join('')}</select>
-  <a class="btn alt" href="/api/export.csv">Export CSV</a><button class="btn alt" id="pdf">Export PDF</button><button class="btn" id="add">+ New ${isSavings ? 'saving' : isLending ? 'lending' : 'loan'}</button></div><div class="interest-tabs" id="tabs" role="group" aria-label="Active or closed"></div><div class="table" id="list"></div>`;
+  <button type="button" class="btn alt" id="moreCols" aria-pressed="false">Show all columns</button><a class="btn alt" href="/api/export.csv">Export CSV</a><button class="btn alt" id="pdf">Export PDF</button><button class="btn" id="add">+ New ${isSavings ? 'saving' : isLending ? 'lending' : 'loan'}</button></div><div class="interest-tabs" id="tabs" role="group" aria-label="Active or closed"></div><div class="table" id="list"></div>`;
   const cols = [['code', 'Loan ID'], ['name', 'Name / Phone'], ['principal', 'Principal', 1], ['bank_name', 'Paid from'], ['roi', 'ROI', 1], ['start', 'Start date'], ['next_date', 'Next interest date'], ['status', 'Overdue status'], ['dpd', 'Days overdue', 1], ['outstanding', 'Principal left', 1], ['cover_pct', 'Interest cover'], ['collateral_type', 'Collateral'], ['guarantor_name', 'Guarantor']];
+  $('#moreCols').onclick = e => { const on = $('#list').classList.toggle('more-cols'); e.currentTarget.setAttribute('aria-pressed', String(on)); e.currentTarget.textContent = on ? 'Show fewer columns' : 'Show all columns'; };
   const draw = () => {
     const q = filter.q.toLowerCase(), closedTab = filter.tab === 'closed';
     const nClosed = records.filter(l => l.status === 'Closed').length;
@@ -1230,6 +1231,14 @@ async function eodPage(main) {
     submit($('#eodTxForm'), async f => { await call('daily-transactions', 'POST', f); toast('Transaction saved'); await route(); });
     main.querySelectorAll('[data-eod-del]').forEach(btn => btn.onclick = safely(async () => { if (!confirm('Delete this transaction? The bank balance will change.')) return; await call('daily-transactions/' + btn.dataset.eodDel, 'DELETE'); await route(); }));
     return;
+  }
+  // Declutter: rarely needed blocks start folded (their contents and wiring are unchanged).
+  {
+    const fold = (summary, nodes) => { const d = document.createElement('details'); d.className = 'fold'; const sm = document.createElement('summary'); sm.textContent = summary; d.append(sm); nodes[0].before(d); nodes.forEach(n => d.append(n)); };
+    const ins = main.querySelector('#acctInsights'), insHead = ins?.previousElementSibling;
+    if (ins && insHead) fold('Insights & alerts · upcoming collections, spending, low-balance warnings', [insHead, ins]);
+    const bankCard = main.querySelector('.eod-banks');
+    if (bankCard) fold('Balance by bank & baselines', [bankCard]);
   }
   const detailDialog = (title, body) => modal(title, body, 'Close', async () => dlg.close());
   const moneyTable = (items, headers, rowFn, empty) => '<div class="table scroll"><table><thead><tr>'+headers.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+(items.length?items.map(rowFn).join(''):'<tr><td colspan="'+headers.length+'" class="panel-empty">'+empty+'</td></tr>')+'</tbody></table></div>';
