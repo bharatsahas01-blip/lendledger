@@ -590,6 +590,39 @@ function overview(main) {
   main.querySelectorAll('[data-act=loan]').forEach(b => b.onclick = () => loanForm());
 }
 
+// Bank-style filter bar for a table: search, optional dropdowns on columns, and a date range (rows carry data-d="YYYY-MM-DD").
+// Display only: it hides/shows rows and never changes any record or total.
+function tableFilter(table, {selects = [], dates = true} = {}) {
+  const body = table?.tBodies?.[0];
+  if (!body) return;
+  const rows = [...body.rows].filter(r => r.cells.length > 1);
+  if (rows.length < 2) return;
+  const bar = document.createElement('div');
+  bar.className = 'filter-row';
+  const uniq = col => [...new Set(rows.map(r => (r.cells[col]?.textContent || '').trim()).filter(Boolean))].sort();
+  bar.innerHTML = '<input type="search" class="ft-q" placeholder="Search…" aria-label="Search">'
+    + selects.map((sel, i) => '<select class="ft-s" data-i="' + i + '" aria-label="' + esc(sel.label) + '"><option value="">' + esc(sel.label) + ': all</option>' + uniq(sel.col).map(v => '<option>' + esc(v) + '</option>').join('') + '</select>').join('')
+    + (dates ? '<label class="ft-d">From <input type="date" class="ft-from"></label><label class="ft-d">To <input type="date" class="ft-to"></label>' : '')
+    + '<span class="ft-count"></span><button type="button" class="btn alt ft-clear">Clear</button>';
+  (table.closest('.table') || table).before(bar);
+  const q = bar.querySelector('.ft-q'), from = bar.querySelector('.ft-from'), to = bar.querySelector('.ft-to'), count = bar.querySelector('.ft-count');
+  const apply = () => {
+    const term = q.value.trim().toLowerCase();
+    let shown = 0;
+    rows.forEach(r => {
+      const ok = (!term || r.textContent.toLowerCase().includes(term))
+        && [...bar.querySelectorAll('.ft-s')].every(el => !el.value || (r.cells[selects[Number(el.dataset.i)].col]?.textContent || '').trim() === el.value)
+        && (!from?.value || (r.dataset.d || '') >= from.value) && (!to?.value || (r.dataset.d || '') <= to.value);
+      r.hidden = !ok; if (ok) shown++;
+    });
+    count.textContent = 'Showing ' + shown + ' of ' + rows.length;
+  };
+  bar.addEventListener('input', apply);
+  bar.querySelector('.ft-clear').onclick = () => { q.value = ''; bar.querySelectorAll('select').forEach(el => el.value = ''); if (from) from.value = ''; if (to) to.value = ''; apply(); };
+  apply();
+}
+
+const recentFilter = main => { const card = [...main.querySelectorAll('.card')].find(c => c.querySelector('h2')?.textContent === 'Recent transactions'); if (card) tableFilter(card.querySelector('table'), {selects: [{label: 'Bank', col: 2}, {label: 'CR / DR', col: 4}], dates: true}); };
 function openPrintableReport(title, subtitle, tableHtml, summaryHtml = '') {
   const win = window.open('', '_blank');
   if (!win) { toast('Allow pop-ups to export the PDF report'); return; }
@@ -630,15 +663,22 @@ function borrowers(main, mode = 'borrowers') {
   }
   main.innerHTML = `<div class="bar"><h1>${title}</h1><input id="q" type="search" placeholder="Search name, phone, loan ID" value="${esc(filter.q)}">
   <select id="st" aria-label="Status filter">${[['', 'All statuses'], ['Overdue', 'Overdue'], ['Active', 'On time']].map(([v, n]) => `<option value="${v}" ${v === filter.status ? 'selected' : ''}>${n}</option>`).join('')}</select>
-  <button type="button" class="btn alt" id="moreCols" aria-pressed="false">Show all columns</button><a class="btn alt" href="/api/export.csv">Export CSV</a><button class="btn alt" id="pdf">Export PDF</button><button class="btn" id="add">+ New ${isSavings ? 'saving' : isLending ? 'lending' : 'loan'}</button></div><div class="interest-tabs" id="tabs" role="group" aria-label="Active or closed"></div><div class="table" id="list"></div>`;
+  <button type="button" class="btn alt" id="moreCols" aria-pressed="false">Show all columns</button><a class="btn alt" href="/api/export.csv">Export CSV</a><button class="btn alt" id="pdf">Export PDF</button><button class="btn" id="add">+ New ${isSavings ? 'saving' : isLending ? 'lending' : 'loan'}</button></div><div class="filter-row" id="loanFilters"><select id="fBank" aria-label="Paid from"></select><label class="ft-d">Start from <input type="date" id="fFrom"></label><label class="ft-d">to <input type="date" id="fTo"></label><button type="button" class="btn alt ft-clear" id="fClear">Clear</button></div><div class="interest-tabs" id="tabs" role="group" aria-label="Active or closed"></div><div class="table" id="list"></div>`;
   const cols = [['code', 'Loan ID'], ['name', 'Name / Phone'], ['principal', 'Principal', 1], ['bank_name', 'Paid from'], ['roi', 'ROI', 1], ['start', 'Start date'], ['next_date', 'Next interest date'], ['status', 'Overdue status'], ['dpd', 'Days overdue', 1], ['outstanding', 'Principal left', 1], ['cover_pct', 'Interest cover'], ['collateral_type', 'Collateral'], ['guarantor_name', 'Guarantor']];
   $('#moreCols').onclick = e => { const on = $('#list').classList.toggle('more-cols'); e.currentTarget.setAttribute('aria-pressed', String(on)); e.currentTarget.textContent = on ? 'Show fewer columns' : 'Show all columns'; };
+  const banks = [...new Set(records.map(l => l.bank_name).filter(Boolean))].sort();
+  $('#fBank').innerHTML = '<option value="">Paid from: all banks</option>' + banks.map(b => `<option ${b === filter.bank ? 'selected' : ''}>${esc(b)}</option>`).join('');
+  $('#fFrom').value = filter.from || ''; $('#fTo').value = filter.to || '';
+  $('#fBank').onchange = e => { filter.bank = e.target.value; draw(); };
+  $('#fFrom').onchange = e => { filter.from = e.target.value; draw(); };
+  $('#fTo').onchange = e => { filter.to = e.target.value; draw(); };
+  $('#fClear').onclick = () => { filter.bank = filter.from = filter.to = ''; $('#fBank').value = ''; $('#fFrom').value = ''; $('#fTo').value = ''; draw(); };
   const draw = () => {
     const q = filter.q.toLowerCase(), closedTab = filter.tab === 'closed';
     const nClosed = records.filter(l => l.status === 'Closed').length;
     $('#tabs').innerHTML = `<button type="button" data-tab="active" aria-pressed="${!closedTab}">Active (${records.length - nClosed})</button><button type="button" data-tab="closed" aria-pressed="${closedTab}">Closed (${nClosed})</button>`;
     $('#tabs').querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { filter.tab = b.dataset.tab; draw(); });
-    const list = records.filter(l => (closedTab ? l.status === 'Closed' : l.status !== 'Closed') && (!q || [l.name, l.phone, l.code, l.guarantor_name, l.bank_name].join(' ').toLowerCase().includes(q)) && (!filter.status || l.status === filter.status || l.bucket === filter.status))
+    const list = records.filter(l => (closedTab ? l.status === 'Closed' : l.status !== 'Closed') && (!q || [l.name, l.phone, l.code, l.guarantor_name, l.bank_name].join(' ').toLowerCase().includes(q)) && (!filter.status || l.status === filter.status || l.bucket === filter.status) && (!filter.bank || l.bank_name === filter.bank) && (!filter.from || String(l.start) >= filter.from) && (!filter.to || String(l.start) <= filter.to))
       .sort((a, b) => { const x = a[filter.sort], y = b[filter.sort]; return filter.dir * (typeof x === 'number' ? x - y : String(x).localeCompare(String(y))); });
     $('#list').innerHTML = `<table><thead><tr>${cols.map(c => `<th data-sort="${c[0]}" class="${c[2] ? 'num' : ''}">${c[1]}${filter.sort === c[0] ? (filter.dir > 0 ? ' ▲' : ' ▼') : ''}</th>`).join('')}</tr></thead><tbody>${list.map(l => `<tr data-id="${l.id}">
     <td><a href="#loan/${l.id}">${l.code}</a></td><td><button type="button" class="borrower-quick-trigger" data-quick-loan="${l.id}" aria-haspopup="true" aria-expanded="false">${esc(l.name)}</button><small>${esc(l.phone)}</small></td><td class="num">${rs(l.principal)}</td><td><span class="tag bank-tag">${esc(l.bank_name || 'CASH')}</span></td><td class="num roi-cell"><b>${Number(l.roi)}% - ${rs(roiChargeAmount(l))}</b></td><td>${dt(l.start)}</td><td>${l.next_date && l.next_date <= data.today && l.status !== 'Closed' ? `<span class="tag SMA-0">${dt(l.next_date)}</span>` : dt(l.next_date)}</td>
@@ -1222,7 +1262,7 @@ async function eodPage(main) {
         <label class="wide">Note<input name="note" maxlength="200" placeholder="Optional"></label>
         <div class="wide"><button class="btn">Save transaction</button></div></form></div>
     <div class="card" style="margin-top:18px"><h2>Recent transactions</h2><div class="table scroll"><table><thead><tr><th>Date</th><th>Name</th><th>Bank</th><th>Purpose</th><th>CR / DR</th><th class="num">Amount</th><th></th></tr></thead><tbody>
-      ${recent.map(x => '<tr><td>' + dt(x.date) + entryClock(x.at) + '</td><td><b>' + esc(x.name) + '</b></td><td>' + esc(x.bank_name || '—') + '</td><td>' + esc(x.category) + '</td><td><span class="' + (x.type === 'credit' ? 'bank-credit' : 'bank-debit') + '">' + (x.type === 'credit' ? 'CR' : 'DR') + '</span></td><td class="num">' + rs(x.amount) + '</td><td><button type="button" class="btn danger small" data-eod-del="' + x.id + '">Delete</button></td></tr>').join('') || '<tr><td colspan="7" class="panel-empty">No transactions yet.</td></tr>'}
+      ${recent.map(x => '<tr data-d="' + esc(x.date) + '"><td>' + dt(x.date) + entryClock(x.at) + '</td><td><b>' + esc(x.name) + '</b></td><td>' + esc(x.bank_name || '—') + '</td><td>' + esc(x.category) + '</td><td><span class="' + (x.type === 'credit' ? 'bank-credit' : 'bank-debit') + '">' + (x.type === 'credit' ? 'CR' : 'DR') + '</span></td><td class="num">' + rs(x.amount) + '</td><td><button type="button" class="btn danger small" data-eod-del="' + x.id + '">Delete</button></td></tr>').join('') || '<tr><td colspan="7" class="panel-empty">No transactions yet.</td></tr>'}
       </tbody></table></div></div>
     </div></div>`;
 
@@ -1237,6 +1277,7 @@ async function eodPage(main) {
     bankSel.addEventListener('change', showBal); showBal();
     submit($('#eodTxForm'), async f => { await call('daily-transactions', 'POST', f); toast('Transaction saved'); await route(); });
     main.querySelectorAll('[data-eod-del]').forEach(btn => btn.onclick = safely(async () => { if (!confirm('Delete this transaction? The bank balance will change.')) return; await call('daily-transactions/' + btn.dataset.eodDel, 'DELETE'); await route(); }));
+  recentFilter(main);
     return;
   }
   // Declutter: rarely needed blocks start folded (their contents and wiring are unchanged).
@@ -1392,6 +1433,7 @@ async function eodPage(main) {
   refreshEodTxBalance();
   submit($('#eodTxForm'), async f => { await call('daily-transactions', 'POST', f); toast('Transaction saved'); await route(); });
   main.querySelectorAll('[data-eod-del]').forEach(btn => btn.onclick = safely(async () => { if (!confirm('Delete this transaction? The bank balance will change.')) return; await call('daily-transactions/' + btn.dataset.eodDel, 'DELETE'); await route(); }));
+  recentFilter(main);
   $('#eodResetBaselines').onclick = safely(async () => {
     if (!confirm('Set the baseline of every bank to ₹0? Live balances will then show only recorded activity.')) return;
     for (const b of banks) await call('finance/banks', 'POST', {bank_name: b.bank_name, saving_type: '', baseline_balance: '0'});
@@ -1450,7 +1492,8 @@ async function financeOverview(main) {
 
 async function activity(main) {
   const a = await call('activity');
-  main.innerHTML = `<div class="bar"><h1>All records · latest first</h1><p class="hint">A combined timeline of records created across Borrowers, Lending, Savings, payments, and daily credit / debit forms. Sorted by the time each record was saved, not the transaction date entered.</p></div><div class="table scroll"><table><thead><tr><th>Recorded at (IST)</th><th>Form / action</th><th>Record details</th></tr></thead><tbody>${a.map(x => `<tr><td>${atTime(x.at).toLocaleString('en-IN', {timeZone: 'Asia/Kolkata',hour12:true})}</td><td><b>${esc(x.action)}</b></td><td>${esc(x.detail)}</td></tr>`).join('') || '<tr><td colspan="3">No activity yet.</td></tr>'}</tbody></table></div>`;
+  main.innerHTML = `<div class="bar"><h1>All records · latest first</h1><p class="hint">A combined timeline of records created across Borrowers, Lending, Savings, payments, and daily credit / debit forms. Sorted by the time each record was saved, not the transaction date entered.</p></div><div class="table scroll"><table><thead><tr><th>Recorded at (IST)</th><th>Form / action</th><th>Record details</th></tr></thead><tbody>${a.map(x => `<tr data-d="${atTime(x.at).toLocaleDateString('en-CA', {timeZone: 'Asia/Kolkata'})}"><td>${atTime(x.at).toLocaleString('en-IN', {timeZone: 'Asia/Kolkata',hour12:true})}</td><td><b>${esc(x.action)}</b></td><td>${esc(x.detail)}</td></tr>`).join('') || '<tr><td colspan="3">No activity yet.</td></tr>'}</tbody></table></div>`;
+  tableFilter(main.querySelector('table'), {selects: [{label: 'Form / action', col: 1}]});
 }
 async function account(main) {
   const status = await call('2fa/status');
