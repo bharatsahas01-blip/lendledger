@@ -2110,3 +2110,120 @@ textarea{min-height:48px}
   #tabs button{min-height:30px;padding:5px 12px;font-size:11px}
   .joint-summary-card{min-height:76px;padding:9px 10px!important}
 }
+
+
+/* =====================================================================
+   Responsive workspace pass — phone, iPad/tablet and narrow laptop.
+   Keep every page inside the viewport; scroll wide data tables locally.
+   Presentation only: no app behaviour or financial logic is changed.
+   ===================================================================== */
+@media (min-width:821px) and (max-width:1180px){
+  :root{--app-side:184px;--app-top:54px}
+  header.bank-sidebar.sfdc-global-header{padding:0 14px}
+  .sfdc-nav-bar#appNav{padding:12px 9px 10px}
+  .sfdc-nav-bar .sfdc-nav a{min-height:36px;padding:6px 7px;gap:7px;font-size:10.5px}
+  .sfdc-nav-bar .nav-icon,.sfdc-nav-bar .nav-icon svg{width:14px;height:14px;flex-basis:14px}
+  .loanledger-side-brand{margin-bottom:14px}
+  .loanledger-side-search{margin-bottom:12px}
+  .loanledger-search-input input{min-height:32px;padding:5px 7px 5px 34px!important;font-size:10px}
+  .loanledger-account-copy{display:none!important}
+  .loanledger-account-link{justify-content:center}
+  main{padding-left:16px!important;padding-right:16px!important}
+  .launcher{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+  .home-grid,.portfolio-tab-panel>.home-grid{grid-template-columns:minmax(0,1fr)!important;gap:10px}
+  .home-rail,.portfolio-tab-panel>.home-grid>.home-rail{position:static}
+  .acct-split{grid-template-columns:minmax(0,1fr)!important;gap:10px}
+  .acct-side{position:static}
+  .acct-side .acct-cards{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+  .balance-hero{grid-template-columns:minmax(0,1fr)}
+  .balance-hero-side{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .kpis,.bank-metrics,.followup-summary-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .bank-insights-grid,.bank-lower-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .portfolio-tab-panel>.bank-insights-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .grid2,.portfolio-tab-panel>.grid2.report{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .fields,.bank-tool-form{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .card,.bank-panel,.insight,.bank-tool-card{min-width:0}
+  .table,.table.scroll{max-width:100%}
+}
+@media (max-width:820px){
+  html,body{width:100%;max-width:100%;overflow-x:hidden}
+  #root{width:100%;max-width:100%;min-width:0;overflow-x:clip}
+  .sfdc-nav-bar#appNav{width:100%;max-width:100%;box-sizing:border-box}
+  main{
+    display:block;width:100%;max-width:100%;min-width:0;box-sizing:border-box;
+    margin:0;padding:12px 12px calc(78px + env(safe-area-inset-bottom))!important;
+  }
+  main>*{min-width:0;max-width:100%}
+  .bank-page-head,.bar,.section-heading,.panel-heading{min-width:0;max-width:100%;flex-wrap:wrap}
+  .bank-page-head{align-items:flex-start}
+  .bank-head-actions{width:100%;display:flex;flex-wrap:wrap}
+  .bank-head-actions>.btn{flex:1 1 auto;min-width:0}
+  .launcher{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+  .tile{min-width:0;overflow-wrap:anywhere}
+  .home-grid,.portfolio-tab-panel>.home-grid,
+  .acct-split,.bank-insights-grid,.bank-lower-grid,
+  .grid2,.portfolio-tab-panel>.grid2.report,
+  .portfolio-tab-panel>.bank-insights-grid,
+  .insight-grid,.bank-tools-grid{
+    grid-template-columns:minmax(0,1fr)!important;min-width:0;gap:8px
+  }
+  .home-main,.home-rail,.acct-side,.acct-body{width:100%;min-width:0;position:static}
+  .home-rail{display:flex;flex-direction:column}
+  .acct-side .acct-cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+  .balance-hero{grid-template-columns:minmax(0,1fr);min-width:0}
+  .balance-hero-side{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .kpis,.bank-metrics,.followup-summary-grid,
+  #allocation-kpis,#stKpis,.eod-action-kpis{
+    grid-template-columns:repeat(2,minmax(0,1fr))!important;min-width:0;gap:7px
+  }
+  .fields,.bank-tool-form,.statement-filters .fields{
+    grid-template-columns:repeat(2,minmax(0,1fr))!important;min-width:0
+  }
+  .fields>* ,.bank-tool-form>*{min-width:0}
+  .fields .wide,.bank-tool-form .wide{grid-column:1/-1}
+  .card,.bank-panel,.insight,.bank-tool-card,.central-money-widget,
+  .bank-accounts-widget,.interest-collection-widget{min-width:0;max-width:100%;box-sizing:border-box}
+  .portfolio-tab-workspace,.portfolio-tab-panel{min-width:0;max-width:100%}
+  .portfolio-dashboard-tabs{max-width:100%;overflow-x:auto}
+  .portfolio-dashboard-tabs button{flex:0 0 auto;white-space:nowrap}
+  .followup-list,.collect-list{min-width:0;max-width:100%}
+  .crumbs{width:100%;max-width:100%;box-sizing:border-box;overflow:hidden}
+  /* The loan register keeps its full set of columns, but scrolls inside its own frame. */
+  #list{display:block;width:100%;max-width:100%;min-width:0;overflow-x:auto!important;overflow-y:hidden!important;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
+  #list table{display:table!important;width:max-content!important;min-width:1050px!important;max-width:none!important;table-layout:auto;white-space:normal}
+  #list thead{display:table-header-group!important}
+  #list tbody{display:table-row-group!important}
+  #list tr{display:table-row!important;width:auto!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;background:transparent}
+  #list th,#list td{display:table-cell!important;white-space:nowrap;vertical-align:middle}
+  #list td::before{content:none!important;display:none!important}
+  #list td small{display:block}
+  .table,.table.scroll{min-width:0;max-width:100%}
+  .table.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+  .sfdc-nav-bar .sfdc-nav{max-width:100%;overflow-x:auto;overscroll-behavior-x:contain}
+  .sfdc-nav-bar .sfdc-nav a{flex:1 0 58px;min-width:0}
+  .notification-panel{right:8px;left:auto;width:min(360px,calc(100vw - 16px))}
+  dialog{box-sizing:border-box;max-width:100vw}
+}
+@media (max-width:560px){
+  main{padding-left:9px!important;padding-right:9px!important}
+  .bank-page-head h1,.bar h1{font-size:18px}
+  .page-subtitle{font-size:11px}
+  .launcher{gap:6px}
+  .tile{padding:7px;gap:5px}
+  .tile b{font-size:10.5px}
+  .tile small{font-size:9px;line-height:1.2}
+  .tile-ico{width:24px;height:24px;flex-basis:24px}
+  .balance-hero-side{grid-template-columns:minmax(0,1fr)}
+  .kpis,.bank-metrics,.followup-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  .acct-side .acct-cards{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .fields,.bank-tool-form,.statement-filters .fields{grid-template-columns:minmax(0,1fr)!important}
+  .fields .wide,.bank-tool-form .wide{grid-column:1}
+  .bank-head-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .bank-head-actions>.btn{width:100%;min-width:0}
+  .followup-row{min-width:0}
+  .panel-heading{align-items:flex-start}
+  .panel-heading>label{width:100%;max-width:100%}
+  #riskMonth{width:100%;max-width:100%}
+  .sfdc-nav-bar .sfdc-nav a{font-size:8.5px;flex-basis:54px;padding-left:2px;padding-right:2px}
+  .sfdc-nav-bar .nav-icon{width:14px;height:14px;flex-basis:14px}
+}
