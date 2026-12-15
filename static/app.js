@@ -620,6 +620,7 @@ function openPrintableReport(title, subtitle, tableHtml, summaryHtml = '') {
 
 
 function mountBankFilterDrawer(main, selector, title) {
+  document.querySelectorAll('.bank-filter-backdrop,.bank-filter-drawer').forEach(el=>el.remove());
   const bar = main.querySelector(selector);
   if (!bar || bar.dataset.drawerMounted === 'true') return;
   bar.dataset.drawerMounted = 'true';
