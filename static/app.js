@@ -133,6 +133,7 @@ async function start() {
 }
 const route = safely(async () => {
   if (!me) return;
+  document.querySelectorAll('.bank-filter-backdrop,.bank-filter-drawer').forEach(el=>el.remove());
   if (location.hash === '#bank-portfolio') { location.hash = '#eod'; return; }
   root.classList.remove('more-open');
   const [page, id] = location.hash.slice(1).split('/');
@@ -644,7 +645,7 @@ function mountBankFilterDrawer(main, selector, title) {
   const open=()=>{backdrop.hidden=false;drawer.classList.add('open');trigger.setAttribute('aria-expanded','true');drawer.querySelector('.bank-filter-close').focus();};
   trigger.setAttribute('aria-expanded','false');
   trigger.onclick=open; head.querySelector('button').onclick=close; done.onclick=close; backdrop.onclick=close;
-  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&drawer.classList.contains('open'))close();});
+  drawer.addEventListener('keydown',e=>{if(e.key==='Escape')close();});
   const controls=()=>[...bar.querySelectorAll('select,input')];
   const renderChips=()=>{
     const active=controls().filter(el=>el.value);
