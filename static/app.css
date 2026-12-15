@@ -2365,3 +2365,49 @@ table td{padding:13px 12px;font-size:14.5px}
   html body main :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]),select,textarea),html body dialog :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]),select,textarea),html body :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]),select,textarea){font-size:16px!important;line-height:1.3}
   button,.btn,a.btn{touch-action:manipulation}
 }
+
+
+/* Consistent, compact bank-style filters across data pages */
+.bank-filter-bar{
+  display:flex;
+  flex-wrap:wrap;
+  align-items:end;
+  gap:10px 12px;
+  margin:0 0 14px;
+  padding:12px;
+  background:var(--card);
+  border:1px solid var(--line);
+  border-radius:8px;
+  box-shadow:none;
+}
+.bank-filter-bar label{
+  display:grid;
+  gap:4px;
+  min-width:145px;
+  flex:1 1 150px;
+  font-size:11px;
+}
+.bank-filter-bar input,
+.bank-filter-bar select{
+  min-height:36px;
+  height:36px;
+  margin:0;
+  padding:6px 10px;
+  font-size:13px;
+}
+.bank-filter-bar .btn{
+  min-height:36px;
+  align-self:end;
+}
+.bank-filter-bar .hint{
+  align-self:center;
+  margin-left:auto;
+}
+.collect-filter-bar{margin-top:14px}
+@media(max-width:640px){
+  .bank-filter-bar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;padding:10px}
+  .bank-filter-bar label{min-width:0;width:100%}
+  .bank-filter-bar label:last-of-type:nth-child(odd){grid-column:1/-1}
+  .bank-filter-bar .btn{width:100%}
+  .bank-filter-bar .hint{grid-column:1/-1;margin:0}
+}
