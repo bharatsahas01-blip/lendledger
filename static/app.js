@@ -415,10 +415,16 @@ function overview(main) {
   const selectedInterestMonth = interestMonths.find(m => m.month === data.today.slice(0, 7)) || interestMonths[interestMonths.length - 1] || {month:data.today.slice(0,7),expected:0,collected:0,pending:0,collection_pct:0,loans:[]};
   const netCollected = t.interest_paid - t.interest_due;
   main.innerHTML = `
-    <div class="bank-page-head">
-      <div><div class="eyebrow">${dt(data.today)}</div><h1>Dashboard</h1><p class="page-subtitle">Your lending at a glance: what is out, what has come in, and who needs a call today.</p></div>
+    <div class="bank-page-head dash-head">
+      <div><div class="eyebrow">${dt(data.today)}</div><h1>${new Date(Date.now() + 5.5 * 36e5).getUTCHours() < 12 ? "Good morning" : new Date(Date.now() + 5.5 * 36e5).getUTCHours() < 17 ? "Good afternoon" : "Good evening"}</h1><p class="page-subtitle">What would you like to do?</p></div>
       <div class="bank-head-actions"><button class="btn alt" id="quick-tx">＋ Add money in / out</button><a class="btn alt" href="#borrowers">₹ Record a payment</a><button class="btn" id="add">＋ New loan</button></div>
     </div>
+    <section class="act-grid" aria-label="What do you want to do?">
+      <button type="button" class="act" data-act="loan"><span>＋</span><b>New loan</b><small>Give money to someone</small></button>
+      <a class="act" href="#borrowers"><span>₹</span><b>Record payment</b><small>Interest or principal received</small></a>
+      <a class="act" href="#eod"><span>⇅</span><b>Money in / out</b><small>Add a bank entry</small></a>
+      <a class="act" href="${me.access?.full === false ? '#follow-ups' : '#collections'}"><span>☎</span><b>Who to call</b><small>${late.length} late · ${soon.length} due soon</small></a>
+    </section>
     <section class="balance-hero">
       <div class="balance-hero-main" id="principalPanelOpen" role="button" tabindex="0" aria-haspopup="dialog">
         <div class="balance-label"><span class="balance-dot"></span> MONEY LENT OUT <span class="balance-info" title="Principal still to be returned. This is not bank cash balance.">i</span></div>
@@ -581,6 +587,7 @@ function overview(main) {
   principalTrigger.onclick = e => { if (!e.target.closest('a,button')) openPrincipalPanel(); };
   principalTrigger.onkeydown = e => { if ((e.key === 'Enter' || e.key === ' ') && e.target === principalTrigger) { e.preventDefault(); openPrincipalPanel(); } };
   $('#hero-add').onclick = () => loanForm();
+  main.querySelectorAll('[data-act=loan]').forEach(b => b.onclick = () => loanForm());
 }
 
 function openPrintableReport(title, subtitle, tableHtml, summaryHtml = '') {
