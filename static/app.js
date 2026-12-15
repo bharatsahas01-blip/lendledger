@@ -168,6 +168,7 @@ const route = safely(async () => {
   $('#drawerClose').onclick = backdrop.onclick = () => setDrawer(false);
   drawer.addEventListener('click', e => { if (e.target.closest('a')) setDrawer(false); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && drawer.classList.contains('open')) setDrawer(false); });
+  { const nav = $('.bank-nav'); if (nav) { const more = document.createElement('button'); more.type = 'button'; more.className = 'tab-more'; more.innerHTML = '<span class="nav-icon"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></span><span class="nav-label">More</span>'; more.onclick = () => setDrawer(true); nav.append(more); } }
   const mobileToggle = $('#mobileNavToggle'), sidebarToggle = $('#sidebarToggle');
   const bell = $('#notificationBell'), notificationPanel = $('#notificationPanel');
   bell.setAttribute('aria-expanded', 'false');
@@ -519,6 +520,7 @@ function overview(main) {
     workspace.append(tabs, dashboardPanel, insightsPanel);
     main.insertBefore(workspace, portfolioGrid);
     dashboardPanel.append(portfolioGrid);
+    { const act = main.querySelector('.act-grid'), hero = portfolioGrid.querySelector('.balance-hero'); if (act && hero) hero.after(act); }
     insightNodes.forEach(node => insightsPanel.append(node));
     const tabButtons = [...tabs.querySelectorAll('[data-portfolio-tab]')];
     const setPortfolioTab = selected => {
