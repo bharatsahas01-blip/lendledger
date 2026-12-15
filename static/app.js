@@ -133,6 +133,7 @@ async function start() {
 }
 const route = safely(async () => {
   if (!me) return;
+  document.querySelectorAll('.bank-filter-backdrop,.bank-filter-drawer').forEach(el=>el.remove());
   if (location.hash === '#bank-portfolio') { location.hash = '#eod'; return; }
   root.classList.remove('more-open');
   const [page, id] = location.hash.slice(1).split('/');
@@ -663,6 +664,70 @@ function openPrintableReport(title, subtitle, tableHtml, summaryHtml = '') {
   win.document.close();
 }
 
+
+function mountBankFilterDrawer(main, selector, title) {
+  const reopenDrawer = !!document.querySelector('.bank-filter-drawer.open');
+  document.querySelectorAll('.bank-filter-backdrop,.bank-filter-drawer').forEach(el=>el.remove());
+  const bar = main.querySelector(selector);
+  if (!bar || bar.dataset.drawerMounted === 'true') return;
+  bar.dataset.drawerMounted = 'true';
+  const trigger = document.createElement('button');
+  trigger.type = 'button'; trigger.className = 'btn alt bank-filter-trigger';
+  trigger.innerHTML = '<span aria-hidden="true">☷</span> Filters <span class="bank-filter-badge" hidden>0</span>';
+  const chips = document.createElement('div'); chips.className = 'bank-filter-chips'; chips.setAttribute('aria-live','polite');
+  bar.before(trigger); trigger.after(chips);
+  const backdrop = document.createElement('div'); backdrop.className = 'bank-filter-backdrop'; backdrop.hidden = true;
+  const drawer = document.createElement('aside'); drawer.className = 'bank-filter-drawer'; drawer.setAttribute('role','dialog'); drawer.setAttribute('aria-modal','true'); drawer.setAttribute('aria-label',title);
+  const head = document.createElement('div'); head.className = 'bank-filter-drawer-head';
+  head.innerHTML = '<div><small>REFINE RESULTS</small><h2>'+title+'</h2></div><button type="button" class="bank-filter-close" aria-label="Close filters">×</button>';
+  const body = document.createElement('div'); body.className = 'bank-filter-drawer-body';
+  const footer = document.createElement('div'); footer.className = 'bank-filter-drawer-foot';
+  const clear = document.createElement('button'); clear.type='button'; clear.className='btn alt'; clear.textContent='Clear all';
+  const done = document.createElement('button'); done.type='button'; done.className='btn'; done.textContent='Done';
+  footer.append(clear,done); drawer.append(head,body,footer); body.append(bar);
+  document.body.append(backdrop,drawer);
+  const close=()=>{drawer.classList.remove('open');backdrop.hidden=true;trigger.setAttribute('aria-expanded','false');};
+  const open=()=>{backdrop.hidden=false;drawer.classList.add('open');trigger.setAttribute('aria-expanded','true');drawer.querySelector('.bank-filter-close').focus();};
+  trigger.setAttribute('aria-expanded','false');
+  trigger.onclick=open; head.querySelector('button').onclick=close; done.onclick=close; backdrop.onclick=close;
+  drawer.addEventListener('keydown',e=>{if(e.key==='Escape')close();});
+  const controls=()=>[...bar.querySelectorAll('select,input')];
+  const renderChips=()=>{
+    const active=controls().filter(el=>el.value);
+    chips.innerHTML='';
+    active.forEach(el=>{
+      const label=el.closest('label')?.childNodes[0]?.textContent?.trim()||el.getAttribute('aria-label')||'Filter';
+      const value=el.type==='date'?new Date(el.value+'T00:00:00').toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'}):(el.selectedOptions?.[0]?.textContent||el.value);
+      const chip=document.createElement('button');chip.type='button';chip.className='bank-filter-chip';chip.textContent=label+': '+value+' ×';
+      chip.onclick=()=>{el.value='';el.dispatchEvent(new Event(el.tagName==='INPUT'?'input':'change',{bubbles:true}));renderChips();};
+      chips.append(chip);
+    });
+    const badge=trigger.querySelector('.bank-filter-badge');badge.textContent=String(active.length);badge.hidden=!active.length;
+    if(!active.length)chips.innerHTML='<span class="bank-filter-hint">No filters applied</span>';
+  };
+  controls().forEach(el=>{el.addEventListener('change',renderChips);el.addEventListener('input',renderChips);});
+  const reset=bar.querySelector('button');
+  if(reset){reset.textContent='Clear all filters';reset.classList.add('bank-filter-reset');reset.addEventListener('click',()=>{setTimeout(renderChips,0);});}
+  clear.onclick=()=>{if(reset)reset.click();else{controls().forEach(el=>{el.value='';el.dispatchEvent(new Event(el.tagName==='INPUT'?'input':'change',{bubbles:true}));});renderChips();}};
+  const dates=controls().filter(el=>el.type==='date');
+  if(dates.length>=2){
+    const presets=document.createElement('div');presets.className='bank-filter-presets';
+    presets.innerHTML='<span>Date range</span><div><button type="button" data-range="today">Today</button><button type="button" data-range="week">This week</button><button type="button" data-range="month">This month</button><button type="button" data-range="last">Last month</button></div>';
+    bar.prepend(presets);
+    presets.querySelectorAll('[data-range]').forEach(btn=>btn.onclick=()=>{
+      const now=new Date(), start=new Date(now), end=new Date(now), key=btn.dataset.range;
+      if(key==='week'){const day=(now.getDay()+6)%7;start.setDate(now.getDate()-day);}
+      if(key==='month')start.setDate(1);
+      if(key==='last'){start.setDate(1);start.setMonth(start.getMonth()-1);end.setDate(0);}
+      const iso=d=>{const y=d.getFullYear(),m=String(d.getMonth()+1).padStart(2,'0'),day=String(d.getDate()).padStart(2,'0');return y+'-'+m+'-'+day;};
+      dates[0].value=iso(start);dates[1].value=iso(end);
+      dates.forEach(el=>el.dispatchEvent(new Event('change',{bubbles:true})));renderChips();
+    });
+  }
+  renderChips();
+  if(reopenDrawer)open();
+}
+
 function borrowers(main, mode = 'borrowers') {
   const isLending = mode === 'lending', isSavings = mode === 'savings';
   const title = isLending ? 'Lending tracker' : isSavings ? 'Savings tracker' : 'Borrower tracker';
@@ -675,22 +740,17 @@ function borrowers(main, mode = 'borrowers') {
   }
   main.innerHTML = `<div class="bar"><h1>${title}</h1><input id="q" type="search" placeholder="Search name, phone, loan ID" value="${esc(filter.q)}">
   <select id="st" aria-label="Status filter">${[['', 'All statuses'], ['Overdue', 'Overdue'], ['Active', 'On time']].map(([v, n]) => `<option value="${v}" ${v === filter.status ? 'selected' : ''}>${n}</option>`).join('')}</select>
-  <button type="button" class="btn alt" id="moreCols" aria-pressed="false">Show all columns</button><a class="btn alt" href="/api/export.csv">Export CSV</a><button class="btn alt" id="pdf">Export PDF</button><button class="btn" id="add">+ New ${isSavings ? 'saving' : isLending ? 'lending' : 'loan'}</button></div><div class="filter-row" id="loanFilters"><select id="fBank" aria-label="Paid from"></select><label class="ft-d">Start from <input type="date" id="fFrom"></label><label class="ft-d">to <input type="date" id="fTo"></label><button type="button" class="btn alt ft-clear" id="fClear">Clear</button></div><div class="interest-tabs" id="tabs" role="group" aria-label="Active or closed"></div><div class="table" id="list"></div>`;
+  <button type="button" class="btn alt" id="moreCols" aria-pressed="false">Show all columns</button><a class="btn alt" href="/api/export.csv">Export CSV</a><button class="btn alt" id="pdf">Export PDF</button><button class="btn" id="add">+ New ${isSavings ? 'saving' : isLending ? 'lending' : 'loan'}</button></div><div class="card bank-filter-bar" id="loanFilterBar"><label>Bank<select id="loanBankFilter"><option value="">All banks</option>${[...new Set(records.map(l=>String(l.bank_name||'CASH').toUpperCase()))].sort().map(n=>'<option value="'+esc(n)+'">'+esc(n)+'</option>').join('')}</select></label><label>Start from<input id="loanFromFilter" type="date"></label><label>Start to<input id="loanToFilter" type="date"></label><button type="button" class="btn alt small" id="loanFilterReset">Reset filters</button></div><div class="interest-tabs" id="tabs" role="group" aria-label="Active or closed"></div><div class="table" id="list"></div>`;
+  let loanBank='', loanFrom='', loanTo='';
+  mountBankFilterDrawer(main, '#loanFilterBar', 'Filter loans');
   const cols = [['code', 'Loan ID'], ['name', 'Name / Phone'], ['principal', 'Principal', 1], ['bank_name', 'Paid from'], ['roi', 'ROI', 1], ['start', 'Start date'], ['next_date', 'Next interest date'], ['status', 'Overdue status'], ['dpd', 'Days overdue', 1], ['outstanding', 'Principal left', 1], ['cover_pct', 'Interest cover'], ['collateral_type', 'Collateral'], ['guarantor_name', 'Guarantor']];
   $('#moreCols').onclick = e => { const on = $('#list').classList.toggle('more-cols'); e.currentTarget.setAttribute('aria-pressed', String(on)); e.currentTarget.textContent = on ? 'Show fewer columns' : 'Show all columns'; };
-  const banks = [...new Set(records.map(l => l.bank_name).filter(Boolean))].sort();
-  $('#fBank').innerHTML = '<option value="">Paid from: all banks</option>' + banks.map(b => `<option ${b === filter.bank ? 'selected' : ''}>${esc(b)}</option>`).join('');
-  $('#fFrom').value = filter.from || ''; $('#fTo').value = filter.to || '';
-  $('#fBank').onchange = e => { filter.bank = e.target.value; draw(); };
-  $('#fFrom').onchange = e => { filter.from = e.target.value; draw(); };
-  $('#fTo').onchange = e => { filter.to = e.target.value; draw(); };
-  $('#fClear').onclick = () => { filter.bank = filter.from = filter.to = ''; $('#fBank').value = ''; $('#fFrom').value = ''; $('#fTo').value = ''; draw(); };
   const draw = () => {
     const q = filter.q.toLowerCase(), closedTab = filter.tab === 'closed';
     const nClosed = records.filter(l => l.status === 'Closed').length;
     $('#tabs').innerHTML = `<button type="button" data-tab="active" aria-pressed="${!closedTab}">Active (${records.length - nClosed})</button><button type="button" data-tab="closed" aria-pressed="${closedTab}">Closed (${nClosed})</button>`;
     $('#tabs').querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { filter.tab = b.dataset.tab; draw(); });
-    const list = records.filter(l => (closedTab ? l.status === 'Closed' : l.status !== 'Closed') && (!q || [l.name, l.phone, l.code, l.guarantor_name, l.bank_name].join(' ').toLowerCase().includes(q)) && (!filter.status || l.status === filter.status || l.bucket === filter.status) && (!filter.bank || l.bank_name === filter.bank) && (!filter.from || String(l.start) >= filter.from) && (!filter.to || String(l.start) <= filter.to))
+    const list = records.filter(l => (closedTab ? l.status === 'Closed' : l.status !== 'Closed') && (!q || [l.name, l.phone, l.code, l.guarantor_name, l.bank_name].join(' ').toLowerCase().includes(q)) && (!filter.status || l.status === filter.status || l.bucket === filter.status) && (!loanBank || String(l.bank_name||'CASH').toUpperCase()===loanBank) && (!loanFrom || String(l.start||'')>=loanFrom) && (!loanTo || String(l.start||'')<=loanTo))
       .sort((a, b) => { const x = a[filter.sort], y = b[filter.sort]; return filter.dir * (typeof x === 'number' ? x - y : String(x).localeCompare(String(y))); });
     $('#list').innerHTML = `<table><thead><tr>${cols.map(c => `<th data-sort="${c[0]}" class="${c[2] ? 'num' : ''}">${c[1]}${filter.sort === c[0] ? (filter.dir > 0 ? ' ▲' : ' ▼') : ''}</th>`).join('')}</tr></thead><tbody>${list.map(l => `<tr data-id="${l.id}">
     <td><a href="#loan/${l.id}">${l.code}</a></td><td><button type="button" class="borrower-quick-trigger" data-quick-loan="${l.id}" aria-haspopup="true" aria-expanded="false">${esc(l.name)}</button><small>${esc(l.phone)}</small></td><td class="num">${rs(l.principal)}</td><td><span class="tag bank-tag">${esc(l.bank_name || 'CASH')}</span></td><td class="num roi-cell"><b>${Number(l.roi)}% - ${rs(roiChargeAmount(l))}</b></td><td>${dt(l.start)}</td><td>${l.next_date && l.next_date <= data.today && l.status !== 'Closed' ? `<span class="tag SMA-0">${dt(l.next_date)}</span>` : dt(l.next_date)}</td>
@@ -759,9 +819,13 @@ function borrowers(main, mode = 'borrowers') {
   };
   $('#q').oninput = e => { filter.q = e.target.value; draw(); };
   $('#st').onchange = e => { filter.status = e.target.value; draw(); };
+  $('#loanBankFilter').onchange = e => { loanBank=e.target.value; draw(); };
+  $('#loanFromFilter').onchange = e => { loanFrom=e.target.value; draw(); };
+  $('#loanToFilter').onchange = e => { loanTo=e.target.value; draw(); };
+  $('#loanFilterReset').onclick = () => { loanBank=loanFrom=loanTo=''; $('#loanBankFilter').value=''; $('#loanFromFilter').value=''; $('#loanToFilter').value=''; filter.status=''; $('#st').value=''; filter.q=''; $('#q').value=''; draw(); };
   $('#pdf').onclick = () => {
     const q = filter.q.toLowerCase();
-    const reportLoans = data.loans.filter(l => (!q || [l.name, l.phone, l.code, l.guarantor_name].join(' ').toLowerCase().includes(q)) && (!filter.status || l.status === filter.status || l.bucket === filter.status))
+    const reportLoans = records.filter(l => (filter.tab === 'closed' ? l.status === 'Closed' : l.status !== 'Closed') && (!q || [l.name, l.phone, l.code, l.guarantor_name, l.bank_name].join(' ').toLowerCase().includes(q)) && (!filter.status || l.status === filter.status || l.bucket === filter.status) && (!loanBank || String(l.bank_name||'CASH').toUpperCase()===loanBank) && (!loanFrom || String(l.start||'')>=loanFrom) && (!loanTo || String(l.start||'')<=loanTo))
       .sort((a, b) => { const x = a[filter.sort], y = b[filter.sort]; return filter.dir * (typeof x === 'number' ? x - y : String(x).localeCompare(String(y))); });
     const headers = ['Loan ID','Borrower','Phone','Principal','ROI','Start date','Follow-up','Status','Days overdue','Principal left','Interest cover','Collateral','Guarantor'];
     const rows = reportLoans.map(l => [l.code,l.name,l.phone,rs(l.principal),basis(l),dt(l.start),dt(l.followup),l.status,l.dpd,rs(l.outstanding),l.cover_pct+'%',l.collateral_type,l.guarantor_name].map(v => '<td>'+esc(v == null || v === '' ? '—' : String(v))+'</td>').join(''));
@@ -782,18 +846,21 @@ function allocationPage(main) {
   const lendPending = lendRows.reduce((sum,x)=>sum+Number(x.pending||0),0);
   const savingsTotal = savingRows.reduce((sum,x)=>sum+Number(x.amount||0),0);
   let activeTab = 'lend';
-  main.innerHTML = '<div class="bar"><h1>Money allocations</h1><input id="allocation-q" type="search" placeholder="Search name, phone, bank" /><button class="btn" id="allocation-add">＋ Add lending record</button></div>' +
+  const allocationBankOptions=[...new Set(rows.map(x=>String(x.bank_name||'CASH').toUpperCase()))].sort().map(n=>'<option value="'+esc(n)+'">'+esc(n)+'</option>').join('');
+  main.innerHTML = '<div class="bar"><h1>Money allocations</h1><input id="allocation-q" type="search" placeholder="Search name, phone, bank" /><button class="btn" id="allocation-add">＋ Add lending record</button></div><div class="card bank-filter-bar"><label>Bank<select id="allocation-bank"><option value="">All banks</option>'+allocationBankOptions+'</select></label><label>From date<input id="allocation-from" type="date"></label><label>To date<input id="allocation-to" type="date"></label><button type="button" class="btn alt small" id="allocation-reset">Reset filters</button></div>' +
     '<div class="bank-tool-tabs allocation-tabs" role="tablist" aria-label="Money allocation type"><button type="button" class="btn alt on" data-allocation-tab="lend" aria-selected="true">Lending</button><button type="button" class="btn alt" data-allocation-tab="saving" aria-selected="false">Savings</button></div>' +
     '<div class="kpis" id="allocation-kpis"></div>' +
     '<div class="card allocation-list-card"><div class="allocation-list-summary"><b id="allocation-count"></b><strong id="allocation-summary"></strong></div><div class="table" id="allocation-list"></div></div>' +
     '<section class="card allocation-list-card" id="allocation-payment-history"><div class="allocation-list-summary"><b>Payment history</b><strong>' + (data.allocationPayments || []).length + ' payments recorded</strong></div><div class="table"><table><thead><tr><th>Date</th><th>Name</th><th>Phone</th><th class="num">Amount received</th><th>Bank</th><th></th></tr></thead><tbody>' +
     ((data.allocationPayments || []).map(p => '<tr><td>' + dt(p.date) + '</td><td><b>' + esc(p.name) + '</b></td><td>' + esc(p.phone || '—') + '</td><td class="num">' + rs(Number(p.amount)) + '</td><td>' + esc(p.bank_name || 'CASH') + '</td><td><button type="button" class="btn alt allocation-payment-delete" data-id="' + p.id + '">Delete</button></td></tr>').join('') || '<tr><td colspan="6" class="panel-empty">No lending payments recorded yet.</td></tr>') +
     '</tbody></table></div></section>';
+  mountBankFilterDrawer(main, '.bank-filter-bar', 'Filter allocations');
   const draw = () => {
     const q = $('#allocation-q').value.trim().toLowerCase();
     const isLendTab = activeTab === 'lend';
     const source = isLendTab ? lendRows.filter(x => Number(x.pending ?? Math.max(0,Number(x.amount||0)-Number(x.received||0))) > 0) : savingRows;
-    const list = source.filter(x => [x.name,x.phone,x.bank_name,x.money_type,x.saving_type].join(' ').toLowerCase().includes(q));
+    const bankFilter = $('#allocation-bank').value, fromFilter = $('#allocation-from').value, toFilter = $('#allocation-to').value;
+    const list = source.filter(x => [x.name,x.phone,x.bank_name,x.money_type,x.saving_type].join(' ').toLowerCase().includes(q) && (!bankFilter || String(x.bank_name||'CASH').toUpperCase()===bankFilter) && (!fromFilter || String(x.date||'')>=fromFilter) && (!toFilter || String(x.date||'')<=toFilter));
     $('#allocation-add').textContent = isLendTab ? '＋ Add lending record' : '＋ Add savings record';
     $('#allocation-payment-history').hidden = !isLendTab;
     $('#allocation-kpis').innerHTML = isLendTab
@@ -824,6 +891,8 @@ function allocationPage(main) {
     draw();
   });
   $('#allocation-q').oninput = draw;
+  ['#allocation-bank','#allocation-from','#allocation-to'].forEach(sel => $(sel).onchange = draw);
+  $('#allocation-reset').onclick = () => { $('#allocation-q').value=''; $('#allocation-bank').value=''; $('#allocation-from').value=''; $('#allocation-to').value=''; draw(); };
   document.querySelectorAll('.allocation-payment-delete').forEach(btn => {
     btn.onclick = async () => {
       if (!confirm('Delete this payment entry? The received total and bank activity will be recalculated.')) return;
@@ -975,6 +1044,8 @@ async function dailyTransactions(main) {
   const creditTotal = credits.reduce((s,x)=>s+Number(x.amount||0),0), debitTotal = debits.reduce((s,x)=>s+Number(x.amount||0),0);
   const averageAmount = records.length ? records.reduce((s,x)=>s+Number(x.amount||0),0)/records.length : 0;
   const categories = TX_CATEGORIES;
+  const txBankOptions=[...new Set(records.map(x=>String(x.bank_name||'CASH').toUpperCase()))].sort().map(n=>'<option value="'+esc(n)+'">'+esc(n)+'</option>').join('');
+  const txCategoryOptions=[...new Set(records.map(x=>String(x.category||'Other')))].sort().map(n=>'<option value="'+esc(n)+'">'+esc(n)+'</option>').join('');
   main.innerHTML = '<div class="bar"><h1>Daily transactions <small>Daily cashflow ledger</small></h1><button class="btn alt" id="dailyPdf">Export PDF</button></div>' +
     '<div class="kpis">' + kpi('Total credit · CR',rs(creditTotal),credits.length+' entries','rev') + kpi('Total debit · DR',rs(debitTotal),debits.length+' entries','due') + kpi('Average transaction',rs(averageAmount),records.length+' transactions') + '</div>' +
     '<div class="card" style="margin-bottom:16px"><h2>Add daily transaction</h2><form id="dailyForm" class="fields"><div class="err" hidden></div>' +
@@ -986,14 +1057,29 @@ async function dailyTransactions(main) {
     '<label>Type<select name="type" required><option value="credit">CR · Credit</option><option value="debit">DR · Debit</option></select></label>' +
     '<label>Category<select name="category" required>'+categories.map(x=>'<option value="'+esc(x)+'">'+esc(x)+'</option>').join('')+'</select></label>' +
     '<label class="wide">Note<input name="note" maxlength="200" placeholder="Optional details"></label><div class="wide"><button class="btn">Save transaction</button></div></form></div>' +
-    '<div class="card"><h2>Transaction history</h2><div class="table scroll"><table><thead><tr><th>Date</th><th>Name / Phone</th><th>Bank name / type</th><th>Category</th><th>Type</th><th class="num">Amount</th><th>Note</th><th class="no-print"></th></tr></thead><tbody>' +
-    (records.map(x=>'<tr><td>'+dt(x.date)+'</td><td><b>'+esc(x.name)+'</b><small>'+(esc(x.phone)||'—')+'</small></td><td>'+esc(x.bank_name||'—')+(x.saving_type?' · '+esc(x.saving_type):'')+'</td><td>'+esc(x.category||'Other')+'</td><td><span class="tag '+(x.type==='credit'?'Current':'SMA-2')+'">'+(x.type==='credit'?'CR':'DR')+'</span></td><td class="num"><b>'+(x.type==='credit'?'+':'−')+rs(x.amount)+'</b></td><td>'+(esc(x.note)||'—')+'</td><td class="no-print"><button class="btn danger small" data-tx="'+x.id+'">Delete</button></td></tr>').join('')||'<tr><td colspan="9">No daily transactions yet. Add your first entry above.</td></tr>')+
-    '</tbody></table></div></div>';
+    '<div class="card"><h2>Transaction history</h2><div class="card bank-filter-bar"><label>Bank<select id="txBankFilter"><option value="">All banks</option>'+txBankOptions+'</select></label><label>Type<select id="txTypeFilter"><option value="">Credit & debit</option><option value="credit">Credit</option><option value="debit">Debit</option></select></label><label>Category<select id="txCategoryFilter"><option value="">All categories</option>'+txCategoryOptions+'</select></label><label>From<input id="txFromFilter" type="date"></label><label>To<input id="txToFilter" type="date"></label><label>Search<input id="txSearchFilter" type="search" placeholder="Name or note"></label><button type="button" class="btn alt small" id="txFilterReset">Reset</button><span class="hint" id="txFilterCount"></span></div><div class="table scroll"><table><thead><tr><th>Date</th><th>Name / Phone</th><th>Bank name / type</th><th>Category</th><th>Type</th><th class="num">Amount</th><th>Note</th><th class="no-print"></th></tr></thead><tbody>' +
+    (records.map(x=>'<tr data-tx-row data-bank="'+esc(String(x.bank_name||'CASH').toUpperCase())+'" data-type="'+esc(x.type||'')+'" data-category="'+esc(x.category||'Other')+'" data-date="'+esc(x.date||'')+'" data-search="'+esc([x.name,x.phone,x.note].join(' '))+'"><td>'+dt(x.date)+'</td><td><b>'+esc(x.name)+'</b><small>'+(esc(x.phone)||'—')+'</small></td><td>'+esc(x.bank_name||'—')+(x.saving_type?' · '+esc(x.saving_type):'')+'</td><td>'+esc(x.category||'Other')+'</td><td><span class="tag '+(x.type==='credit'?'Current':'SMA-2')+'">'+(x.type==='credit'?'CR':'DR')+'</span></td><td class="num"><b>'+(x.type==='credit'?'+':'−')+rs(x.amount)+'</b></td><td>'+(esc(x.note)||'—')+'</td><td class="no-print"><button class="btn danger small" data-tx="'+x.id+'">Delete</button></td></tr>').join('')||'<tr><td colspan="9">No daily transactions yet. Add your first entry above.</td></tr>')+
+    '<tr id="txNoMatches" hidden><td colspan="8" class="panel-empty">No transactions match these filters.</td></tr></tbody></table></div></div>';
+  mountBankFilterDrawer(main, '.bank-filter-bar', 'Filter transactions');
+  let visibleRecords = records;
+  const drawDailyFilters = () => {
+    const bank=$('#txBankFilter').value, type=$('#txTypeFilter').value, category=$('#txCategoryFilter').value;
+    const from=$('#txFromFilter').value, to=$('#txToFilter').value, q=$('#txSearchFilter').value.trim().toLowerCase();
+    visibleRecords=records.filter(x=>(!bank||String(x.bank_name||'CASH').toUpperCase()===bank)&&(!type||x.type===type)&&(!category||String(x.category||'Other')===category)&&(!from||String(x.date||'')>=from)&&(!to||String(x.date||'')<=to)&&(!q||[x.name,x.phone,x.note].join(' ').toLowerCase().includes(q)));
+    main.querySelectorAll('[data-tx-row]').forEach(tr=>{tr.hidden=!visibleRecords.some(x=>String(x.id)===tr.querySelector('[data-tx]')?.dataset.tx);});
+    $('#txFilterCount').textContent=visibleRecords.length+' of '+records.length+' entries';
+    $('#txNoMatches').hidden=visibleRecords.length!==0;
+  };
+  ['#txBankFilter','#txTypeFilter','#txCategoryFilter','#txFromFilter','#txToFilter'].forEach(sel=>$(sel).onchange=drawDailyFilters);
+  $('#txSearchFilter').oninput=drawDailyFilters;
+  $('#txFilterReset').onclick=()=>{['#txBankFilter','#txTypeFilter','#txCategoryFilter','#txFromFilter','#txToFilter','#txSearchFilter'].forEach(sel=>$(sel).value='');drawDailyFilters();};
+  drawDailyFilters();
   $('#dailyPdf').onclick=()=>{
     const headers=['Date','Name','Phone','Bank name / type','Category','Type','Amount','Note'];
-    const rows=records.map(x=>[dt(x.date),x.name,x.phone,x.bank_name||x.saving_type,x.category,x.type==='credit'?'CR':'DR',rs(x.amount),x.note].map(v=>'<td>'+esc(v==null||v===''?'—':String(v))+'</td>').join(''));
-    const table='<table><thead><tr>'+headers.map(h=>'<th>'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r+'</tr>').join('')+'</tbody><tfoot><tr><td colspan="6">TOTAL · '+records.length+' entries</td><td>CR / DR</td><td class="num">'+rs(creditTotal)+' / '+rs(debitTotal)+'</td><td></td></tr></tfoot></table>';
-    const summary='<span>Total credit (CR): <b>'+rs(creditTotal)+'</b></span><span>Total debit (DR): <b>'+rs(debitTotal)+'</b></span><span>Net: <b>'+rs(creditTotal-debitTotal)+'</b></span><span>Average transaction: <b>'+rs(averageAmount)+'</b></span>';
+    const rows=visibleRecords.map(x=>[dt(x.date),x.name,x.phone,x.bank_name||x.saving_type,x.category,x.type==='credit'?'CR':'DR',rs(x.amount),x.note].map(v=>'<td>'+esc(v==null||v===''?'—':String(v))+'</td>').join(''));
+    const filteredCredits=visibleRecords.filter(x=>x.type==='credit').reduce((s,x)=>s+Number(x.amount||0),0), filteredDebits=visibleRecords.filter(x=>x.type==='debit').reduce((s,x)=>s+Number(x.amount||0),0);
+    const table='<table><thead><tr>'+headers.map(h=>'<th>'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r+'</tr>').join('')+'</tbody><tfoot><tr><td colspan="6">TOTAL · '+visibleRecords.length+' entries</td><td>CR / DR</td><td class="num">'+rs(filteredCredits)+' / '+rs(filteredDebits)+'</td><td></td></tr></tfoot></table>';
+    const summary='<span>Total credit (CR): <b>'+rs(filteredCredits)+'</b></span><span>Total debit (DR): <b>'+rs(filteredDebits)+'</b></span><span>Net: <b>'+rs(filteredCredits-filteredDebits)+'</b></span><span>Entries: <b>'+visibleRecords.length+'</b></span>';
     openPrintableReport('Daily transactions report','Daily cashflow ledger',table,summary);
   };
   const bankSelect=$('#daily-bank-select'), currentBalance=$('#daily-current-balance');
@@ -1081,16 +1167,30 @@ async function collectionsPage(main) {
     const end = l.tenure ? new Date(Date.UTC(+String(l.start).slice(0, 4), +String(l.start).slice(5, 7) - 1 + Number(l.tenure), 1)).toISOString().slice(0, 7) : '9999-12';
     return m <= end ? t + monthlyInterestEstimate(l) : t; }, 0));
   const fmax = Math.max(1, ...forecast);
+  let collectionBank='', collectionView='', collectionSearch='';
   const render = () => {
-    const done = getDone(), total = [...overdue, ...dueSoon].reduce((t, l) => t + amt(l), 0), pend = [...overdue, ...dueSoon].filter(l => !done.includes(l.id)).length;
+    const done = getDone();
+    const bankFilter=collectionBank, viewFilter=collectionView, searchFilter=collectionSearch.trim().toLowerCase();
+    const matches=l=>(!bankFilter||String(l.bank_name||'CASH').toUpperCase()===bankFilter)&&(!searchFilter||[l.name,l.phone,l.code,l.bank_name].join(' ').toLowerCase().includes(searchFilter));
+    const visibleOverdue=overdue.filter(matches), visibleDueSoon=dueSoon.filter(matches);
+    const shownOverdue=viewFilter==='dueSoon'?[]:visibleOverdue, shownDueSoon=viewFilter==='overdue'?[]:visibleDueSoon;
+    const shown=[...shownOverdue,...shownDueSoon], total=shown.reduce((t,l)=>t+amt(l),0), pend=shown.filter(l=>!done.includes(l.id)).length;
     main.innerHTML = '<div class="bank-page-head"><div><div class="eyebrow">COLLECTIONS DESK</div><h1>Who to collect from today</h1><p class="page-subtitle">Overdue borrowers and dues in the next 3 days, with ready-to-send messages. Nothing here changes your records.</p></div></div>' +
-      '<div class="kpis">' + kpi('To collect', rs(total), overdue.length + ' overdue · ' + dueSoon.length + ' due soon') + kpi('Still to contact', String(pend), (overdue.length + dueSoon.length - pend) + ' marked done today') + kpi('Overdue', rs(overdue.reduce((t, l) => t + amt(l), 0)), overdue.length + ' borrower(s)', 'due') + kpi('Next 6 months', rs(forecast.reduce((a, b) => a + b, 0)), 'Estimated interest at current rates', 'rev') + '</div>' +
+      '<div class="kpis">' + kpi('To collect', rs(total), shownOverdue.length + ' overdue · ' + shownDueSoon.length + ' due soon') + kpi('Still to contact', String(pend), (shown.length - pend) + ' marked done today') + kpi('Overdue', rs(shownOverdue.reduce((t, l) => t + amt(l), 0)), shownOverdue.length + ' borrower(s)', 'due') + kpi('Next 6 months', rs(forecast.reduce((a, b) => a + b, 0)), 'Estimated interest at current rates', 'rev') + '</div>' +
+      '<div class="card bank-filter-bar collect-filter-bar"><label>View<select id="collectViewFilter"><option value="">All collections</option><option value="overdue">Overdue only</option><option value="dueSoon">Due in 3 days</option></select></label><label>Bank<select id="collectBankFilter"><option value="">All banks</option>'+[...new Set(loans.map(l=>String(l.bank_name||'CASH').toUpperCase()))].sort().map(n=>'<option value="'+esc(n)+'">'+esc(n)+'</option>').join('')+'</select></label><label>Borrower<input id="collectSearchFilter" type="search" placeholder="Name, phone or loan ID"></label><button type="button" class="btn alt small" id="collectFilterReset">Reset</button></div>' +
       '<div class="card collect-tools"><label>Message tone<select id="tone"><option value="friendly">Friendly reminder</option><option value="firm">Firm reminder</option><option value="final">Final reminder</option></select></label><span class="hint">Pick a tone, then tap WhatsApp or Copy. "Done" marks are saved on this device for today only.</span></div>' +
-      '<div class="section-title"><h2>Overdue now</h2><span class="hint">Most days late first</span></div><div class="card collect-list">' + (overdue.map(row).join('') || '<div class="panel-empty">No overdue borrowers. Well done.</div>') + '</div>' +
-      '<div class="section-title"><h2>Due in the next 3 days</h2></div><div class="card collect-list">' + (dueSoon.map(row).join('') || '<div class="panel-empty">Nothing due in the next 3 days.</div>') + '</div>' +
+      '<div class="section-title"><h2>Overdue now</h2><span class="hint">Most days late first</span></div><div class="card collect-list">' + (shownOverdue.map(row).join('') || '<div class="panel-empty">No overdue borrowers match these filters.</div>') + '</div>' +
+      '<div class="section-title"><h2>Due in the next 3 days</h2></div><div class="card collect-list">' + (shownDueSoon.map(row).join('') || '<div class="panel-empty">No upcoming collections match these filters.</div>') + '</div>' +
       '<div class="section-title"><h2>Interest forecast</h2><span class="hint">Estimate from current rates and loan tenure, before late interest</span></div><div class="card forecast">' + months.map((m, n) => '<div class="forecast-col"><b>' + rs(forecast[n]) + '</b><div class="forecast-bar"><i style="height:' + Math.max(4, Math.round(forecast[n] * 100 / fmax)) + '%"></i></div><small>' + monthName(m) + '</small></div>').join('') + '</div>' +
       '<div class="section-title"><h2>Borrower ratings</h2></div><div class="card rating-key"><span><i class="rate rate-a">A</i> On time</span><span><i class="rate rate-b">B</i> 1–7 days late</span><span><i class="rate rate-c">C</i> 8–30 days late</span><span><i class="rate rate-d">D</i> Over 30 days late</span></div>';
-    $('#tone').value = tone; $('#tone').onchange = e => { tone = e.target.value; render(); };
+    $('#tone').value = tone;
+    $('#collectViewFilter').value=collectionView; $('#collectBankFilter').value=collectionBank; $('#collectSearchFilter').value=collectionSearch;
+    $('#tone').onchange = e => { tone = e.target.value; render(); };
+    $('#collectViewFilter').onchange=e=>{collectionView=e.target.value;render();};
+    $('#collectBankFilter').onchange=e=>{collectionBank=e.target.value;render();};
+    $('#collectSearchFilter').oninput=e=>{collectionSearch=e.target.value;render();};
+    $('#collectFilterReset').onclick=()=>{collectionView=collectionBank=collectionSearch='';render();};
+    mountBankFilterDrawer(main, '.collect-filter-bar', 'Filter collections');
     main.querySelectorAll('[data-copy]').forEach(b => b.onclick = async () => { const l = loans.find(x => x.id === Number(b.dataset.copy)); try { await navigator.clipboard.writeText(message(l)); toast('Message copied'); } catch { toast('Copy not allowed here'); } });
     main.querySelectorAll('[data-done]').forEach(b => b.onclick = () => { const id = Number(b.dataset.done), cur = getDone(); setDone(cur.includes(id) ? cur.filter(x => x !== id) : [...cur, id]); render(); });
   };
