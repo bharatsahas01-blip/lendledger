@@ -1053,25 +1053,29 @@ async function collectionsPage(main) {
     const end = l.tenure ? new Date(Date.UTC(+String(l.start).slice(0, 4), +String(l.start).slice(5, 7) - 1 + Number(l.tenure), 1)).toISOString().slice(0, 7) : '9999-12';
     return m <= end ? t + monthlyInterestEstimate(l) : t; }, 0));
   const fmax = Math.max(1, ...forecast);
+  let collectionBank='', collectionView='', collectionSearch='';
   const render = () => {
     const done = getDone();
-    const bankFilter=$('#collectBankFilter')?.value||'', viewFilter=$('#collectViewFilter')?.value||'', searchFilter=($('#collectSearchFilter')?.value||'').trim().toLowerCase();
+    const bankFilter=collectionBank, viewFilter=collectionView, searchFilter=collectionSearch.trim().toLowerCase();
     const matches=l=>(!bankFilter||String(l.bank_name||'CASH').toUpperCase()===bankFilter)&&(!searchFilter||[l.name,l.phone,l.code,l.bank_name].join(' ').toLowerCase().includes(searchFilter));
     const visibleOverdue=overdue.filter(matches), visibleDueSoon=dueSoon.filter(matches);
     const shownOverdue=viewFilter==='dueSoon'?[]:visibleOverdue, shownDueSoon=viewFilter==='overdue'?[]:visibleDueSoon;
     const shown=[...shownOverdue,...shownDueSoon], total=shown.reduce((t,l)=>t+amt(l),0), pend=shown.filter(l=>!done.includes(l.id)).length;
     main.innerHTML = '<div class="bank-page-head"><div><div class="eyebrow">COLLECTIONS DESK</div><h1>Who to collect from today</h1><p class="page-subtitle">Overdue borrowers and dues in the next 3 days, with ready-to-send messages. Nothing here changes your records.</p></div></div>' +
-      '<div class="kpis">' + kpi('To collect', rs(total), overdue.length + ' overdue · ' + dueSoon.length + ' due soon') + kpi('Still to contact', String(pend), (overdue.length + dueSoon.length - pend) + ' marked done today') + kpi('Overdue', rs(overdue.reduce((t, l) => t + amt(l), 0)), overdue.length + ' borrower(s)', 'due') + kpi('Next 6 months', rs(forecast.reduce((a, b) => a + b, 0)), 'Estimated interest at current rates', 'rev') + '</div>' +
+      '<div class="kpis">' + kpi('To collect', rs(total), overdue.length + ' overdue · ' + dueSoon.length + ' due soon') + kpi('Still to contact', String(pend), (overdue.length + dueSoon.length - pend) + ' marked done today') + kpi('Overdue', rs(shownOverdue.reduce((t, l) => t + amt(l), 0)), shownOverdue.length + ' borrower(s)', 'due') + kpi('Next 6 months', rs(forecast.reduce((a, b) => a + b, 0)), 'Estimated interest at current rates', 'rev') + '</div>' +
       '<div class="card bank-filter-bar collect-filter-bar"><label>View<select id="collectViewFilter"><option value="">All collections</option><option value="overdue">Overdue only</option><option value="dueSoon">Due in 3 days</option></select></label><label>Bank<select id="collectBankFilter"><option value="">All banks</option>'+[...new Set(loans.map(l=>String(l.bank_name||'CASH').toUpperCase()))].sort().map(n=>'<option value="'+esc(n)+'">'+esc(n)+'</option>').join('')+'</select></label><label>Borrower<input id="collectSearchFilter" type="search" placeholder="Name, phone or loan ID"></label><button type="button" class="btn alt small" id="collectFilterReset">Reset</button></div>' +
       '<div class="card collect-tools"><label>Message tone<select id="tone"><option value="friendly">Friendly reminder</option><option value="firm">Firm reminder</option><option value="final">Final reminder</option></select></label><span class="hint">Pick a tone, then tap WhatsApp or Copy. "Done" marks are saved on this device for today only.</span></div>' +
       '<div class="section-title"><h2>Overdue now</h2><span class="hint">Most days late first</span></div><div class="card collect-list">' + (shownOverdue.map(row).join('') || '<div class="panel-empty">No overdue borrowers match these filters.</div>') + '</div>' +
       '<div class="section-title"><h2>Due in the next 3 days</h2></div><div class="card collect-list">' + (shownDueSoon.map(row).join('') || '<div class="panel-empty">No upcoming collections match these filters.</div>') + '</div>' +
       '<div class="section-title"><h2>Interest forecast</h2><span class="hint">Estimate from current rates and loan tenure, before late interest</span></div><div class="card forecast">' + months.map((m, n) => '<div class="forecast-col"><b>' + rs(forecast[n]) + '</b><div class="forecast-bar"><i style="height:' + Math.max(4, Math.round(forecast[n] * 100 / fmax)) + '%"></i></div><small>' + monthName(m) + '</small></div>').join('') + '</div>' +
       '<div class="section-title"><h2>Borrower ratings</h2></div><div class="card rating-key"><span><i class="rate rate-a">A</i> On time</span><span><i class="rate rate-b">B</i> 1–7 days late</span><span><i class="rate rate-c">C</i> 8–30 days late</span><span><i class="rate rate-d">D</i> Over 30 days late</span></div>';
-    $('#tone').value = tone; $('#tone').onchange = e => { tone = e.target.value; render(); };
-    ['#collectViewFilter','#collectBankFilter'].forEach(sel=>$(sel).onchange=render);
-    $('#collectSearchFilter').oninput=render;
-    $('#collectFilterReset').onclick=()=>{ $('#collectViewFilter').value=''; $('#collectBankFilter').value=''; $('#collectSearchFilter').value=''; render(); };
+    $('#tone').value = tone;
+    $('#collectViewFilter').value=collectionView; $('#collectBankFilter').value=collectionBank; $('#collectSearchFilter').value=collectionSearch;
+    $('#tone').onchange = e => { tone = e.target.value; render(); };
+    $('#collectViewFilter').onchange=e=>{collectionView=e.target.value;render();};
+    $('#collectBankFilter').onchange=e=>{collectionBank=e.target.value;render();};
+    $('#collectSearchFilter').oninput=e=>{collectionSearch=e.target.value;render();};
+    $('#collectFilterReset').onclick=()=>{collectionView=collectionBank=collectionSearch='';render();};
     main.querySelectorAll('[data-copy]').forEach(b => b.onclick = async () => { const l = loans.find(x => x.id === Number(b.dataset.copy)); try { await navigator.clipboard.writeText(message(l)); toast('Message copied'); } catch { toast('Copy not allowed here'); } });
     main.querySelectorAll('[data-done]').forEach(b => b.onclick = () => { const id = Number(b.dataset.done), cur = getDone(); setDone(cur.includes(id) ? cur.filter(x => x !== id) : [...cur, id]); render(); });
   };
