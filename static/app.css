@@ -2411,3 +2411,82 @@ table td{padding:13px 12px;font-size:14.5px}
   .bank-filter-bar .btn{width:100%}
   .bank-filter-bar .hint{grid-column:1/-1;margin:0}
 }
+
+
+/* Amazon / modern-bank inspired filter drawer */
+.bank-filter-trigger{
+  display:inline-flex;align-items:center;gap:8px;
+  min-height:40px;padding:8px 14px;border-radius:9px;
+  font-weight:650;background:var(--card);border:1px solid var(--line);
+}
+.bank-filter-trigger>span:first-child{font-size:18px;line-height:1}
+.bank-filter-badge{
+  display:inline-grid;place-items:center;min-width:20px;height:20px;
+  padding:0 5px;border-radius:20px;background:var(--brand);color:#fff;font-size:11px;
+}
+.bank-filter-badge[hidden]{display:none}
+.bank-filter-chips{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin:8px 0 12px}
+.bank-filter-chip{
+  border:1px solid var(--line);border-radius:999px;padding:5px 10px;
+  background:var(--brand-soft);color:var(--ink);font-size:11px;font-weight:600;cursor:pointer;
+}
+.bank-filter-hint{font-size:11px;color:var(--muted)}
+.bank-filter-backdrop{
+  position:fixed;inset:0;z-index:110;background:#101b2c66;
+  backdrop-filter:blur(2px);
+}
+.bank-filter-backdrop[hidden]{display:none}
+.bank-filter-drawer{
+  position:fixed;z-index:111;inset:0 0 0 auto;width:min(430px,94vw);
+  display:flex;flex-direction:column;background:var(--card);
+  border-left:1px solid var(--line);box-shadow:-18px 0 50px #101b2c24;
+  transform:translateX(105%);transition:transform .24s ease;
+}
+.bank-filter-drawer.open{transform:translateX(0)}
+.bank-filter-drawer-head{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:22px 22px 16px;border-bottom:1px solid var(--line);
+}
+.bank-filter-drawer-head small{font-size:10px;letter-spacing:.13em;font-weight:750;color:var(--muted)}
+.bank-filter-drawer-head h2{margin:4px 0 0;font-size:20px}
+.bank-filter-close{
+  width:36px;height:36px;border:1px solid var(--line);border-radius:50%;
+  background:var(--soft);color:var(--ink);font-size:24px;line-height:1;cursor:pointer;
+}
+.bank-filter-drawer-body{flex:1;overflow:auto;padding:18px 22px}
+.bank-filter-drawer-body .bank-filter-bar{
+  display:grid;grid-template-columns:minmax(0,1fr);gap:16px;
+  margin:0;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;
+}
+.bank-filter-drawer-body .bank-filter-bar label{
+  display:grid;grid-template-columns:1fr;gap:7px;min-width:0;
+  padding-bottom:14px;border-bottom:1px solid var(--line);
+  color:var(--ink);font-size:12px;font-weight:650;
+}
+.bank-filter-drawer-body .bank-filter-bar input,
+.bank-filter-drawer-body .bank-filter-bar select{
+  width:100%;min-height:42px;height:42px;padding:8px 11px;
+  border:1px solid var(--line);border-radius:8px;background:var(--card);font-size:13px;
+}
+.bank-filter-drawer-body .bank-filter-reset{display:none}
+.bank-filter-drawer-foot{
+  display:flex;justify-content:space-between;gap:12px;
+  padding:14px 22px calc(14px + env(safe-area-inset-bottom));
+  border-top:1px solid var(--line);background:var(--card);
+}
+.bank-filter-drawer-foot .btn{min-width:120px;min-height:42px}
+.bank-filter-presets{padding:0 0 16px;border-bottom:1px solid var(--line)}
+.bank-filter-presets>span{display:block;margin-bottom:9px;font-size:12px;font-weight:700}
+.bank-filter-presets>div{display:flex;flex-wrap:wrap;gap:7px}
+.bank-filter-presets button{
+  border:1px solid var(--line);border-radius:7px;background:var(--soft);
+  padding:7px 10px;color:var(--ink);font-size:11px;font-weight:600;cursor:pointer;
+}
+.bank-filter-presets button:hover{border-color:var(--brand);color:var(--brand)}
+@media(max-width:640px){
+  .bank-filter-drawer{width:100%;inset:0 0 0 auto}
+  .bank-filter-drawer-head{padding:18px 16px 14px}
+  .bank-filter-drawer-body{padding:16px}
+  .bank-filter-drawer-foot{padding:12px 16px calc(12px + env(safe-area-inset-bottom))}
+  .bank-filter-drawer-foot .btn{flex:1}
+}
