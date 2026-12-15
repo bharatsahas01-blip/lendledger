@@ -2314,3 +2314,30 @@ textarea{min-height:48px}
   .auth .brand-copy{font-size:21px}
   .auth form>p{font-size:15px;line-height:1.45}
 }
+
+/* ---- Compact v2: dashboard hero, metric cards and insight cards ---- */
+.balance-hero{margin-bottom:12px;align-items:stretch}
+.balance-hero-main{padding:12px 16px!important;display:flex;flex-direction:column;gap:2px}
+.balance-hero-main .balance-amount{font-size:24px!important;margin:0}
+.balance-hero-main .balance-hint,.balance-hero-main .balance-info{display:none}
+.balance-hero-main .balance-caption{font-size:11.5px}
+.balance-hero-actions{margin-top:6px!important;gap:6px}
+.hero-button{min-height:28px!important;padding:3px 10px!important;font-size:12px}
+.balance-hero-side{gap:0}
+.hero-mini{padding:10px 14px!important;justify-content:center}
+.hero-mini b{font-size:17px!important}
+.metric-card{padding:9px 13px!important;min-height:0!important;gap:2px}
+.metric-card .metric-top{gap:6px}
+.metric-card .metric-icon{width:20px!important;height:20px!important;font-size:11px}
+.metric-card b{font-size:17px!important}
+.metric-card small{font-size:11px!important;line-height:1.3}
+.section-heading{margin:10px 0 6px}
+.section-heading p{display:none}
+.bank-panel{padding:12px 14px}
+.bank-panel.insight p{font-size:12px;margin:0}
+.bank-panel.insight input{padding:6px 8px;min-height:32px}
+/* Accounts list: one slim row per bank */
+.acct-side .acct-card{display:grid;grid-template-columns:1fr auto;align-items:center;gap:0 8px;padding:8px 12px;border-radius:10px}
+.acct-side .acct-card .acct-chip,.acct-side .acct-card .acct-label{display:none}
+.acct-side .acct-card .acct-bal{font-size:17px;text-align:right}
+.acct-side .acct-card .acct-foot{grid-column:1/-1;font-size:10.5px;opacity:.8}

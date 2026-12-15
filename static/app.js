@@ -134,6 +134,7 @@ async function start() {
 const route = safely(async () => {
   if (!me) return;
   if (location.hash === '#bank-portfolio') { location.hash = '#eod'; return; }
+  if (location.hash === '#calculator') { location.hash = '#overview'; return; }
   root.classList.remove('more-open');
   const [page, id] = location.hash.slice(1).split('/');
   // Accounts without full access (display only) see just these screens.
