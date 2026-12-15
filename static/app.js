@@ -662,7 +662,7 @@ function borrowers(main, mode = 'borrowers') {
           '<div><small>Interest cover</small><span>'+Number(l.cover_pct || 0)+'%</span></div>'+
         '</div><a class="loan-mobile-open" href="#loan/'+l.id+'">View loan details <span aria-hidden="true">→</span></a>'+
       '</article>'
-    ).join('') || '<div class="loan-mobile-empty">'+(closedTab ? 'No closed loans.' : 'No matching loans.')+'</div>')+'</div></div>';
+    ).join('') || '<div class="loan-mobile-empty">'+(closedTab ? 'No closed loans.' : 'No matching loans.')+'</div>'}</div></div>`;
     const quickCard = (() => {
       let el = document.getElementById('borrowerQuickCard');
       if (!el) { el = document.createElement('aside'); el.id = 'borrowerQuickCard'; el.className = 'borrower-quick-card'; el.hidden = true; el.setAttribute('role','dialog'); el.setAttribute('aria-label','Borrower loan summary'); document.body.appendChild(el); }
