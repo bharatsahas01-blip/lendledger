@@ -735,7 +735,7 @@ function allocationPage(main) {
   const lendPending = lendRows.reduce((sum,x)=>sum+Number(x.pending||0),0);
   const savingsTotal = savingRows.reduce((sum,x)=>sum+Number(x.amount||0),0);
   let activeTab = 'lend';
-  main.innerHTML = '<div class="bar"><h1>Money allocations</h1><input id="allocation-q" type="search" placeholder="Search name, phone, bank" /><button class="btn" id="allocation-add">＋ Add lending record</button></div>' +
+  main.innerHTML = '<div class="bar"><h1>Money allocations</h1><input id="allocation-q" type="search" placeholder="Search name, phone, bank" /><button class="btn" id="allocation-add">＋ Add lending record</button></div><div class="card bank-filter-bar"><label>Bank<select id="allocation-bank"><option value="">All banks</option>${[...new Set(rows.map(x=>String(x.bank_name||'CASH').toUpperCase()))].sort().map(n=>'<option value="'+esc(n)+'">'+esc(n)+'</option>').join('')}</select></label><label>From date<input id="allocation-from" type="date"></label><label>To date<input id="allocation-to" type="date"></label><button type="button" class="btn alt small" id="allocation-reset">Reset filters</button></div>' +
     '<div class="bank-tool-tabs allocation-tabs" role="tablist" aria-label="Money allocation type"><button type="button" class="btn alt on" data-allocation-tab="lend" aria-selected="true">Lending</button><button type="button" class="btn alt" data-allocation-tab="saving" aria-selected="false">Savings</button></div>' +
     '<div class="kpis" id="allocation-kpis"></div>' +
     '<div class="card allocation-list-card"><div class="allocation-list-summary"><b id="allocation-count"></b><strong id="allocation-summary"></strong></div><div class="table" id="allocation-list"></div></div>' +
@@ -746,7 +746,8 @@ function allocationPage(main) {
     const q = $('#allocation-q').value.trim().toLowerCase();
     const isLendTab = activeTab === 'lend';
     const source = isLendTab ? lendRows.filter(x => Number(x.pending ?? Math.max(0,Number(x.amount||0)-Number(x.received||0))) > 0) : savingRows;
-    const list = source.filter(x => [x.name,x.phone,x.bank_name,x.money_type,x.saving_type].join(' ').toLowerCase().includes(q));
+    const bankFilter = $('#allocation-bank').value, fromFilter = $('#allocation-from').value, toFilter = $('#allocation-to').value;
+    const list = source.filter(x => [x.name,x.phone,x.bank_name,x.money_type,x.saving_type].join(' ').toLowerCase().includes(q) && (!bankFilter || String(x.bank_name||'CASH').toUpperCase()===bankFilter) && (!fromFilter || String(x.date||'')>=fromFilter) && (!toFilter || String(x.date||'')<=toFilter));
     $('#allocation-add').textContent = isLendTab ? '＋ Add lending record' : '＋ Add savings record';
     $('#allocation-payment-history').hidden = !isLendTab;
     $('#allocation-kpis').innerHTML = isLendTab
@@ -777,6 +778,8 @@ function allocationPage(main) {
     draw();
   });
   $('#allocation-q').oninput = draw;
+  ['#allocation-bank','#allocation-from','#allocation-to'].forEach(sel => $(sel).onchange = draw);
+  $('#allocation-reset').onclick = () => { $('#allocation-q').value=''; $('#allocation-bank').value=''; $('#allocation-from').value=''; $('#allocation-to').value=''; draw(); };
   document.querySelectorAll('.allocation-payment-delete').forEach(btn => {
     btn.onclick = async () => {
       if (!confirm('Delete this payment entry? The received total and bank activity will be recalculated.')) return;
