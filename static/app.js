@@ -1138,7 +1138,6 @@ async function collectionsPage(main) {
       '<div class="section-title"><h2>Due in the next 3 days</h2></div><div class="card collect-list">' + (shownDueSoon.map(row).join('') || '<div class="panel-empty">No upcoming collections match these filters.</div>') + '</div>' +
       '<div class="section-title"><h2>Interest forecast</h2><span class="hint">Estimate from current rates and loan tenure, before late interest</span></div><div class="card forecast">' + months.map((m, n) => '<div class="forecast-col"><b>' + rs(forecast[n]) + '</b><div class="forecast-bar"><i style="height:' + Math.max(4, Math.round(forecast[n] * 100 / fmax)) + '%"></i></div><small>' + monthName(m) + '</small></div>').join('') + '</div>' +
       '<div class="section-title"><h2>Borrower ratings</h2></div><div class="card rating-key"><span><i class="rate rate-a">A</i> On time</span><span><i class="rate rate-b">B</i> 1–7 days late</span><span><i class="rate rate-c">C</i> 8–30 days late</span><span><i class="rate rate-d">D</i> Over 30 days late</span></div>';
-    mountBankFilterDrawer(main, '.collect-filter-bar', 'Filter collections');
     $('#tone').value = tone;
     $('#collectViewFilter').value=collectionView; $('#collectBankFilter').value=collectionBank; $('#collectSearchFilter').value=collectionSearch;
     $('#tone').onchange = e => { tone = e.target.value; render(); };
@@ -1146,6 +1145,7 @@ async function collectionsPage(main) {
     $('#collectBankFilter').onchange=e=>{collectionBank=e.target.value;render();};
     $('#collectSearchFilter').oninput=e=>{collectionSearch=e.target.value;render();};
     $('#collectFilterReset').onclick=()=>{collectionView=collectionBank=collectionSearch='';render();};
+    mountBankFilterDrawer(main, '.collect-filter-bar', 'Filter collections');
     main.querySelectorAll('[data-copy]').forEach(b => b.onclick = async () => { const l = loans.find(x => x.id === Number(b.dataset.copy)); try { await navigator.clipboard.writeText(message(l)); toast('Message copied'); } catch { toast('Copy not allowed here'); } });
     main.querySelectorAll('[data-done]').forEach(b => b.onclick = () => { const id = Number(b.dataset.done), cur = getDone(); setDone(cur.includes(id) ? cur.filter(x => x !== id) : [...cur, id]); render(); });
   };
