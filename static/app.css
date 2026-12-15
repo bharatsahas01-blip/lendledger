@@ -2314,3 +2314,7 @@ textarea{min-height:48px}
   .auth .brand-copy{font-size:21px}
   .auth form>p{font-size:15px;line-height:1.45}
 }
+
+/* Simple dashboard: the New loan button already lives in the page header, so the hero does not repeat it */
+.balance-hero-actions{display:none!important}
+.bank-head-actions{flex-wrap:wrap;gap:8px}

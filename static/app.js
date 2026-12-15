@@ -416,36 +416,28 @@ function overview(main) {
   const netCollected = t.interest_paid - t.interest_due;
   main.innerHTML = `
     <div class="bank-page-head">
-      <div><div class="eyebrow">YOUR LENDING BUSINESS</div><h1>Portfolio dashboard</h1><p class="page-subtitle">A clear view of your lending book · ${dt(data.today)}</p></div>
-      <div class="bank-head-actions"><button class="btn alt" id="quick-tx">＋ Record transaction</button><button class="btn" id="add">＋ New loan</button></div>
+      <div><div class="eyebrow">${dt(data.today)}</div><h1>Dashboard</h1><p class="page-subtitle">Your lending at a glance: what is out, what has come in, and who needs a call today.</p></div>
+      <div class="bank-head-actions"><button class="btn alt" id="quick-tx">＋ Add money in / out</button><a class="btn alt" href="#borrowers">₹ Record a payment</a><button class="btn" id="add">＋ New loan</button></div>
     </div>
-    ${launcherTiles()}
     <section class="balance-hero">
       <div class="balance-hero-main" id="principalPanelOpen" role="button" tabindex="0" aria-haspopup="dialog">
-        <div class="balance-label"><span class="balance-dot"></span> PRINCIPAL OUT. <span class="balance-info" title="Principal still to be returned. This is not bank cash balance.">i</span></div>
+        <div class="balance-label"><span class="balance-dot"></span> MONEY LENT OUT <span class="balance-info" title="Principal still to be returned. This is not bank cash balance.">i</span></div>
         <div class="balance-amount">${rs(t.outstanding)}</div>
-        <div class="balance-caption">${t.active} active · ${t.loans} total</div>
-        <div class="balance-hint">View principal repayments</div>
+        <div class="balance-caption">Still to come back, from ${t.active} running loans</div>
+        <div class="balance-hint">Tap to see who has repaid</div>
         <div class="balance-hero-actions"><button class="hero-button primary" id="hero-add">＋ Disburse a loan</button><a class="hero-button" href="#borrowers">View loan accounts <span>→</span></a></div>
       </div>
       <div class="balance-hero-side">
-        <div class="hero-mini"><span>Principal lent</span><b>${rs(t.disbursed)}</b><small>${rs(t.principal_paid)} returned</small></div>
-        <div class="hero-mini"><span>Interest collected</span><b>${rs(t.interest_paid)}</b><small>Collected revenue, all time</small></div>
-        <div class="hero-mini"><span>Interest due</span><b>${rs(t.interest_due)}</b><small>${t.overdue_loans} loan(s) overdue</small></div>
+        <div class="hero-mini"><span>Total lent so far</span><b>${rs(t.disbursed)}</b><small>${rs(t.principal_paid)} already returned</small></div>
+        <div class="hero-mini"><span>Interest earned</span><b>${rs(t.interest_paid)}</b><small>Received so far</small></div>
+        <div class="hero-mini"><span>Interest still to receive</span><b>${rs(t.interest_due)}</b><small>${t.overdue_loans ? t.overdue_loans + " loan(s) are late" : "Nobody is late"}</small></div>
       </div>
       <div class="hero-decoration" aria-hidden="true"><span></span><span></span><span></span></div>
     </section>
-    <div class="section-heading"><div><h2>At a glance</h2><p>Key portfolio indicators</p></div><span class="section-chip">LIVE SUMMARY</span></div>
-    <div class="bank-metrics">
-      <div class="metric-card"><div class="metric-top"><span class="metric-icon teal">↗</span><span class="metric-label">Interest received this month</span></div><b>${rs(data.months[data.months.length-1].interest)}</b><small>${change(data.months[data.months.length-1].interest, data.months[data.months.length-2].interest)} vs last month</small></div>
-      
-      <div class="metric-card"><div class="metric-top"><span class="metric-icon amber">⌁</span><span class="metric-label">Interest receivable</span></div><b>${rs(t.interest_due)}</b><small>${rs(t.overdue_amount)} currently overdue</small></div>
-      <div class="metric-card"><div class="metric-top"><span class="metric-icon violet">％</span><span class="metric-label">Weighted monthly ROI</span></div><b>${rate.toFixed(2)}%</b><small>${rs(monthlyEstimate)} estimated interest / month</small></div>
-    </div>
     <section class="interest-collection-widget">
       <button type="button" class="interest-collection-summary" id="interestCollectionToggle" aria-expanded="false">
-        <span class="interest-collection-heading"><span class="metric-icon teal">₹</span><span><b>Interest collected vs expected</b><small>${monthName(selectedInterestMonth.month)} · monthly interest collection</small></span></span>
-        <span class="interest-collection-numbers"><span><small>Collected</small><b>${rs(selectedInterestMonth.collected)}</b></span><span class="interest-collection-divider">/</span><span><small>Expected</small><b>${rs(selectedInterestMonth.expected)}</b></span></span>
+        <span class="interest-collection-heading"><span class="metric-icon teal">₹</span><span><b>This month's interest</b><small>${monthName(selectedInterestMonth.month)} · received vs expected</small></span></span>
+        <span class="interest-collection-numbers"><span><small>Received</small><b>${rs(selectedInterestMonth.collected)}</b></span><span class="interest-collection-divider">/</span><span><small>Expected</small><b>${rs(selectedInterestMonth.expected)}</b></span></span>
         <span class="interest-collection-pending"><small>Pending</small><b>${rs(selectedInterestMonth.pending)}</b></span>
         <span class="interest-collection-progress"><i style="width:${Math.min(100,Math.max(0,selectedInterestMonth.collection_pct))}%"></i></span>
         <span class="interest-collection-percent">${selectedInterestMonth.collection_pct.toFixed(1)}% collected <span class="account-chevron">›</span></span>
@@ -459,16 +451,16 @@ function overview(main) {
         <div class="table scroll"><table><thead><tr><th>Borrower</th><th>Loan ID</th><th class="num">Expected</th><th class="num">Collected</th><th class="num">Pending</th><th>Status</th></tr></thead><tbody id="interestCollectionRows"></tbody></table></div>
       </div>
     </section>
-    <div class="section-heading"><div><h2>Portfolio insights</h2><p>Collections, repayments and risk distribution</p></div></div>
+    <div class="section-heading"><div><h2>Charts and risk</h2><p>Money in and out each month, and how late the loans are</p></div></div>
     <div class="bank-insights-grid">
       <div class="bank-panel bank-chart-panel"><div class="panel-heading"><div><h3>Money movement</h3><p>Monthly disbursement and repayments</p></div><span class="panel-period">12 MONTHS</span></div>${chart(data.months)}</div>
       <div class="bank-panel"><div class="panel-heading"><div><h3>Repayment health</h3><p>Outstanding principal by overdue stage</p></div></div>${data.buckets.map(b => `<div class="risk-row"><div class="risk-label"><span>${LATE[b.name]} <small>(${b.count})</small></span><b>${rs(b.outstanding)}</b></div>${meter(b.outstanding / max * 100)}</div>`).join('')}<div class="risk-footer"><span>Interest recovered vs principal given</span><b>${t.cover_pct}%</b></div>${meter(t.cover_pct)}<p class="risk-note">${t.cover_pct >= 100 ? 'Portfolio interest has covered principal deployed.' : rs(t.disbursed - t.interest_paid) + ' interest still needed to reach portfolio break-even.'}</p></div>
     </div>
     <div class="bank-lower-grid">
-      <div class="bank-panel"><div class="panel-heading"><div><h3>Needs attention</h3><p>Accounts with overdue payments</p></div><a href="#borrowers">All borrowers →</a></div>${late.slice(0,6).map(l => `<a class="account-row" href="#loan/${l.id}"><span class="account-avatar">${esc((l.name||'?').slice(0,1).toUpperCase())}</span><span class="account-details"><b>${esc(l.name)}</b><small>${esc(l.code)} · ${l.dpd} days late</small></span><span class="account-balance"><b>${rs(l.overdue_amount)}</b><small>interest overdue</small></span><span class="account-chevron">›</span></a>`).join('') || '<div class="panel-empty">No overdue accounts. Your portfolio is on track.</div>'}</div>
-      <div class="bank-panel"><div class="panel-heading"><div><h3>Upcoming follow-ups</h3><p>Past due and next 7 days</p></div><span class="panel-period">${soon.length} ITEMS</span></div>${soon.slice(0,6).map(l => `<a class="account-row" href="#loan/${l.id}"><span class="calendar-tile"><small>${new Date(l.followup+'T00:00:00').toLocaleDateString('en-IN',{month:'short'})}</small><b>${new Date(l.followup+'T00:00:00').getDate()}</b></span><span class="account-details"><b>${esc(l.name)}</b><small>${esc(l.code)} · ${dt(l.followup)}</small></span><span class="account-balance"><b>${rs(l.outstanding)}</b><small>principal left</small></span><span class="account-chevron">›</span></a>`).join('') || '<div class="panel-empty">No follow-ups due in the next 7 days.</div>'}</div>
+      <div class="bank-panel"><div class="panel-heading"><div><h3>Late payments</h3><p>People who have not paid on time. Call them first.</p></div><a href="#borrowers">All borrowers →</a></div>${late.slice(0,6).map(l => `<a class="account-row" href="#loan/${l.id}"><span class="account-avatar">${esc((l.name||'?').slice(0,1).toUpperCase())}</span><span class="account-details"><b>${esc(l.name)}</b><small>${esc(l.code)} · ${l.dpd} days late</small></span><span class="account-balance"><b>${rs(l.overdue_amount)}</b><small>interest overdue</small></span><span class="account-chevron">›</span></a>`).join('') || '<div class="panel-empty">No overdue accounts. Your portfolio is on track.</div>'}</div>
+      <div class="bank-panel"><div class="panel-heading"><div><h3>Coming up</h3><p>Follow-ups due in the next 7 days</p></div><span class="panel-period">${soon.length} ITEMS</span></div>${soon.slice(0,6).map(l => `<a class="account-row" href="#loan/${l.id}"><span class="calendar-tile"><small>${new Date(l.followup+'T00:00:00').toLocaleDateString('en-IN',{month:'short'})}</small><b>${new Date(l.followup+'T00:00:00').getDate()}</b></span><span class="account-details"><b>${esc(l.name)}</b><small>${esc(l.code)} · ${dt(l.followup)}</small></span><span class="account-balance"><b>${rs(l.outstanding)}</b><small>principal left</small></span><span class="account-chevron">›</span></a>`).join('') || '<div class="panel-empty">No follow-ups due in the next 7 days.</div>'}</div>
     </div>
-    <div class="section-heading"><div><h2>Collection reports</h2><p>Interest performance over time</p></div><span class="section-chip">MONTHLY & QUARTERLY</span></div>
+    <div class="section-heading"><div><h2>Interest reports</h2><p>Month by month and quarter by quarter</p></div></div>
     ${report(data)}
   `;
   { // home layout: main column + a right-hand rail for what needs attention
@@ -487,7 +479,7 @@ function overview(main) {
   const portfolioMain = portfolioGrid?.querySelector('.home-main');
   const portfolioInsightHeading = portfolioMain && [...portfolioMain.children].find(node =>
     node.classList?.contains('section-heading') &&
-    node.querySelector('h2')?.textContent.trim() === 'Portfolio insights'
+    node.querySelector('h2')?.textContent.trim() === 'Charts and risk'
   );
   if (portfolioGrid && portfolioMain && portfolioInsightHeading) {
     const insightNodes = [];
@@ -504,9 +496,9 @@ function overview(main) {
     tabs.setAttribute('aria-label', 'Portfolio dashboard sections');
     tabs.innerHTML = `
       <button type="button" class="btn alt on" role="tab" id="portfolioDashboardTab"
-        aria-controls="portfolioDashboardPanel" aria-selected="true" data-portfolio-tab="dashboard">Portfolio dashboard</button>
+        aria-controls="portfolioDashboardPanel" aria-selected="true" data-portfolio-tab="dashboard">Overview</button>
       <button type="button" class="btn alt" role="tab" id="portfolioInsightsTab"
-        aria-controls="portfolioInsightsPanel" aria-selected="false" data-portfolio-tab="insights">Insights & reports</button>`;
+        aria-controls="portfolioInsightsPanel" aria-selected="false" data-portfolio-tab="insights">Charts & reports</button>`;
     const dashboardPanel = document.createElement('div');
     dashboardPanel.className = 'portfolio-tab-panel';
     dashboardPanel.id = 'portfolioDashboardPanel';
