@@ -643,7 +643,26 @@ function borrowers(main, mode = 'borrowers') {
     $('#list').innerHTML = `<table><thead><tr>${cols.map(c => `<th data-sort="${c[0]}" class="${c[2] ? 'num' : ''}">${c[1]}${filter.sort === c[0] ? (filter.dir > 0 ? ' ▲' : ' ▼') : ''}</th>`).join('')}</tr></thead><tbody>${list.map(l => `<tr data-id="${l.id}">
     <td><a href="#loan/${l.id}">${l.code}</a></td><td><button type="button" class="borrower-quick-trigger" data-quick-loan="${l.id}" aria-haspopup="true" aria-expanded="false">${esc(l.name)}</button><small>${esc(l.phone)}</small></td><td class="num">${rs(l.principal)}</td><td><span class="tag bank-tag">${esc(l.bank_name || 'CASH')}</span></td><td class="num roi-cell"><b>${Number(l.roi)}% - ${rs(roiChargeAmount(l))}</b></td><td>${dt(l.start)}</td><td>${l.next_date && l.next_date <= data.today && l.status !== 'Closed' ? `<span class="tag SMA-0">${dt(l.next_date)}</span>` : dt(l.next_date)}</td>
     <td>${tag(l)}</td><td class="num">${l.dpd}<small>${l.overdue_amount ? rs(l.overdue_amount) : ''}</small></td><td class="num">${rs(l.outstanding)}</td><td>${meter(l.cover_pct)}<small>${l.cover_pct}%${l.cover_pct >= 100 ? ' · break-even ✓' : ''}</small></td>
-    <td>${esc(l.collateral_type)}</td><td>${esc(l.guarantor_name) || '—'}<small>${esc(l.guarantor_phone)}</small></td></tr>`).join('') || `<tr><td colspan="13">${closedTab ? 'No closed loans.' : 'No matching loans.'}</td></tr>`}</tbody></table>`;
+    <td>${esc(l.collateral_type)}</td><td>${esc(l.guarantor_name) || '—'}<small>${esc(l.guarantor_phone)}</small></td></tr>`).join('') || `<tr><td colspan="13">${closedTab ? 'No closed loans.' : 'No matching loans.'}</td></tr>`}</tbody></table><div class="loan-mobile-list">${list.map(l =>
+      '<article class="loan-mobile-card" data-id="'+l.id+'">'+
+        '<div class="loan-mobile-card-head"><div class="loan-mobile-identity">'+
+          '<span class="loan-mobile-id">LOAN · '+esc(l.code || '—')+'</span>'+
+          '<button type="button" class="borrower-quick-trigger loan-mobile-name" data-quick-loan="'+l.id+'" aria-haspopup="true" aria-expanded="false">'+esc(l.name || 'Name not available')+'</button>'+
+          '<span class="loan-mobile-phone">'+esc(l.phone || 'Phone not available')+'</span>'+
+        '</div><div class="loan-mobile-status">'+tag(l)+'</div></div>'+
+        '<div class="loan-mobile-values">'+
+          '<div><small>Principal</small><b>'+rs(l.principal)+'</b></div>'+
+          '<div><small>Principal left</small><b>'+rs(l.outstanding)+'</b></div>'+
+          '<div><small>ROI</small><b>'+Number(l.roi)+'% · '+rs(roiChargeAmount(l))+'</b></div>'+
+          '<div><small>Days overdue</small><b>'+Number(l.dpd || 0)+(l.overdue_amount ? ' · '+rs(l.overdue_amount) : '')+'</b></div>'+
+        '</div><div class="loan-mobile-details">'+
+          '<div><small>Paid from</small><span>'+esc(l.bank_name || 'CASH')+'</span></div>'+
+          '<div><small>Next interest date</small><span>'+dt(l.next_date)+'</span></div>'+
+          '<div><small>Start date</small><span>'+dt(l.start)+'</span></div>'+
+          '<div><small>Interest cover</small><span>'+Number(l.cover_pct || 0)+'%</span></div>'+
+        '</div><a class="loan-mobile-open" href="#loan/'+l.id+'">View loan details <span aria-hidden="true">→</span></a>'+
+      '</article>'
+    ).join('') || '<div class="loan-mobile-empty">'+(closedTab ? 'No closed loans.' : 'No matching loans.')+'</div>'}</div></div>`;
     const quickCard = (() => {
       let el = document.getElementById('borrowerQuickCard');
       if (!el) { el = document.createElement('aside'); el.id = 'borrowerQuickCard'; el.className = 'borrower-quick-card'; el.hidden = true; el.setAttribute('role','dialog'); el.setAttribute('aria-label','Borrower loan summary'); document.body.appendChild(el); }
