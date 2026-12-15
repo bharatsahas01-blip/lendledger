@@ -620,6 +620,7 @@ function openPrintableReport(title, subtitle, tableHtml, summaryHtml = '') {
 
 
 function mountBankFilterDrawer(main, selector, title) {
+  const reopenDrawer = !!document.querySelector('.bank-filter-drawer.open');
   document.querySelectorAll('.bank-filter-backdrop,.bank-filter-drawer').forEach(el=>el.remove());
   const bar = main.querySelector(selector);
   if (!bar || bar.dataset.drawerMounted === 'true') return;
@@ -661,6 +662,7 @@ function mountBankFilterDrawer(main, selector, title) {
   controls().forEach(el=>{el.addEventListener('change',renderChips);el.addEventListener('input',renderChips);});
   const reset=bar.querySelector('button');
   if(reset){reset.textContent='Clear all filters';reset.classList.add('bank-filter-reset');reset.addEventListener('click',()=>{setTimeout(renderChips,0);});}
+  clear.onclick=()=>{if(reset)reset.click();else{controls().forEach(el=>{el.value='';el.dispatchEvent(new Event(el.tagName==='INPUT'?'input':'change',{bubbles:true}));});renderChips();}};
   const dates=controls().filter(el=>el.type==='date');
   if(dates.length>=2){
     const presets=document.createElement('div');presets.className='bank-filter-presets';
@@ -677,6 +679,7 @@ function mountBankFilterDrawer(main, selector, title) {
     });
   }
   renderChips();
+  if(reopenDrawer)open();
 }
 
 function borrowers(main, mode = 'borrowers') {
