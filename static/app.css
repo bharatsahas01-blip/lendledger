@@ -2769,3 +2769,59 @@ html body .bk-quick .act:first-child span{background:var(--accent)}
   html body .sfdc-nav-bar .sfdc-nav{border-radius:16px;box-shadow:0 -4px 24px -8px #00264d66,0 0 0 1px var(--line)}
   html body .sfdc-nav-bar .sfdc-nav a.on{background:var(--brand-soft);color:var(--brand);box-shadow:inset 0 3px 0 var(--accent)}
 }
+
+/* =====================================================================
+   LAYOUT V3 — five sections + sub-tabs, page header cards, glance chips, motion
+   Presentation only. Same data, same numbers, same roles.
+   ===================================================================== */
+html body .crumbs{display:none!important}
+
+/* sub-tab strip (pages inside a section) */
+.subnav{display:flex;gap:6px;align-items:center;overflow-x:auto;scrollbar-width:none;background:var(--card);border-bottom:1px solid var(--line)}
+.subnav::-webkit-scrollbar{display:none}
+.subnav a{flex:0 0 auto;display:inline-flex;align-items:center;min-height:38px;padding:0 16px;border-radius:999px;color:var(--muted);font:650 13.5px var(--font);text-decoration:none;border:1px solid transparent;white-space:nowrap}
+.subnav a:hover{background:var(--brand-soft);color:var(--brand)}
+.subnav a.on{background:var(--brand);color:#fff;box-shadow:0 6px 14px -8px #004c8f}
+@media (min-width:1200px){
+  .subnav{position:fixed;left:0;right:0;top:var(--app-top);z-index:45;height:52px;padding:0 max(28px,calc((100% - 1536px)/2 + 28px))}
+  html body #root.has-subnav main{padding-top:calc(var(--app-top) + 52px + 26px)!important}
+  html body #root:not(.has-subnav) main{padding-top:calc(var(--app-top) + 28px)!important}
+}
+@media (max-width:1199px){
+  .subnav{position:sticky;top:0;z-index:30;padding:10px clamp(16px,3vw,32px)}
+}
+
+/* page header card: title, search, actions sit together */
+html body main>.bar:first-child,html body main>.bank-page-head:first-child,html body main>.page-head:first-child{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:12px;padding:16px 20px;margin-bottom:18px;box-shadow:var(--ring)}
+html body main>.dash-head:first-child{border-left-color:var(--brand)}
+html body main>.bar:first-child h1{margin-right:auto}
+
+/* today-at-a-glance chips */
+.glance{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.glance .chip{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:0 12px;border-radius:999px;background:var(--brand-soft);color:var(--brand);font:600 12.5px var(--font);text-decoration:none;border:1px solid transparent}
+.glance .chip b{font-size:14px}
+.glance a.chip:hover{border-color:var(--brand)}
+.glance .chip.bad{background:var(--bad-bg);color:var(--bad)}
+.glance .chip.good{background:var(--good-bg);color:var(--good)}
+
+/* motion: gentle rise on page load, lift on hover; respects reduced-motion */
+@keyframes ll-rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+main>*{animation:ll-rise .35s ease both}
+main>*:nth-child(2){animation-delay:.04s}main>*:nth-child(3){animation-delay:.08s}main>*:nth-child(4){animation-delay:.12s}
+.card,.bank-panel,.hero-mini,.kpi,.act{transition:transform .18s,box-shadow .18s,border-color .18s}
+.card:hover,.bank-panel:hover{box-shadow:0 10px 28px -16px #00264d66}
+@media (prefers-reduced-motion:reduce){main>*{animation:none}*{transition:none!important}}
+
+/* tidy desktop top menu with only 5 entries */
+@media (min-width:1200px){
+  html body .sfdc-nav-bar .sfdc-nav{justify-content:flex-start;gap:6px}
+  html body .sfdc-nav-bar .sfdc-nav a{padding:0 22px!important;font-size:14.5px}
+  html body .sfdc-nav-bar .sfdc-nav a .nav-label{font-size:14.5px}
+}
+/* iPad / tablet: two-column dashboard still fits when wide enough, else stacked */
+@media (min-width:900px) and (max-width:1199px){
+  html body .portfolio-tab-panel>.home-grid,html body .portfolio-tab-panel .home-grid{grid-template-columns:minmax(0,1fr)!important}
+}
+.bk-alert{display:none!important}
+html body .bk-quick .act,html body .bk-quick .act:first-child{padding:12px 8px 10px;gap:6px}
+html body .bk-quick .act span,html body .bk-quick .act:first-child span{width:44px;height:44px}
