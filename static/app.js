@@ -246,7 +246,13 @@ const route = safely(async () => {
     try { localStorage.setItem('ll-sidebar', collapsed ? '1' : '0'); } catch {}
     syncSidebar(collapsed);
   };
-  $('#crm-search').onkeydown = e => { if (e.key === 'Enter' && filter.q !== e.target.value.trim()) { filter.q = e.target.value.trim(); location.hash = 'borrowers'; } else if (e.key === 'Enter') location.hash = 'borrowers'; };
+  $('#crm-search').onkeydown = e => {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    const dd = document.querySelector('.search-dd'), pick = dd && !dd.hidden && (dd.querySelector('a.hot') || dd.querySelector('a'));
+    if (pick) { location.hash = pick.getAttribute('href'); dd.hidden = true; e.target.value = ''; e.target.blur(); return; }
+    filter.q = e.target.value.trim(); location.hash = 'borrowers';
+  };
   $('#crm-search').onchange = e => { filter.q = e.target.value.trim(); };
   { const box = $('#crm-search'), wrap = box.closest('.loanledger-search-input'); const dd = document.createElement('div'); dd.className = 'search-dd'; dd.hidden = true; dd.setAttribute('role', 'listbox'); wrap.after(dd);
     const show = () => { const q = box.value.trim().toLowerCase(); if (q.length < 2) { dd.hidden = true; return; }
@@ -255,7 +261,14 @@ const route = safely(async () => {
     box.addEventListener('input', show); box.addEventListener('focus', show);
     dd.addEventListener('click', () => { dd.hidden = true; box.value = ''; });
     document.addEventListener('click', e => { if (!e.target.closest('.loanledger-side-search,.search-dd')) dd.hidden = true; });
-    box.addEventListener('keydown', e => { if (e.key === 'Escape') { dd.hidden = true; box.blur(); } });
+    box.addEventListener('keydown', e => {
+      if (e.key === 'Escape') { dd.hidden = true; box.blur(); }
+      if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && !dd.hidden) {
+        e.preventDefault(); const items = [...dd.querySelectorAll('a')]; if (!items.length) return;
+        let i = items.findIndex(a => a.classList.contains('hot')); items.forEach(a => a.classList.remove('hot'));
+        i = e.key === 'ArrowDown' ? (i + 1) % items.length : (i - 1 + items.length) % items.length; items[i].classList.add('hot');
+      }
+    });
     if (!window.__kbSearch) { window.__kbSearch = true; document.addEventListener('keydown', e => { if (e.key === '/' && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName) && !dlg.open) { const b = document.querySelector('#crm-search'); if (b) { e.preventDefault(); b.focus(); } } }); } }
   $('#refreshData').onclick = safely(async () => {
     const button = $('#refreshData');
