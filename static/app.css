@@ -2884,3 +2884,14 @@ dialog .actions .btn{min-height:46px;min-width:120px}
   dialog .actions .btn{flex:1}
   .pay-facts b{font-size:14px}
 }
+
+/* ---------- Lighter Accounts page (presentation only) ---------- */
+.quick-actions{display:flex!important;gap:8px;overflow-x:auto;scrollbar-width:none;padding:2px 0 4px;margin:0 0 6px!important}
+.quick-actions::-webkit-scrollbar{display:none}
+.quick-actions .qa{flex:0 0 auto;display:inline-flex!important;flex-direction:row!important;align-items:center;gap:8px;min-height:42px;padding:0 16px!important;border-radius:999px!important;white-space:nowrap;font-size:13.5px!important}
+.quick-actions .qa span{width:24px;height:24px;display:grid;place-items:center;border-radius:50%;background:var(--brand-soft);color:var(--brand)}
+.eod-page-head{padding:14px 18px!important}
+.eod-page-head h1{font-size:22px!important;margin:2px 0!important}
+.eod-page-head .hint,.eod-page-head p{display:none}
+@media (min-width:700px){.acct-cards,.bank-cards{grid-template-columns:repeat(auto-fill,minmax(220px,1fr))!important}}
+details.fold>summary{min-height:48px;display:flex;align-items:center;font-weight:700;color:var(--deep)}
