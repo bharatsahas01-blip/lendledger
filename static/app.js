@@ -965,14 +965,17 @@ function loanForm(l, defaultType = 'Lend') {
   const amt = x => x ? x / 100 : '';
   const input = (name, label, attrs = '', val = v[name]) => `<label>${label}<input name="${name}" value="${esc(val)}" ${attrs}></label>`;
   const select = (name, label, opts) => `<label>${label}<select name="${name}">${opts.map(([k, n]) => `<option value="${k}" ${v[name] === k ? 'selected' : ''}>${n}</option>`).join('')}</select></label>`;
-  const form = modal(l ? 'Edit ' + l.code : 'New loan', `<div class="fields">
+  const form = modal(l ? 'Edit ' + l.code : 'New loan', `<p class="form-lead">${l ? 'Change the details below and save.' : 'Fill the 3 sections. Fields marked * are required; the rest are optional.'}</p><div class="fields">
+  <h3 class="fsec wide"><i>1</i> Who is the borrower?</h3>
   ${input('name', 'Borrower name *', 'required maxlength="100"')}${input('phone', 'Phone *', 'required type="tel"')}
+  <h3 class="fsec wide"><i>2</i> Loan amount and interest</h3>
   ${input('principal', 'Principal given (₹) *', 'required type="number" min="1" step="0.01"', amt(v.principal))}${input('roi', v.period === 'month' ? 'ROI (% per month) *' : v.period === 'year' ? 'ROI (% per year) *' : 'ROI (% one-time) *', 'required type="number" min="0" max="200" step="0.01"')}
   <label class="wide">Principal given from (bank / cash) *<select name="bank_name" required><option value="" disabled ${v.bank_name ? '' : 'selected'}>Select the bank the principal was given from</option>${bankChoices(true).map(x => `<option value="${x}" ${v.bank_name === x ? 'selected' : ''}>${x === 'ICICI JOINT' || x === 'SBI JOINT' ? x.replace(' JOINT', ' · Joint A/C') : x}</option>`).join('')}</select></label>${select('money_type', 'Money purpose *', [['Interest', 'Interest']])}
   ${input('start', 'Start date *', `required type="date" max="${today()}"`)}${input('followup', 'Follow-up date (manual)', 'type="date"')}
+  <details class="wide more-fields" ${l && (l.guarantor_name || l.address || l.notes || (l.collateral_type && l.collateral_type !== 'None')) ? 'open' : ''}><summary><i>3</i> More details <small>(collateral, guarantor, address, notes — optional)</small></summary><div class="fields">
   ${select('collateral_type', 'Collateral', ['None', 'Gold', 'Property', 'Vehicle', 'Document', 'Cheque', 'Other'].map(x => [x, x]))}
   ${input('guarantor_name', 'Guarantor name', 'maxlength="100"')}${input('guarantor_phone', 'Guarantor phone', 'type="tel"')}
-  <div class="wide">${input('address', 'Borrower address', 'maxlength="300"')}</div><div class="wide">${input('notes', 'Notes', 'maxlength="1000"')}</div></div><div class="preview" id="pv"></div>
+  <div class="wide">${input('address', 'Borrower address', 'maxlength="300"')}</div><div class="wide">${input('notes', 'Notes', 'maxlength="1000"')}</div></div></details></div><div class="preview" id="pv"></div>
   <input type="hidden" name="period" value="${esc(v.period)}"><input type="hidden" name="method" value="${esc(v.method)}"><input type="hidden" name="tenure" value="${esc(v.tenure)}">`,
     'Save loan', async f => { const r = await call(l ? 'loans/' + l.id : 'loans', l ? 'PUT' : 'POST', f); dlg.close(); l ? route() : location.hash = '#loan/' + r.id; });
   const preview = () => {
@@ -985,8 +988,8 @@ function loanForm(l, defaultType = 'Lend') {
 }
 function paymentForm(l) {
   const dailyEnabled = !(l.daily_interest_enabled === false || l.daily_interest_enabled === 0 || l.daily_interest_enabled === '0');
-  const form = modal('Record payment · ' + l.code, `<p>Principal left <b>${rs(l.outstanding)}</b> · monthly interest <b>${rs(l.month_interest)}</b> · billed unpaid <b>${rs(l.interest_due)}</b></p><div class="fields">
-    <label class="wide">Daily overdue interest exception<select name="daily_interest_enabled" id="paymentDailyInterestMode"><option value="1" ${dailyEnabled ? 'selected' : ''}>Apply daily overdue interest</option><option value="0" ${!dailyEnabled ? 'selected' : ''}>Exception — monthly interest only (daily interest ₹0)</option></select></label>
+  const form = modal('Record payment · ' + l.code, `<div class="pay-facts"><div><small>Principal left</small><b>${rs(l.outstanding)}</b></div><div><small>Monthly interest</small><b>${rs(l.month_interest)}</b></div><div><small>Interest unpaid</small><b>${rs(l.interest_due)}</b></div></div><p class="form-lead">Enter what the borrower paid. Interest is filled in for you; add principal only if some principal came back too.</p><div class="fields">
+    <details class="wide more-fields"><summary>Advanced <small>(daily late-interest setting)</small></summary><div class="fields"><label class="wide">Daily overdue interest exception<select name="daily_interest_enabled" id="paymentDailyInterestMode"><option value="1" ${dailyEnabled ? 'selected' : ''}>Apply daily overdue interest</option><option value="0" ${!dailyEnabled ? 'selected' : ''}>Exception — monthly interest only (daily interest ₹0)</option></select></label></div></details>
     <label>Interest received (₹) *<input name="interest" type="number" min="0" step="0.01" value="${(Number(l.interest_due || 0) / 100).toFixed(2)}" required></label>
     <label>Principal received (₹)<input name="principal" type="number" min="0" step="0.01" placeholder="0"></label>
     <label>Date<input name="date" type="date" value="${today()}" min="${l.start}" max="${today()}" required></label>
