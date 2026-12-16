@@ -2928,3 +2928,8 @@ main:focus{outline:none}
 .loan-bar{animation:none!important}
 html body .btn.danger:not(#x){background:#fff!important;color:var(--bad)!important;border:1px solid var(--bad)!important;box-shadow:none}
 html body .btn.danger:not(#x):hover{background:var(--bad)!important;color:#fff!important}
+.search-dd a.hot{background:var(--brand-soft)}
+.search-dd a b{color:var(--deep)}
+.search-dd{font-weight:500;letter-spacing:0;text-transform:none}
+.search-dd a b{display:block;font-size:14.5px;font-weight:700}
+.search-dd a small{font-size:12.5px;font-weight:500;color:var(--muted)}
