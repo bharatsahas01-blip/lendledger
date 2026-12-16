@@ -70,6 +70,7 @@ async function call(path, method = 'GET', body) {
   const j = await r.json().catch(() => ({}));
   if (r.status === 401 && path !== 'login' && path !== 'login/verify') { me = data = null; dlg.close(); showAuth(); }
   if (!r.ok) throw new Error(j.error || 'Request failed');
+  if (method !== 'GET' && !/login|logout|quote|verify|2sv|totp|password/.test(path)) toast(method === 'DELETE' ? 'Deleted ✓' : 'Saved ✓');
   return j;
 }
 const safely = fn => async (...a) => { try { await fn(...a); } catch (e) { toast(e.message); } };
@@ -152,7 +153,7 @@ const route = safely(async () => {
   const pageKey = current === 'loan' ? 'borrowers' : current;
   const curGroup = groups.find(([, ks]) => ks.includes(pageKey)) || groups[0];
   const iconKey = g => g[0] === 'Account' ? 'account' : g[1][0];
-  root.innerHTML = `<header class="bank-sidebar sfdc-global-header">
+  root.innerHTML = `<a class="skip-link" href="#main" onclick="event.preventDefault();document.getElementById('main').focus()">Skip to content</a><header class="bank-sidebar sfdc-global-header">
     <button type="button" class="mobile-menu-toggle" id="mobileNavToggle" aria-label="Open navigation" aria-expanded="false">☰</button>
     <div class="sfdc-header-right"><span class="sfdc-context">LOAN LEDGER WORKSPACE</span><button type="button" class="appearance-toggle" id="refreshData" aria-label="Refresh all data" title="Refresh all data"><span aria-hidden="true">↻</span></button><button type="button" class="notification-bell" id="notificationBell" aria-label="Follow-up notifications" title="Follow-up notifications"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg><span class="notification-count" id="notificationCount" hidden>0</span></button><button type="button" class="appearance-toggle" id="appearanceToggle" aria-label="Switch to dark appearance" title="Switch to dark appearance"><span aria-hidden="true">${currentTheme === 'dark' ? '☀' : '☾'}</span></button><button class="sfdc-signout" id="out" title="Sign out" aria-label="Sign out">⇥</button></div>
     <div class="notification-panel" id="notificationPanel" hidden><div class="notification-panel-head"><b>Follow-up alerts</b><a href="#follow-ups">View all</a></div><div id="notificationItems"><p class="panel-empty">Loading reminders…</p></div></div>
@@ -171,7 +172,7 @@ const route = safely(async () => {
   <aside class="nav-drawer" id="navDrawer" role="dialog" aria-modal="true" aria-label="Main menu" aria-hidden="true">
     <div class="drawer-head"><b>Menu</b><button type="button" class="drawer-close" id="drawerClose" aria-label="Close menu">✕</button></div>
     ${(limited ? [['', [['overview', 'Dashboard'], ['borrowers', 'Loans'], ['eod', 'Accounts'], ['follow-ups', 'Reminders'], ['activity', 'Activity log']]], ['You', [['account', 'Profile & security']]]] : [['', [['overview', 'Dashboard']]], ['Money', [['eod', 'Accounts'], ['statements', 'Statements'], ['bank-tools', 'Bank tools']]], ['Lending', [['collections', 'Collections'], ['borrowers', 'Loans'], ['lending', 'Lending'], ['follow-ups', 'Reminders']]], ['Tools', [['activity', 'Activity log']]], ['You', [['account', 'Profile & security']]]]).map(([h, items]) => (h ? '<h4>' + h + '</h4>' : '') + items.map(([k, n]) => '<a href="#' + k + '" class="' + (k === current || (k === 'borrowers' && current === 'loan') ? 'on' : '') + '"><span class="nav-icon">' + navIcon(k) + '</span>' + n + '</a>').join('')).join('')}
-  </aside><main></main>`;
+  </aside><main id="main" tabindex="-1"></main>`;
   root.classList.toggle('has-subnav', curGroup[1].length > 1);
   const drawer = $('#navDrawer'), backdrop = $('#drawerBack'), menuBtn = $('#menuBtn');
   const setDrawer = open => { drawer.classList.toggle('open', open); backdrop.hidden = !open; drawer.setAttribute('aria-hidden', String(!open)); menuBtn.setAttribute('aria-expanded', String(open)); if (open) $('#drawerClose').focus(); };
@@ -247,6 +248,15 @@ const route = safely(async () => {
   };
   $('#crm-search').onkeydown = e => { if (e.key === 'Enter' && filter.q !== e.target.value.trim()) { filter.q = e.target.value.trim(); location.hash = 'borrowers'; } else if (e.key === 'Enter') location.hash = 'borrowers'; };
   $('#crm-search').onchange = e => { filter.q = e.target.value.trim(); };
+  { const box = $('#crm-search'), wrap = box.closest('.loanledger-search-input'); const dd = document.createElement('div'); dd.className = 'search-dd'; dd.hidden = true; dd.setAttribute('role', 'listbox'); wrap.after(dd);
+    const show = () => { const q = box.value.trim().toLowerCase(); if (q.length < 2) { dd.hidden = true; return; }
+      const hits = (data?.loans || []).filter(l => [l.name, l.phone, l.code].some(x => String(x || '').toLowerCase().includes(q))).slice(0, 6);
+      dd.innerHTML = hits.length ? hits.map(l => `<a role="option" href="#loan/${l.id}"><b>${esc(l.name)}</b><small>${esc(l.code)} · ${esc(l.phone)} · left ${rs(l.outstanding)}</small></a>`).join('') : '<p>No match. Press Enter to search all loans.</p>'; dd.hidden = false; };
+    box.addEventListener('input', show); box.addEventListener('focus', show);
+    dd.addEventListener('click', () => { dd.hidden = true; box.value = ''; });
+    document.addEventListener('click', e => { if (!e.target.closest('.loanledger-side-search,.search-dd')) dd.hidden = true; });
+    box.addEventListener('keydown', e => { if (e.key === 'Escape') { dd.hidden = true; box.blur(); } });
+    if (!window.__kbSearch) { window.__kbSearch = true; document.addEventListener('keydown', e => { if (e.key === '/' && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName) && !dlg.open) { const b = document.querySelector('#crm-search'); if (b) { e.preventDefault(); b.focus(); } } }); } }
   $('#refreshData').onclick = safely(async () => {
     const button = $('#refreshData');
     button.disabled = true;
@@ -675,7 +685,8 @@ function openPrintableReport(title, subtitle, tableHtml, summaryHtml = '') {
 }
 
 
-function mountBankFilterDrawer(main, selector, title) {
+function mountBankFilterDrawer(main, selector, title, inline) {
+  if (inline) { const b = main.querySelector(selector); if (b) b.classList.add('inline-filter-bar'); return; }
   const reopenDrawer = !!document.querySelector('.bank-filter-drawer.open');
   document.querySelectorAll('.bank-filter-backdrop,.bank-filter-drawer').forEach(el=>el.remove());
   const bar = main.querySelector(selector);
@@ -752,7 +763,8 @@ function borrowers(main, mode = 'borrowers') {
   <select id="st" aria-label="Status filter">${[['', 'All statuses'], ['Overdue', 'Overdue'], ['Active', 'On time']].map(([v, n]) => `<option value="${v}" ${v === filter.status ? 'selected' : ''}>${n}</option>`).join('')}</select>
   <button type="button" class="btn alt" id="moreCols" aria-pressed="false">Show all columns</button><a class="btn alt" href="/api/export.csv">Export CSV</a><button class="btn alt" id="pdf">Export PDF</button><button class="btn" id="add">+ New ${isSavings ? 'saving' : isLending ? 'lending' : 'loan'}</button></div><div class="card bank-filter-bar" id="loanFilterBar"><label>Bank<select id="loanBankFilter"><option value="">All banks</option>${[...new Set(records.map(l=>String(l.bank_name||'CASH').toUpperCase()))].sort().map(n=>'<option value="'+esc(n)+'">'+esc(n)+'</option>').join('')}</select></label><label>Start from<input id="loanFromFilter" type="date"></label><label>Start to<input id="loanToFilter" type="date"></label><button type="button" class="btn alt small" id="loanFilterReset">Reset filters</button></div><div class="interest-tabs" id="tabs" role="group" aria-label="Active or closed"></div><div class="table" id="list"></div>`;
   let loanBank='', loanFrom='', loanTo='';
-  mountBankFilterDrawer(main, '#loanFilterBar', 'Filter loans');
+  mountBankFilterDrawer(main, '#loanFilterBar', 'Filter loans', true);
+  $('#list').onclick = e => { const tr = e.target.closest('tbody tr'); if (!tr || e.target.closest('a,button,input,select,label')) return; const a = tr.querySelector('a[href^="#loan/"]'); if (a) location.hash = a.getAttribute('href'); };
   const cols = [['code', 'Loan ID'], ['name', 'Name / Phone'], ['principal', 'Principal', 1], ['bank_name', 'Paid from'], ['roi', 'ROI', 1], ['start', 'Start date'], ['next_date', 'Next interest date'], ['status', 'Overdue status'], ['dpd', 'Days overdue', 1], ['outstanding', 'Principal left', 1], ['cover_pct', 'Interest cover'], ['collateral_type', 'Collateral'], ['guarantor_name', 'Guarantor']];
   $('#moreCols').onclick = e => { const on = $('#list').classList.toggle('more-cols'); e.currentTarget.setAttribute('aria-pressed', String(on)); e.currentTarget.textContent = on ? 'Show fewer columns' : 'Show all columns'; };
   const draw = () => {
@@ -1022,7 +1034,7 @@ async function loanPage(main, id) {
   const row = (a, b) => `<div class="row"><span>${a}</span><b>${b}</b></div>`;
   let digits = l.phone.replace(/\D/g, ''); if (digits.length === 10) digits = '91' + digits;
   const msg = `Dear ${l.name}, a payment of ${rs(l.overdue_amount || l.next_amount)} on loan ${l.code} ${l.overdue_amount ? `is overdue by ${l.dpd} days` : `is due on ${dt(l.next_date)}`}. Kindly arrange payment. - ${me.business || me.name}`;
-  main.innerHTML = `<div class="bar"><h1>${l.code} · ${esc(l.name)} ${tag(l)}</h1>
+  main.innerHTML = `<div class="bar loan-bar"><h1>${l.code} · ${esc(l.name)} ${tag(l)}</h1>
   ${l.status !== 'Closed' ? '<button class="btn" id="pay">+ Record payment</button>' : ''}
   ${l.overdue_amount || l.next_amount ? `<a class="btn alt" target="_blank" rel="noopener noreferrer" href="https://wa.me/${digits}?text=${encodeURIComponent(msg)}">WhatsApp reminder</a>` : ''}
   <button class="btn alt" id="print">Print statement</button><button class="btn alt" id="edit">Edit</button><button class="btn danger" id="del">Delete</button></div>
@@ -1036,6 +1048,7 @@ async function loanPage(main, id) {
   ${row('Net cash position (all received − principal given)', (l.net_cash < 0 ? '−' : '+') + rs(Math.abs(l.net_cash)))}</div>
   <div class="grid2"><div class="card"><h2>Borrower and loan</h2>${row('Phone', esc(l.phone))}${row('Address', esc(l.address) || '—')}${row('Start date', dt(l.start))}${row('Follow-up date', dt(l.followup))}${l.maturity ? row('Principal due', dt(l.maturity)) : ''}${row('Next interest / due', l.next_date ? `${dt(l.next_date)} · ${rs(l.next_amount)}` : '—')}${l.advance_interest ? row('Interest paid in advance', rs(l.advance_interest)) : ''}${row('Notes', esc(l.notes) || '—')}</div>
   <div class="card"><h2>Collateral and guarantor</h2>${row('Collateral', esc(l.collateral_type))}${row('Guarantor', esc(l.guarantor_name) || '—')}${row('Guarantor phone', esc(l.guarantor_phone) || '—')}</div></div>
+  <div class="card timeline" style="margin-bottom:16px"><h2>Payment timeline</h2>${l.ledger.length ? '<ol class="tl">' + [...l.ledger].sort((a, b) => String(b.date).localeCompare(String(a.date))).map(p => `<li><i></i><div><b>${rs(p.amount)} received</b> · ${dt(p.date)}<small>${rs(p.to_interest)} interest · ${rs(p.to_principal)} principal · ${esc(p.mode)}</small></div></li>`).join('') + '</ol>' : '<p class="hint">No payments yet. Tap Record payment when money comes in.</p>'}</div>
   <div class="card" style="margin-bottom:16px"><h2>Payments</h2><div class="table"><table><thead><tr><th>Date</th><th>Mode</th><th class="num">Amount</th><th class="num">To interest</th><th class="num">To principal</th><th class="num">Principal left</th><th>Note</th><th class="no-print"></th></tr></thead><tbody>
   ${l.ledger.map(p => `<tr><td>${dt(p.date)}</td><td>${esc(p.mode)}</td><td class="num">${rs(p.amount)}</td><td class="num">${rs(p.to_interest)}</td><td class="num">${rs(p.to_principal)}</td><td class="num">${rs(p.balance)}</td><td>${esc(p.note)}</td><td class="no-print"><button class="btn danger small" data-pay="${p.id}">Delete</button></td></tr>`).join('') || '<tr><td colspan="8">No payments yet.</td></tr>'}</tbody></table></div></div>
   <div class="card"><h2>Interest billed</h2><div class="table"><table><thead><tr><th>Due date</th><th class="num">On principal</th><th class="num">Interest</th><th class="num">Daily overdue interest</th><th class="num">Unpaid total</th></tr></thead><tbody>${l.charges.map(c => `<tr><td>${dt(c.due)}</td><td class="num">${rs(c.base)}</td><td class="num">${rs(c.amount)}</td><td class="num">${rs(c.lateUnpaid || 0)}</td><td class="num">${rs(c.unpaid)}</td></tr>`).join('') || '<tr><td colspan="5">First interest date not reached yet.</td></tr>'}</tbody></table></div></div>`;
