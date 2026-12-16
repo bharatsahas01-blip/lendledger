@@ -141,14 +141,14 @@ const route = safely(async () => {
   // Accounts without full access (display only) see just these screens.
   const limited = me.access?.full === false;
   if (limited && !['overview', 'eod', 'borrowers', 'loan', 'follow-ups', 'activity', 'account'].includes(page || 'overview')) { location.hash = '#overview'; return; }
-  const current = ['borrowers', 'lending', 'loan', 'activity', 'daily-transactions', 'finance', 'bank-portfolio', 'statements', 'bank-tools', 'collections', 'account', 'follow-ups', 'eod'].includes(page) ? page : 'overview';
+  const current = ['borrowers', 'lending', 'people', 'loan', 'activity', 'daily-transactions', 'finance', 'bank-portfolio', 'statements', 'bank-tools', 'collections', 'account', 'follow-ups', 'eod'].includes(page) ? page : 'overview';
   const navItems = (limited
     ? [['overview', 'Dashboard'], ['borrowers', 'Loans'], ['eod', 'Accounts'], ['follow-ups', 'Reminders'], ['activity', 'Activity log'], ['account', 'Profile & security']]
-    : [['overview', 'Dashboard'], ['borrowers', 'Loans'], ['lending', 'Lending'], ['eod', 'Accounts'], ['follow-ups', 'Reminders'], ['collections', 'Collections'], ['statements', 'Statements'], ['bank-tools', 'Bank tools'], ['activity', 'Activity log'], ['account', 'Profile & security']]);
+    : [['overview', 'Dashboard'], ['borrowers', 'Loans'], ['lending', 'Lending'], ['people', 'People'], ['eod', 'Accounts'], ['follow-ups', 'Reminders'], ['collections', 'Collections'], ['statements', 'Statements'], ['bank-tools', 'Bank tools'], ['activity', 'Activity log'], ['account', 'Profile & security']]);
   // Five sections instead of ten flat menu items; pages inside a section get a sub-tab strip.
   const groups = limited
     ? [['Home', ['overview']], ['Loans', ['borrowers']], ['Money', ['eod']], ['Collect', ['follow-ups']], ['Account', ['activity', 'account']]]
-    : [['Home', ['overview']], ['Loans', ['borrowers', 'lending']], ['Money', ['eod', 'statements', 'bank-tools']], ['Collect', ['follow-ups', 'collections']], ['Account', ['activity', 'account']]];
+    : [['Home', ['overview']], ['Loans', ['borrowers', 'lending', 'people']], ['Money', ['eod', 'statements', 'bank-tools']], ['Collect', ['follow-ups', 'collections']], ['Account', ['activity', 'account']]];
   const pageName = Object.fromEntries(navItems);
   const pageKey = current === 'loan' ? 'borrowers' : current;
   const curGroup = groups.find(([, ks]) => ks.includes(pageKey)) || groups[0];
@@ -293,6 +293,7 @@ const route = safely(async () => {
   count.hidden = alerts.length === 0;
   if (current === 'loan') return loanPage(main, id);
   if (current === 'lending') return allocationPage(main, 'Lend');
+  if (current === 'people') return peoplePage(main);
   if (current === 'daily-transactions') return dailyTransactions(main);
   if (current === 'finance') return financeOverview(main);
   if (current === 'eod') return eodPage(main);
@@ -871,6 +872,18 @@ function borrowers(main, mode = 'borrowers') {
   };
   $('#add').onclick = () => loanForm(null, isSavings ? 'Saving' : isLending ? 'Lend' : 'Lend');
   draw();
+}
+function peoplePage(main) {
+  const people = new Map();
+  const slot = (name, phone) => { const d = String(phone || '').replace(/\D/g, '').slice(-10); const key = d || String(name || '').trim().toLowerCase(); if (!people.has(key)) people.set(key, {name: name || '—', phone: phone || '', lend: 0, interest: 0, left: 0, items: 0}); return people.get(key); };
+  (data.allocations || []).filter(x => x.money_type === 'Lend').forEach(x => { const r = slot(x.name, x.phone); r.lend += Number(x.amount || 0); r.left += Math.max(0, Number(x.amount || 0) - Number(x.received || 0)); r.items++; });
+  (data.loans || []).filter(l => (l.money_type || 'Interest') !== 'Saving').forEach(l => { const r = slot(l.name, l.phone); if ((l.money_type || 'Interest') === 'Lend') r.lend += Number(l.principal || 0); else r.interest += Number(l.principal || 0); r.left += Number(l.outstanding || 0); r.items++; });
+  const rows = [...people.values()].map(r => ({...r, total: r.lend + r.interest})).sort((a, b) => b.total - a.total);
+  const sum = k => rows.reduce((t, r) => t + r[k], 0);
+  main.innerHTML = `<div class="bar"><h1>People summary <small>Everyone who has taken money from you</small></h1><input id="pq" type="search" placeholder="Search name or phone"></div>
+  <div class="kpis">${kpi('People', rows.length, 'Taken lend or an interest loan')}${kpi('Lend · no interest', rs(sum('lend')), 'Given without interest')}${kpi('Interest loans', rs(sum('interest')), 'Principal given for interest')}${kpi('Total given', rs(sum('total')), 'Lend + interest loans')}${kpi('Still to receive', rs(sum('left')), 'Not yet returned', 'due')}</div>
+  <div class="card"><div class="table"><table id="peopleTable"><thead><tr><th>Person</th><th class="num">Lend (no interest)</th><th class="num">Interest loans</th><th class="num">Total taken</th><th class="num">Still to receive</th></tr></thead><tbody>${rows.map(r => `<tr><td data-label="Person"><b>${esc(r.name)}</b><small style="display:block;color:var(--muted)">${esc(r.phone)} · ${r.items} record${r.items === 1 ? '' : 's'}</small></td><td class="num" data-label="Lend (no interest)">${rs(r.lend)}</td><td class="num" data-label="Interest loans">${rs(r.interest)}</td><td class="num" data-label="Total taken"><b>${rs(r.total)}</b></td><td class="num" data-label="Still to receive">${rs(r.left)}</td></tr>`).join('') || '<tr><td colspan="5" class="panel-empty">No records yet.</td></tr>'}</tbody><tfoot><tr><th>Total</th><th class="num">${rs(sum('lend'))}</th><th class="num">${rs(sum('interest'))}</th><th class="num">${rs(sum('total'))}</th><th class="num">${rs(sum('left'))}</th></tr></tfoot></table></div></div>`;
+  $('#pq').oninput = e => { const q = e.target.value.trim().toLowerCase(); document.querySelectorAll('#peopleTable tbody tr').forEach(tr => { tr.hidden = !!q && !tr.textContent.toLowerCase().includes(q); }); };
 }
 function allocationPage(main) {
   const rows = data.allocations || [];
