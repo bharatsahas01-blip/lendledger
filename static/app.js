@@ -134,7 +134,7 @@ async function start() {
 }
 const route = safely(async () => {
   if (!me) return;
-  document.querySelectorAll('.bank-filter-backdrop,.bank-filter-drawer').forEach(el=>el.remove());
+  document.querySelectorAll('.bank-filter-backdrop,.bank-filter-drawer,.person-panel,.person-back').forEach(el=>el.remove());
   if (location.hash === '#bank-portfolio') { location.hash = '#eod'; return; }
   root.classList.remove('more-open');
   const [page, id] = location.hash.slice(1).split('/');
@@ -875,14 +875,29 @@ function borrowers(main, mode = 'borrowers') {
 }
 function peoplePage(main) {
   const people = new Map();
-  const slot = (name, phone) => { const d = String(phone || '').replace(/\D/g, '').slice(-10); const key = d || String(name || '').trim().toLowerCase(); if (!people.has(key)) people.set(key, {name: name || '—', phone: phone || '', lend: 0, interest: 0, left: 0, items: 0}); return people.get(key); };
-  (data.allocations || []).filter(x => x.money_type === 'Lend').forEach(x => { const r = slot(x.name, x.phone); r.lend += Number(x.amount || 0); r.left += Math.max(0, Number(x.amount || 0) - Number(x.received || 0)); r.items++; });
-  (data.loans || []).filter(l => (l.money_type || 'Interest') !== 'Saving').forEach(l => { const r = slot(l.name, l.phone); if ((l.money_type || 'Interest') === 'Lend') r.lend += Number(l.principal || 0); else r.interest += Number(l.principal || 0); r.left += Number(l.outstanding || 0); r.items++; });
+  const slot = (name, phone) => { const d = String(phone || '').replace(/\D/g, '').slice(-10); const key = d || String(name || '').trim().toLowerCase(); if (!people.has(key)) people.set(key, {name: name || '—', phone: phone || '', lend: 0, interest: 0, left: 0, items: 0, recs: []}); return people.get(key); };
+  (data.allocations || []).filter(x => x.money_type === 'Lend').forEach(x => { const r = slot(x.name, x.phone); r.lend += Number(x.amount || 0); r.left += Math.max(0, Number(x.amount || 0) - Number(x.received || 0)); r.items++; r.recs.push({kind: 'Lend · no interest', date: x.date, amount: Number(x.amount || 0), left: Math.max(0, Number(x.amount || 0) - Number(x.received || 0)), note: [x.bank_name].filter(Boolean).join(' · ')}); });
+  (data.loans || []).filter(l => (l.money_type || 'Interest') !== 'Saving').forEach(l => { const r = slot(l.name, l.phone); if ((l.money_type || 'Interest') === 'Lend') r.lend += Number(l.principal || 0); else r.interest += Number(l.principal || 0); r.left += Number(l.outstanding || 0); r.items++; r.recs.push({kind: (l.money_type || 'Interest') === 'Lend' ? 'Lend · no interest' : 'Interest loan', date: l.start, amount: Number(l.principal || 0), left: Number(l.outstanding || 0), note: [l.status, l.bank_name].filter(Boolean).join(' · '), href: '#loan/' + l.id, code: l.code}); });
   const rows = [...people.values()].map(r => ({...r, total: r.lend + r.interest})).sort((a, b) => b.total - a.total);
   const sum = k => rows.reduce((t, r) => t + r[k], 0);
   main.innerHTML = `<div class="bar"><h1>People summary <small>Everyone who has taken money from you</small></h1><input id="pq" type="search" placeholder="Search name or phone"></div>
   <div class="kpis">${kpi('People', rows.length, 'Taken lend or an interest loan')}${kpi('Lend · no interest', rs(sum('lend')), 'Given without interest')}${kpi('Interest loans', rs(sum('interest')), 'Principal given for interest')}${kpi('Total given', rs(sum('total')), 'Lend + interest loans')}${kpi('Still to receive', rs(sum('left')), 'Not yet returned', 'due')}</div>
-  <div class="card"><div class="table"><table id="peopleTable"><thead><tr><th>Person</th><th class="num">Lend (no interest)</th><th class="num">Interest loans</th><th class="num">Total taken</th><th class="num">Still to receive</th></tr></thead><tbody>${rows.map(r => `<tr><td data-label="Person"><b>${esc(r.name)}</b><small style="display:block;color:var(--muted)">${esc(r.phone)} · ${r.items} record${r.items === 1 ? '' : 's'}</small></td><td class="num" data-label="Lend (no interest)">${rs(r.lend)}</td><td class="num" data-label="Interest loans">${rs(r.interest)}</td><td class="num" data-label="Total taken"><b>${rs(r.total)}</b></td><td class="num" data-label="Still to receive">${rs(r.left)}</td></tr>`).join('') || '<tr><td colspan="5" class="panel-empty">No records yet.</td></tr>'}</tbody><tfoot><tr><th>Total</th><th class="num">${rs(sum('lend'))}</th><th class="num">${rs(sum('interest'))}</th><th class="num">${rs(sum('total'))}</th><th class="num">${rs(sum('left'))}</th></tr></tfoot></table></div></div>`;
+  <div class="card"><div class="table"><table id="peopleTable"><thead><tr><th>Person</th><th class="num">Lend (no interest)</th><th class="num">Interest loans</th><th class="num">Total taken</th><th class="num">Still to receive</th></tr></thead><tbody>${rows.map(r => `<tr class="person-row" tabindex="0" data-person="${esc(r.phone || r.name)}"><td data-label="Person"><b>${esc(r.name)}</b><small style="display:block;color:var(--muted)">${esc(r.phone)} · ${r.items} record${r.items === 1 ? '' : 's'}</small></td><td class="num" data-label="Lend (no interest)">${rs(r.lend)}</td><td class="num" data-label="Interest loans">${rs(r.interest)}</td><td class="num" data-label="Total taken"><b>${rs(r.total)}</b></td><td class="num" data-label="Still to receive">${rs(r.left)}</td></tr>`).join('') || '<tr><td colspan="5" class="panel-empty">No records yet.</td></tr>'}</tbody><tfoot><tr><th>Total</th><th class="num">${rs(sum('lend'))}</th><th class="num">${rs(sum('interest'))}</th><th class="num">${rs(sum('total'))}</th><th class="num">${rs(sum('left'))}</th></tr></tfoot></table></div></div>`;
+  const openPerson = r => {
+    document.querySelectorAll('.person-panel,.person-back').forEach(e => e.remove());
+    const back = document.createElement('div'); back.className = 'person-back';
+    const pan = document.createElement('aside'); pan.className = 'person-panel'; pan.setAttribute('role', 'dialog'); pan.setAttribute('aria-label', 'Records for ' + r.name);
+    const recs = [...r.recs].sort((a, b) => String(b.date).localeCompare(String(a.date)));
+    pan.innerHTML = `<div class="pp-head"><div><small>${esc(r.phone)}</small><h2>${esc(r.name)}</h2></div><button type="button" class="pp-close" aria-label="Close">×</button></div>
+      <div class="pp-sum"><div><small>Lend (no interest)</small><b>${rs(r.lend)}</b></div><div><small>Interest loans</small><b>${rs(r.interest)}</b></div><div><small>Total taken</small><b>${rs(r.total)}</b></div><div><small>Still to receive</small><b>${rs(r.left)}</b></div></div>
+      <h3>${recs.length} record${recs.length === 1 ? '' : 's'}</h3><ul class="pp-list">${recs.map(x => `<li><div><b>${rs(x.amount)}</b><span class="pp-kind ${x.kind.startsWith('Lend') ? 'lend' : 'int'}">${x.kind}</span></div><small>${dt(x.date)}${x.note ? ' · ' + esc(x.note) : ''}</small><small>Still to receive ${rs(x.left)}</small>${x.href ? `<a href="${x.href}">${esc(x.code)} · open loan →</a>` : ''}</li>`).join('')}</ul>`;
+    const close = () => { pan.remove(); back.remove(); document.removeEventListener('keydown', esc2); };
+    const esc2 = e => { if (e.key === 'Escape') close(); };
+    back.onclick = close; pan.querySelector('.pp-close').onclick = close; pan.querySelector('.pp-list').onclick = e => { if (e.target.closest('a')) close(); };
+    document.addEventListener('keydown', esc2); document.body.append(back, pan); pan.querySelector('.pp-close').focus();
+  };
+  const byKey = new Map(rows.map(r => [r.phone || r.name, r]));
+  document.querySelectorAll('#peopleTable .person-row').forEach(tr => { const go = () => openPerson(byKey.get(tr.dataset.person)); tr.onclick = go; tr.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } }; });
   $('#pq').oninput = e => { const q = e.target.value.trim().toLowerCase(); document.querySelectorAll('#peopleTable tbody tr').forEach(tr => { tr.hidden = !!q && !tr.textContent.toLowerCase().includes(q); }); };
 }
 function allocationPage(main) {

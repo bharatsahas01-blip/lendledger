@@ -2933,3 +2933,26 @@ html body .btn.danger:not(#x):hover{background:var(--bad)!important;color:#fff!i
 .search-dd{font-weight:500;letter-spacing:0;text-transform:none}
 .search-dd a b{display:block;font-size:14.5px;font-weight:700}
 .search-dd a small{font-size:12.5px;font-weight:500;color:var(--muted)}
+
+/* ---------- People: right-hand records panel ---------- */
+.person-row{cursor:pointer}.person-row:hover td{background:var(--brand-soft)}
+.person-back{position:fixed;inset:0;z-index:400;background:#0b1a2e66}
+.person-panel{position:fixed;top:0;right:0;bottom:0;z-index:401;width:min(420px,100vw);overflow:auto;padding:20px;background:var(--card);box-shadow:-18px 0 40px -18px #00264d88;animation:pp-in .22s ease}
+@keyframes pp-in{from{transform:translateX(30px);opacity:0}to{transform:none;opacity:1}}
+.pp-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.pp-head small{color:var(--muted)}.pp-head h2{margin:2px 0 0;font-size:22px;color:var(--deep)}
+.pp-close{width:40px;height:40px;border:1px solid var(--line);border-radius:10px;background:var(--card);font-size:22px;cursor:pointer;color:var(--ink)}
+.pp-sum{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:16px 0}
+.pp-sum>div{padding:10px 12px;border:1px solid var(--line);border-top:3px solid var(--brand);border-radius:10px}
+.pp-sum>div:last-child{border-top-color:var(--accent)}
+.pp-sum small{display:block;color:var(--muted);font-size:11.5px}.pp-sum b{font-size:17px;color:var(--deep)}
+.person-panel h3{margin:6px 0 8px;font-size:14px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+.pp-list{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.pp-list li{padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--soft)}
+.pp-list li>div{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.pp-list b{font-size:17px;color:var(--deep)}
+.pp-list small{display:block;color:var(--muted);font-size:12.5px;margin-top:3px}
+.pp-list a{display:inline-block;margin-top:6px;font-weight:700;font-size:13px}
+.pp-kind{padding:3px 10px;border-radius:999px;font-size:11.5px;font-weight:700}
+.pp-kind.lend{background:var(--good-bg);color:var(--good)}.pp-kind.int{background:var(--brand-soft);color:var(--brand)}
+@media (prefers-reduced-motion:reduce){.person-panel{animation:none}}
