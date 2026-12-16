@@ -2835,8 +2835,8 @@ html body .sfdc-nav-bar#appNav{
 #appNav .sidebar-toggle-arrow{width:17px;height:17px}
 #appNav .sidebar-toggle-arrow svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2}
 html body main{
-  width:min(calc(100% - 48px),var(--ll-content))!important;max-width:var(--ll-content)!important;
-  margin:0 auto 0 calc(var(--ll-sidebar) + max(24px,calc((100vw - var(--ll-sidebar) - var(--ll-content))/2)))!important;
+  width:min(calc(100vw - var(--ll-sidebar) - 48px),var(--ll-content))!important;max-width:var(--ll-content)!important;
+  margin:0 0 0 calc(var(--ll-sidebar) + max(24px,calc((100vw - var(--ll-sidebar) - var(--ll-content))/2)))!important;
   padding:calc(var(--ll-topbar) + 30px) 30px 56px!important;
 }
 html body .crumbs{position:fixed!important;z-index:40;top:var(--ll-topbar)!important;left:var(--ll-sidebar)!important;right:0!important;height:34px;padding:6px 30px!important;background:var(--bg)!important;border:0!important}
@@ -2926,7 +2926,7 @@ html body .drawer-backdrop{z-index:125}
   }
   #appNav .loanledger-side-brand,#appNav .loanledger-side-search,#appNav .loanledger-account-link,#appNav .sfdc-nav-meta,#appNav .menu-btn{display:none!important}
   #appNav .sfdc-nav.bank-nav{display:flex!important;flex:1 0 auto;flex-direction:row!important;align-items:center;justify-content:space-around;gap:2px;width:100%;height:100%;overflow-x:auto!important;overflow-y:hidden!important}
-  #appNav .sfdc-nav a{display:flex!important;flex:1 0 62px;flex-direction:column!important;justify-content:center;gap:3px;width:auto;min-width:62px;height:56px;min-height:56px;padding:4px 5px!important;border-radius:10px!important;text-align:center}
+  #appNav .sfdc-nav a{position:relative;display:flex!important;flex:1 0 62px;flex-direction:column!important;justify-content:center;gap:3px;width:auto;min-width:62px;height:56px;min-height:56px;padding:4px 5px!important;border-radius:10px!important;text-align:center}
   #appNav .sfdc-nav .nav-icon{width:19px;height:19px;flex:0 0 19px}
   #appNav .sfdc-nav .nav-icon svg{width:18px;height:18px}
   #appNav .sfdc-nav .nav-label{display:block!important;font-size:9.5px!important;line-height:1.15;white-space:nowrap}
