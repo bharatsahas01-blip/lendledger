@@ -2414,7 +2414,7 @@ dialog{border-radius:24px;border:0;box-shadow:0 30px 80px -30px #000a}
 
 /* Phones: header + 5-tab bottom bar */
 .tab-more{display:none}
-@media (max-width:1199px){
+@media (max-width:1023px){
   html body header.bank-sidebar.sfdc-global-header{position:static!important;inset:auto!important;display:flex;justify-content:flex-end;width:100%;height:60px!important;padding:0 16px!important;background:linear-gradient(135deg,#0a4d44,#0f8f7e)!important;border:0!important}
   html body header.bank-sidebar::before{content:"LendLedger";margin-right:auto;color:#fff;font-size:17px;font-weight:700}
   html body .notification-bell,html body .appearance-toggle,html body .sfdc-signout{color:#fff;border-color:#ffffff40;background:transparent}
@@ -2464,7 +2464,7 @@ dialog{border-radius:24px;border:0;box-shadow:0 30px 80px -30px #000a}
 /* =====================================================================
    EXECUTIVE DESKTOP SHELL (>=1100px): top banner + horizontal menu, no side bar
    ===================================================================== */
-@media (min-width:1200px){
+@media (min-width:1024px){
   :root{--app-side:0px;--app-top:112px}
   html body header.bank-sidebar.sfdc-global-header{position:fixed!important;inset:0 0 auto auto!important;left:auto!important;width:auto!important;height:64px!important;padding:0 24px 0 0!important;background:transparent!important;border:0!important;z-index:70}
   html body header.bank-sidebar::before{content:none}
@@ -2510,13 +2510,13 @@ dialog{border-radius:24px;border:0;box-shadow:0 30px 80px -30px #000a}
   html body .act small{font-size:12px}
   html body .dash-head{display:flex;align-items:flex-end;justify-content:space-between}
 }
-@media (min-width:1200px){
+@media (min-width:1024px){
   html body .portfolio-tab-panel>.home-grid,html body .portfolio-tab-panel .home-grid{grid-template-columns:minmax(0,2fr) minmax(320px,1fr)!important}
   html body .balance-hero-main{min-height:0!important}
   html body .home-grid>.home-rail .bank-panel{margin:0}
   html body .home-grid>.home-rail{display:flex;flex-direction:column;gap:16px}
 }
-@media (min-width:561px) and (max-width:1199px){
+@media (min-width:561px) and (max-width:1023px){
   html body .act-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
   html body .act{display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px;padding:16px 8px}
   html body .act span{grid-row:auto}
@@ -2553,7 +2553,7 @@ html body .bk-quick .act small{display:block;font-size:11.5px;color:var(--muted)
 /* account-summary block */
 html body .balance-hero-side{grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:12px}
 html body .balance-hero-side .hero-mini{min-height:0;padding:14px 16px}
-@media (max-width:1199px){html body .balance-hero-side{grid-template-columns:repeat(4,minmax(0,1fr))!important}}
+@media (max-width:1023px){html body .balance-hero-side{grid-template-columns:repeat(4,minmax(0,1fr))!important}}
 @media (max-width:820px){
   html body .balance-hero-side{grid-template-columns:repeat(2,minmax(0,1fr))!important;overflow:visible}
 }
@@ -2747,7 +2747,7 @@ html body .bk-quick .act:first-child span{background:var(--accent)}
 .calendar-tile,.account-avatar{background:var(--brand-soft);color:var(--brand)}
 
 /* desktop header: white banner, navy menu bar, red active underline */
-@media (min-width:1200px){
+@media (min-width:1024px){
   html body .sfdc-nav-bar#appNav{background:#fff!important;box-shadow:0 2px 10px -6px #00264d55;grid-template-rows:64px 46px}
   html body .loanledger-side-brand b{color:var(--deep)}html body .loanledger-side-brand small{color:var(--muted)}
   html body .loanledger-logo-mark{background:var(--brand);border-radius:8px}
@@ -2764,7 +2764,7 @@ html body .bk-quick .act:first-child span{background:var(--accent)}
   html body{--app-top:110px}
 }
 /* phone/tablet: solid navy header, white bottom bar with red marker */
-@media (max-width:1199px){
+@media (max-width:1023px){
   html body header.bank-sidebar.sfdc-global-header{background:var(--brand)!important}
   html body .sfdc-nav-bar .sfdc-nav{border-radius:16px;box-shadow:0 -4px 24px -8px #00264d66,0 0 0 1px var(--line)}
   html body .sfdc-nav-bar .sfdc-nav a.on{background:var(--brand-soft);color:var(--brand);box-shadow:inset 0 3px 0 var(--accent)}
@@ -2782,12 +2782,12 @@ html body .crumbs{display:none!important}
 .subnav a{flex:0 0 auto;display:inline-flex;align-items:center;min-height:38px;padding:0 16px;border-radius:999px;color:var(--muted);font:650 13.5px var(--font);text-decoration:none;border:1px solid transparent;white-space:nowrap}
 .subnav a:hover{background:var(--brand-soft);color:var(--brand)}
 .subnav a.on{background:var(--brand);color:#fff;box-shadow:0 6px 14px -8px #004c8f}
-@media (min-width:1200px){
+@media (min-width:1024px){
   .subnav{position:fixed;left:0;right:0;top:var(--app-top);z-index:45;height:52px;padding:0 max(28px,calc((100% - 1536px)/2 + 28px))}
   html body #root.has-subnav main{padding-top:calc(var(--app-top) + 52px + 26px)!important}
   html body #root:not(.has-subnav) main{padding-top:calc(var(--app-top) + 28px)!important}
 }
-@media (max-width:1199px){
+@media (max-width:1023px){
   .subnav{position:sticky;top:0;z-index:30;padding:10px clamp(16px,3vw,32px)}
 }
 
@@ -2813,15 +2813,46 @@ main>*:nth-child(2){animation-delay:.04s}main>*:nth-child(3){animation-delay:.08
 @media (prefers-reduced-motion:reduce){main>*{animation:none}*{transition:none!important}}
 
 /* tidy desktop top menu with only 5 entries */
-@media (min-width:1200px){
+@media (min-width:1024px){
   html body .sfdc-nav-bar .sfdc-nav{justify-content:flex-start;gap:6px}
   html body .sfdc-nav-bar .sfdc-nav a{padding:0 22px!important;font-size:14.5px}
   html body .sfdc-nav-bar .sfdc-nav a .nav-label{font-size:14.5px}
 }
 /* iPad / tablet: two-column dashboard still fits when wide enough, else stacked */
-@media (min-width:900px) and (max-width:1199px){
+@media (min-width:700px) and (max-width:1023px){
   html body .portfolio-tab-panel>.home-grid,html body .portfolio-tab-panel .home-grid{grid-template-columns:minmax(0,1fr)!important}
 }
 .bk-alert{display:none!important}
 html body .bk-quick .act,html body .bk-quick .act:first-child{padding:12px 8px 10px;gap:6px}
 html body .bk-quick .act span,html body .bk-quick .act:first-child span{width:44px;height:44px}
+
+/* ---------- iPad / tablet pass ---------- */
+/* bottom bar always above page content, centred and not stretched on iPad portrait */
+html body .sfdc-nav-bar .sfdc-nav{z-index:200}
+@media (max-width:1023px){
+  html body .sfdc-nav-bar .sfdc-nav{left:50%!important;right:auto!important;transform:translateX(-50%);width:min(600px,calc(100% - 20px))}
+  html body #root main{padding-bottom:130px!important}
+}
+/* landscape iPad (1024-1279): same top menu, tighter header + content */
+@media (min-width:1024px) and (max-width:1279px){
+  html body .sfdc-nav-bar#appNav{grid-template-columns:auto minmax(150px,260px) 1fr auto;column-gap:14px;padding:0 20px!important}
+  html body .loanledger-account-link{margin-right:196px!important}
+  html body .loanledger-account-copy{display:none}
+  html body .sfdc-nav-bar .sfdc-nav{margin:0 -20px;padding:0 12px!important}
+  html body .sfdc-nav-bar .sfdc-nav a{padding:0 16px!important}
+  html body main{padding-left:20px!important;padding-right:20px!important}
+  html body .portfolio-tab-panel>.home-grid,html body .portfolio-tab-panel .home-grid{grid-template-columns:minmax(0,1.7fr) minmax(280px,1fr)!important;gap:16px}
+  html body .balance-hero-side{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  html body .bk-quick .act small{display:none}
+  .subnav{padding-left:20px!important;padding-right:20px!important}
+}
+/* iPad portrait (700-1023): use the width — two-column lists/cards */
+@media (min-width:700px) and (max-width:1023px){
+  html body .home-grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:16px;align-items:start}
+  html body .home-grid>.home-main{grid-column:1/-1}
+  html body .home-rail .bank-lower-grid{grid-template-columns:minmax(0,1fr)!important}
+}
+/* figure-card rows: fill the width evenly (no orphan card on tablets) */
+@media (min-width:700px){
+  html body main .kpis{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(200px,1fr))!important;gap:12px}
+}
