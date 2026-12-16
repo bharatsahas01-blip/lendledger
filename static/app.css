@@ -2895,3 +2895,36 @@ dialog .actions .btn{min-height:46px;min-width:120px}
 .eod-page-head .hint,.eod-page-head p{display:none}
 @media (min-width:700px){.acct-cards,.bank-cards{grid-template-columns:repeat(auto-fill,minmax(220px,1fr))!important}}
 details.fold>summary{min-height:48px;display:flex;align-items:center;font-weight:700;color:var(--deep)}
+
+/* ---------- Pro UX pass: inline filters, clickable rows, timeline, search, a11y ---------- */
+#loanFilterBar.inline-filter-bar{display:flex!important;flex-wrap:wrap;align-items:flex-end;gap:10px;margin:0 0 14px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--card);box-shadow:var(--ring)}
+#loanFilterBar.inline-filter-bar label{flex:1 1 150px;min-width:0}
+#loanFilterBar.inline-filter-bar .btn{flex:0 0 auto}
+#list tbody tr{cursor:pointer}
+#list tbody tr:hover td{background:var(--brand-soft)}
+.tl{list-style:none;margin:8px 0 0;padding:0;border-left:2px solid var(--line);margin-left:6px}
+.tl li{position:relative;padding:0 0 16px 22px}
+.tl li i{position:absolute;left:-7px;top:3px;width:12px;height:12px;border-radius:50%;background:var(--brand);box-shadow:0 0 0 4px var(--brand-soft)}
+.tl small{display:block;color:var(--muted);font-size:12.5px;margin-top:2px}
+@media (max-width:820px){
+  .loan-bar{position:static}
+  .loan-bar #pay,.loan-bar a[href^="https://wa.me"]{position:fixed;bottom:calc(88px + env(safe-area-inset-bottom));z-index:150;min-height:48px;box-shadow:0 10px 24px -8px #00264d99}
+  .loan-bar #pay{left:14px;right:calc(50% + 4px)}
+  .loan-bar a[href^="https://wa.me"]{left:calc(50% + 4px);right:14px;text-align:center;justify-content:center}
+  html body #root main{padding-bottom:170px!important}
+}
+.search-dd{position:absolute;left:0;right:0;top:100%;margin-top:6px;z-index:300;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 18px 40px -16px #00264d80;overflow:hidden}
+.search-dd a{display:block;padding:10px 14px;text-decoration:none;color:var(--ink);border-bottom:1px solid var(--line)}
+.search-dd a:hover,.search-dd a:focus{background:var(--brand-soft)}
+.search-dd small{display:block;color:var(--muted);font-size:12px}
+.search-dd p{margin:0;padding:12px 14px;color:var(--muted);font-size:13px}
+.loanledger-side-search{position:relative}
+.skip-link{position:fixed;left:8px;top:-60px;z-index:999;padding:10px 16px;border-radius:8px;background:var(--brand);color:#fff;font-weight:700}
+.skip-link:focus{top:8px}
+a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible,[tabindex]:focus-visible{outline:3px solid #ffb703!important;outline-offset:2px}
+main:focus{outline:none}
+@media (pointer:coarse){.btn,button,select,input,.subnav a,.sfdc-nav a{min-height:44px}}
+#toast{font-weight:650}
+.loan-bar{animation:none!important}
+html body .btn.danger:not(#x){background:#fff!important;color:var(--bad)!important;border:1px solid var(--bad)!important;box-shadow:none}
+html body .btn.danger:not(#x):hover{background:var(--bad)!important;color:#fff!important}

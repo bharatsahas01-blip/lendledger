@@ -903,6 +903,8 @@ async function handle(req, res) {
     payload = JSON.stringify({ error: status === 500 ? 'Something went wrong.' : e.message });
   }
   headers['Content-Type'] = type + '; charset=utf-8';
+  // Faster loads: compress the static page files (never API data) when the browser accepts gzip.
+  if (status === 200 && !url.startsWith('/api/') && /\bgzip\b/.test(req.headers['accept-encoding'] || '')) { payload = require('zlib').gzipSync(payload); headers['Content-Encoding'] = 'gzip'; headers.Vary = 'Accept-Encoding'; }
   headers['Content-Length'] = Buffer.byteLength(payload);
   res.writeHead(status, headers);
   res.end(payload);
