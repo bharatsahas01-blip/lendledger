@@ -140,14 +140,14 @@ const route = safely(async () => {
   const [page, id] = location.hash.slice(1).split('/');
   // Accounts without full access (display only) see just these screens.
   const limited = me.access?.full === false;
-  if (limited && !['overview', 'eod', 'borrowers', 'loan', 'follow-ups', 'activity', 'account'].includes(page || 'overview')) { location.hash = '#overview'; return; }
+  if (limited && !['overview', 'eod', 'borrowers', 'people', 'loan', 'follow-ups', 'activity', 'account'].includes(page || 'overview')) { location.hash = '#overview'; return; }
   const current = ['borrowers', 'lending', 'people', 'loan', 'activity', 'daily-transactions', 'finance', 'bank-portfolio', 'statements', 'bank-tools', 'collections', 'account', 'follow-ups', 'eod'].includes(page) ? page : 'overview';
   const navItems = (limited
-    ? [['overview', 'Dashboard'], ['borrowers', 'Loans'], ['eod', 'Accounts'], ['follow-ups', 'Reminders'], ['activity', 'Activity log'], ['account', 'Profile & security']]
+    ? [['overview', 'Dashboard'], ['borrowers', 'Loans'], ['people', 'People'], ['eod', 'Accounts'], ['follow-ups', 'Reminders'], ['activity', 'Activity log'], ['account', 'Profile & security']]
     : [['overview', 'Dashboard'], ['borrowers', 'Loans'], ['lending', 'Lending'], ['people', 'People'], ['eod', 'Accounts'], ['follow-ups', 'Reminders'], ['collections', 'Collections'], ['statements', 'Statements'], ['bank-tools', 'Bank tools'], ['activity', 'Activity log'], ['account', 'Profile & security']]);
   // Five sections instead of ten flat menu items; pages inside a section get a sub-tab strip.
   const groups = limited
-    ? [['Home', ['overview']], ['Loans', ['borrowers']], ['Money', ['eod']], ['Collect', ['follow-ups']], ['Account', ['activity', 'account']]]
+    ? [['Home', ['overview']], ['Loans', ['borrowers', 'people']], ['Money', ['eod']], ['Collect', ['follow-ups']], ['Account', ['activity', 'account']]]
     : [['Home', ['overview']], ['Loans', ['borrowers', 'lending', 'people']], ['Money', ['eod', 'statements', 'bank-tools']], ['Collect', ['follow-ups', 'collections']], ['Account', ['activity', 'account']]];
   const pageName = Object.fromEntries(navItems);
   const pageKey = current === 'loan' ? 'borrowers' : current;
@@ -171,7 +171,7 @@ const route = safely(async () => {
   <div class="drawer-backdrop" id="drawerBack" hidden></div>
   <aside class="nav-drawer" id="navDrawer" role="dialog" aria-modal="true" aria-label="Main menu" aria-hidden="true">
     <div class="drawer-head"><b>Menu</b><button type="button" class="drawer-close" id="drawerClose" aria-label="Close menu">✕</button></div>
-    ${(limited ? [['', [['overview', 'Dashboard'], ['borrowers', 'Loans'], ['eod', 'Accounts'], ['follow-ups', 'Reminders'], ['activity', 'Activity log']]], ['You', [['account', 'Profile & security']]]] : [['', [['overview', 'Dashboard']]], ['Money', [['eod', 'Accounts'], ['statements', 'Statements'], ['bank-tools', 'Bank tools']]], ['Lending', [['collections', 'Collections'], ['borrowers', 'Loans'], ['lending', 'Lending'], ['follow-ups', 'Reminders']]], ['Tools', [['activity', 'Activity log']]], ['You', [['account', 'Profile & security']]]]).map(([h, items]) => (h ? '<h4>' + h + '</h4>' : '') + items.map(([k, n]) => '<a href="#' + k + '" class="' + (k === current || (k === 'borrowers' && current === 'loan') ? 'on' : '') + '"><span class="nav-icon">' + navIcon(k) + '</span>' + n + '</a>').join('')).join('')}
+    ${(limited ? [['', [['overview', 'Dashboard'], ['borrowers', 'Loans'], ['people', 'People'], ['eod', 'Accounts'], ['follow-ups', 'Reminders'], ['activity', 'Activity log']]], ['You', [['account', 'Profile & security']]]] : [['', [['overview', 'Dashboard']]], ['Money', [['eod', 'Accounts'], ['statements', 'Statements'], ['bank-tools', 'Bank tools']]], ['Lending', [['collections', 'Collections'], ['borrowers', 'Loans'], ['lending', 'Lending'], ['follow-ups', 'Reminders']]], ['Tools', [['activity', 'Activity log']]], ['You', [['account', 'Profile & security']]]]).map(([h, items]) => (h ? '<h4>' + h + '</h4>' : '') + items.map(([k, n]) => '<a href="#' + k + '" class="' + (k === current || (k === 'borrowers' && current === 'loan') ? 'on' : '') + '"><span class="nav-icon">' + navIcon(k) + '</span>' + n + '</a>').join('')).join('')}
   </aside><main id="main" tabindex="-1"></main>`;
   root.classList.toggle('has-subnav', curGroup[1].length > 1);
   const drawer = $('#navDrawer'), backdrop = $('#drawerBack'), menuBtn = $('#menuBtn');
