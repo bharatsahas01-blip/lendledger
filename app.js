@@ -712,13 +712,7 @@ async function api(req, method, url, body, headers) {
     const base = Number((baselineRows.find(x=>!String(x.saving_type||'').trim())||baselineRows[0])?.baseline_balance||0);
     const pays = await all("SELECT p.amount FROM payments p JOIN loans l ON l.id=p.loan_id WHERE l.user_id=? AND p.date>=? AND p.date<=? AND UPPER(COALESCE(NULLIF(p.bank_name,''),l.bank_name,'CASH'))=?", uid,BANK_LEDGER_START_DATE,date,bank_name);
     const lendPays = await all("SELECT p.amount FROM money_allocation_payments p JOIN money_allocations a ON a.id=p.allocation_id AND a.user_id=p.user_id WHERE p.user_id=? AND p.date>=? AND p.date<=? AND a.money_type='Lend' AND UPPER(COALESCE(NULLIF(p.bank_name,''),a.bank_name,'CASH'))=?",uid,BANK_LEDGER_START_DATE,date,bank_name);
-    // Use the same cutovers and event types as the live account balance.
-    const givenLoans = await all("SELECT principal FROM loans WHERE user_id=? AND start>=? AND start<=? AND UPPER(COALESCE(NULLIF(bank_name,''),'CASH'))=?",uid,FULL_LEDGER_START_DATE,date,bank_name);
-    const allocations = await all("SELECT amount,transaction_type FROM money_allocations WHERE user_id=? AND date>=? AND date<=? AND UPPER(COALESCE(NULLIF(bank_name,''),'CASH'))=?",uid,FULL_LEDGER_START_DATE,date,bank_name);
-    const ledger_balance = base + daily.reduce((s,x)=>s+(x.type==='credit'?1:-1)*Number(x.amount),0)
-      + pays.reduce((s,x)=>s+Number(x.amount),0) + lendPays.reduce((s,x)=>s+Number(x.amount),0)
-      - givenLoans.reduce((s,x)=>s+Number(x.principal),0)
-      + allocations.reduce((s,x)=>s+(x.transaction_type==='credit'?1:-1)*Number(x.amount),0);
+    const ledger_balance = base + daily.reduce((s,x)=>s+(x.type==='credit'?1:-1)*Number(x.amount),0) + pays.reduce((s,x)=>s+Number(x.amount),0) + lendPays.reduce((s,x)=>s+Number(x.amount),0);
     const difference = statement_balance - ledger_balance;
     const result = await run('INSERT INTO bank_reconciliations(user_id,bank_name,date,statement_balance,ledger_balance,difference,note) VALUES(?,?,?,?,?,?,?) RETURNING id',uid,bank_name,date,statement_balance,ledger_balance,difference,note);
     await log(uid,'Bank reconciliation saved',bank_name+' · '+date+' · difference Rs '+(difference/100).toFixed(2));
