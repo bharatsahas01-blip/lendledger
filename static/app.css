@@ -3185,3 +3185,44 @@ html body :is(.kpi,.metric-card,.hero-mini):not(#x):not(#y),html body .kpis>*:no
 html body #list a,html body table a:not(.btn){color:var(--c-ink)!important}
 html body :is(.tabs button.on,.tabs .on,#tabs .on,.seg .on){background:var(--c-ink)!important;color:#fff!important}
 @media (max-width:1099px){html body header.bank-sidebar.sfdc-global-header:not(#x):not(#y){background:#004c8f!important}}
+
+/* ===== Home v6: clean "Today / Your overview" sections ===== */
+:root{--st-ink:#1a1f36;--st-mut:#697386;--st-line:#e3e8ee;--st-acc:#635bff}
+.st-home{margin:6px 0 22px}
+.st-home .st-h{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--st-line);padding-bottom:10px;margin:18px 0 18px}
+.st-home .st-h h2{margin:0;font-size:24px;font-weight:700;color:var(--st-ink);letter-spacing:-.01em}
+.st-btn{display:inline-flex;align-items:center;height:34px;padding:0 14px;border:1px solid var(--st-line)!important;background:#fff!important;color:var(--st-ink)!important;border-radius:6px!important;font-weight:600;font-size:13.5px;box-shadow:0 1px 1px #0000000d;cursor:pointer;text-decoration:none}
+.st-btn:hover{border-color:#c4cad4!important}
+.st-link{background:none;border:0;color:var(--st-acc)!important;font-weight:600;font-size:13.5px;cursor:pointer;padding:0;text-decoration:none}
+.st-today{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:36px}
+.st-metrics{display:flex;gap:36px;flex-wrap:wrap;margin-bottom:14px}
+.st-metrics span,.st-kv>span{display:block;color:var(--st-mut);font-size:13.5px}
+.st-num{display:block;font-size:22px;font-weight:600;color:var(--st-ink);font-variant-numeric:tabular-nums;margin-top:4px}
+.st-svg{width:100%;height:150px;display:block;background:repeating-linear-gradient(90deg,transparent 0 calc(100%/24 - 1px),#eef1f5 calc(100%/24 - 1px) calc(100%/24))}
+.st-grid-line{stroke:#eef1f5;stroke-width:1}.st-line{fill:none;stroke:var(--st-acc);stroke-width:2;vector-effect:non-scaling-stroke}.st-line-prev{fill:none;stroke:#b6bdc9;stroke-width:1.5;vector-effect:non-scaling-stroke}
+.st-axis{display:flex;justify-content:space-between;color:var(--st-mut);font-size:12px;margin-top:6px}
+.st-legend{color:var(--st-mut);font-size:12px;margin-top:6px}.st-legend i{display:inline-block;width:14px;height:3px;border-radius:2px;margin:0 4px 3px 10px;background:var(--st-acc)}.st-legend i.b{background:#b6bdc9}.st-legend i:first-child{margin-left:0}
+.st-side .st-kv{display:grid;grid-template-columns:1fr auto;border-bottom:1px solid var(--st-line);padding:0 0 16px;margin-bottom:16px}
+.st-side .st-kv small{grid-column:1/-1;color:var(--st-mut);font-size:13px;margin-top:6px}.st-side .st-kv .st-num{grid-column:1/-1}
+.st-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:34px 36px}
+.st-card h3{margin:0;font-size:16px;font-weight:700;color:var(--st-ink)}
+.st-sub{color:var(--st-mut);font-size:13px;margin:4px 0 8px;padding-bottom:8px;border-bottom:1px solid var(--st-line)}
+.st-stack{display:flex;height:34px;border-radius:4px;overflow:hidden;gap:0;margin:6px 0 10px}.st-stack i{display:block;min-width:3px}
+.st-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 0;border-bottom:1px solid var(--st-line);color:var(--st-ink);font-size:14px;text-decoration:none}
+.st-row .st-num{font-size:14.5px;margin:0;font-weight:600}.st-row .st-num.due{color:#c0123c}
+.st-link-row small{display:block;color:var(--st-mut);font-size:12.5px}.st-row b{font-weight:600}
+.st-row .sw{display:inline-block;width:14px;height:14px;border-radius:3px;margin-right:10px;vertical-align:-2px}
+.st-link-row:hover{background:#f7fafc}
+.st-badge{font-size:12px;font-weight:600;padding:3px 9px;border-radius:999px;white-space:nowrap}.st-badge.warn{background:#fff1d6;color:#8a5200}.st-badge.bad{background:#fde4ea;color:#a1123a}
+.st-meta{color:var(--st-mut);font-size:13px;white-space:nowrap}
+.st-foot{display:flex;justify-content:space-between;gap:10px;padding-top:12px;color:var(--st-mut);font-size:12.5px}.st-foot a{color:var(--st-acc);font-weight:600;text-decoration:none}
+.st-bar{height:8px;background:#eef1f5;border-radius:4px;margin:14px 0 4px;overflow:hidden}.st-bar i{display:block;height:100%;background:var(--st-acc)}
+.st-insight{background:#f6f8fa;border-radius:12px;padding:20px}.st-insight .st-sub{border-bottom:0}
+.st-insight a{display:block;padding:10px 0;color:var(--st-acc);font-weight:600;text-decoration:none;border-top:1px solid #e3e8ee}
+/* hide the older blocks this layout replaces (kept in the page for their handlers) */
+html body .balance-hero:not(#x),html body .home-rail:not(#x),html body .bank-lower-grid:not(#x){display:none!important}
+html body main .pf-dashboard-header .pf-status-strip,html body main .pf-dashboard-header .glance{display:none}
+@media (max-width:1100px){.st-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.st-today{grid-template-columns:1fr;gap:20px}}
+@media (max-width:700px){.st-grid{grid-template-columns:1fr}.st-metrics{gap:18px}.st-home .st-h h2{font-size:21px}}
+body.mask-money :is(.st-num){filter:blur(9px);user-select:none}
+.st-row small{color:var(--st-mut)}
