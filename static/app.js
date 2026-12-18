@@ -160,7 +160,7 @@ const route = safely(async () => {
   <div class="ll-acme-topbar">
     <button type="button" class="mobile-menu-toggle" id="mobileNavToggle" aria-label="Open navigation" aria-expanded="false">☰</button>
     <a class="ll-acme-brand" href="#overview" aria-label="LendLedger dashboard"><span class="ll-acme-brand-mark">LL</span><span>LendLedger</span></a>
-    <label class="ll-acme-global-search" for="crm-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg><input id="crm-search" type="search" placeholder="Search your workspace — borrowers, loans, accounts" value="${esc(filter.q)}" autocomplete="off"></label>
+    <label class="ll-acme-global-search loanledger-search-input" for="crm-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg><input id="crm-search" type="search" placeholder="Search your workspace — borrowers, loans, accounts" value="${esc(filter.q)}" autocomplete="off"></label>
     <div class="ll-acme-top-actions">
       <button type="button" class="ll-acme-icon-button" id="refreshData" aria-label="Refresh all data" title="Refresh">↻</button>
       <button type="button" class="notification-bell ll-acme-icon-button" id="notificationBell" aria-label="Follow-up notifications" title="Notifications"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg><span class="notification-count" id="notificationCount" hidden>0</span></button>
