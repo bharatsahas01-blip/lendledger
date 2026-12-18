@@ -1303,7 +1303,6 @@ async function bankToolsPage(main) {
     <div class="bank-page-head"><div><div class="eyebrow">BANKING WORKSPACE</div><h1>Bank tools</h1><p class="page-subtitle">Move money between your accounts and print payment receipts. Each record stays within your account.</p></div></div>
     <div class="bank-tool-tabs" role="tablist" aria-label="Bank tools sections">
       <button type="button" class="btn alt on" data-bank-tab="transfers" aria-selected="true">Transfers & receipts</button>
-      <button type="button" class="btn alt" data-bank-tab="reconcile" aria-selected="false">Statement reconciliation</button>
       <button type="button" class="btn alt" data-bank-tab="joint" aria-selected="false">Joint A/C Details</button>
     </div>
     <div id="bankPanelTransfers">
@@ -1325,25 +1324,6 @@ async function bankToolsPage(main) {
         </tbody></table></div>
       </section>
     </div>
-    <section id="bankPanelReconcile" hidden>
-      <section class="card bank-tool-card">
-        <div class="bank-tool-heading"><div><h2>Bank statement reconciliation</h2><p class="hint">Upload a CSV statement to match credits and debits against your existing account ledger. Read-only matching: nothing is posted or changed automatically.</p></div></div>
-        <div class="fields bank-tool-form">
-          <label>Bank account<select id="reconBank">${opt}</select></label>
-          <label>Statement period from<input id="reconFrom" type="date" required></label>
-          <label>Statement closing date<input id="reconDate" type="date" value="${today()}" max="${today()}" required></label>
-          <label>Statement closing balance (₹)<input id="reconClosing" type="number" min="0" step="0.01" required placeholder="Closing balance"></label>
-          <label class="wide">Bank statement CSV<input id="reconFile" type="file" accept=".csv,text/csv" required><small class="hint">Supported headers: Date, Description/Narration, Debit, Credit; or Date, Description, Amount, Type.</small></label>
-          <div class="wide"><button type="button" class="btn" id="reconRun">Compare statement</button> <span class="hint" id="reconFileName" aria-live="polite"></span></div>
-        </div>
-      </section>
-      <div id="reconSummary" class="kpis"></div>
-      <section class="card bank-tool-card" id="reconResults" hidden>
-        <div class="bank-tool-heading"><div><h2>Matching results</h2><p class="hint">Exact date and signed-amount matches are automatic. Ambiguous and missing entries are flagged for review.</p></div><button type="button" class="btn alt small" id="reconSave">Save balance check</button></div>
-        <div class="table scroll"><table><thead><tr><th>Status</th><th>Date</th><th>Description</th><th class="num">Amount</th><th>Ledger entry</th></tr></thead><tbody id="reconRows"></tbody></table></div>
-        <p class="hint" id="reconSaveNote">Saving records a reconciliation snapshot only. It does not adjust bank balances.</p>
-      </section>
-    </section>
     <section id="bankPanelJoint" class="joint-account-panel" hidden>
       <div class="card bank-tool-card"><div class="bank-tool-heading"><div><h2>ICICI & SBI · Pensioner Joint Accounts</h2><p class="hint">Standalone register only. These entries do not affect your other bank accounts, balances or lending records.</p></div></div>
         <form id="jointEntryForm" class="fields bank-tool-form"><div class="err" hidden></div>
@@ -1365,45 +1345,9 @@ async function bankToolsPage(main) {
   const tabButtons = [...main.querySelectorAll('[data-bank-tab]')];
   const setBankTab = tab => {
     tabButtons.forEach(b=>{const active=b.dataset.bankTab===tab;b.classList.toggle('on',active);b.setAttribute('aria-selected',String(active));});
-    $('#bankPanelTransfers').hidden=tab!=='transfers'; $('#bankPanelReconcile').hidden=tab!=='reconcile'; $('#bankPanelJoint').hidden=tab!=='joint';
+    $('#bankPanelTransfers').hidden=tab!=='transfers'; $('#bankPanelJoint').hidden=tab!=='joint';
   };
   tabButtons.forEach(b=>b.onclick=()=>setBankTab(b.dataset.bankTab));
-  let reconciliation=null;
-  const csvRows=src=>{const out=[];let row=[],v='',q=false;for(let i=0;i<src.length;i++){const c=src[i];if(q){if(c==='"'&&src[i+1]==='"'){v+='"';i++;}else if(c==='"')q=false;else v+=c;}else if(c==='"')q=true;else if(c===','){row.push(v);v='';}else if(c==='\n'||c==='\r'){if(c==='\r'&&src[i+1]==='\n')i++;row.push(v);if(row.some(x=>x.trim()))out.push(row);row=[];v='';}else v+=c;}row.push(v);if(row.some(x=>x.trim()))out.push(row);return out;};
-  const hk=v=>String(v||'').trim().toLowerCase().replace(/[\s_\-]+/g,'');
-  const rd=v=>{const x=String(v||'').trim();if(/^\d{4}-\d{2}-\d{2}$/.test(x))return x;const m=x.match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})$/);return m?m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0'):'';};
-  const pa=v=>{let x=String(v??'').replace(/[₹,\s]/g,'').trim();if(!x)return 0;const neg=/^\(.*\)$/.test(x);x=x.replace(/[()]/g,'');const n=Number(x);return Number.isFinite(n)?Math.round(Math.abs(n)*100)*(neg?-1:1):NaN;};
-  const rm=p=>'₹'+(Math.abs(p)/100).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
-  $('#reconFile').onchange=()=>$('#reconFileName').textContent=$('#reconFile').files[0]?.name||'';
-  $('#reconRun').onclick=safely(async()=>{
-    const file=$('#reconFile').files[0],bank=$('#reconBank').value,start=$('#reconFrom').value,end=$('#reconDate').value,closing=Math.round(Number($('#reconClosing').value)*100);
-    if(!file)throw Error('Choose a bank statement CSV file.');
-    if(!start||!end||start>end||!Number.isFinite(closing)||closing<0)throw Error('Enter a valid statement period and closing balance.');
-    const rows=csvRows(await file.text());if(rows.length<2)throw Error('No statement transaction rows found.');
-    const h=rows[0].map(hk),ix=(...keys)=>h.findIndex(x=>keys.includes(x));
-    const dc=ix('date','transactiondate','valuedate','postingdate'),nc=ix('description','narration','particulars','remarks','details','transactiondetails');
-    const dr=ix('debit','debitamount','withdrawal','withdrawals','dr'),cr=ix('credit','creditamount','deposit','deposits','cr'),ac=ix('amount','transactionamount'),tc=ix('type','transactiontype','drcr');
-    if(dc<0||nc<0||((dr<0||cr<0)&&ac<0))throw Error('CSV needs Date, Description and Debit/Credit or Amount/Type columns.');
-    const stmt=[];for(let i=1;i<rows.length;i++){const r=rows[i],date=rd(r[dc]),description=String(r[nc]||'').trim();if(!date||!description)continue;let amount;
-      if(dr>=0||cr>=0){const d=dr<0?0:pa(r[dr]),c=cr<0?0:pa(r[cr]);if(!Number.isFinite(d)||!Number.isFinite(c))continue;amount=Math.abs(c)-Math.abs(d);}
-      else{const n=pa(r[ac]),type=String(r[tc]||'').toLowerCase();if(!Number.isFinite(n))continue;amount=/debit|withdraw|\bdr\b/.test(type)?-Math.abs(n):/credit|deposit|\bcr\b/.test(type)?Math.abs(n):n;}
-      if(amount&&date>=start&&date<=end)stmt.push({date,description,amount});
-    }
-    if(!stmt.length)throw Error('No valid transactions found within the selected statement period.');
-    const account=accounts.find(a=>String(a.bank_name||'').toUpperCase()===bank.toUpperCase());if(!account)throw Error('No matching LendLedger account found.');
-    const allLed=(account.transactions||[]).filter(t=>t.date<=end).map(t=>({...t,amount:Number(t.amount)})),periodLed=allLed.filter(t=>t.date>=start),used=new Set();
-    const result=stmt.map(x=>{const cand=periodLed.filter((l,i)=>!used.has(i)&&l.date===x.date&&l.amount===x.amount);if(cand.length===1){used.add(periodLed.indexOf(cand[0]));return {...x,status:'Matched',ledger:cand[0]};}return {...x,status:cand.length?'Needs review':'Unmatched',ledger:null};});
-    periodLed.forEach((l,i)=>{if(!used.has(i))result.push({date:l.date,description:'Ledger only · '+String(l.label||l.source||'Transaction'),amount:l.amount,status:'Missing from statement',ledger:l});});
-    const matched=result.filter(x=>x.status==='Matched').length,ledgerBalance=Number(account.baseline_balance||0)+allLed.reduce((sum,x)=>sum+x.amount,0);
-    reconciliation={bank,start,end,closing,ledgerBalance,difference:closing-ledgerBalance,matches:result};
-    $('#reconSummary').innerHTML=[['Statement rows',stmt.length],['Matched',matched],['Needs review',result.length-matched],['Balance difference',rm(closing-ledgerBalance)]].map(x=>'<div class="kpi"><small>'+x[0]+'</small><b>'+x[1]+'</b></div>').join('');
-    $('#reconRows').innerHTML=result.map(x=>'<tr><td><span class="tag '+(x.status==='Matched'?'Current':'warn')+'">'+x.status+'</span></td><td>'+dt(x.date)+'</td><td>'+esc(x.description)+'</td><td class="num">'+(x.amount<0?'-':'')+rm(x.amount)+'</td><td>'+(x.ledger?esc(x.ledger.label||x.ledger.source||'Ledger transaction'):'—')+'</td></tr>').join('');
-    $('#reconResults').hidden=false;$('#reconSave').disabled=false;$('#reconSaveNote').textContent='Matched '+matched+' of '+result.length+' statement and ledger entries. Review unmatched items before posting anything.';
-  });
-  $('#reconSave').onclick=safely(async()=>{if(!reconciliation)throw Error('Compare a statement first.');
-    const saved=await call('bank-reconciliation','POST',{bank_name:reconciliation.bank,date:reconciliation.end,statement_balance:reconciliation.closing/100,note:'CSV reconciliation '+reconciliation.matches.filter(x=>x.status==='Matched').length+'/'+reconciliation.matches.length+' matched'});
-    $('#reconSaveNote').textContent='Snapshot saved. Ledger balance '+rm(saved.ledger_balance)+'; difference '+rm(saved.difference)+'. No transaction or balance records were changed.';$('#reconSave').disabled=true;
-  });
   async function loadJointEntries(){
     const rows=await call('joint-account-entries'), jl=await call('joint-account-summary');
     const banks=['ICICI','SBI'];
