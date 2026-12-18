@@ -95,7 +95,7 @@ document.addEventListener('click', event => {
 
 async function showAuth(signup = false) {
   const cfg = await (await fetch('/api/config')).json();
-  root.innerHTML = `<div class="auth"><form id="auth"><div class="logo"><span class="brand-mark" aria-hidden="true">LL</span><span class="brand-copy">Lend<span>Ledger</span></span><small>PRIVATE LENDING</small></div>
+  root.innerHTML = `<div class="auth"><aside class="auth-hero" aria-hidden="true"><div class="ah-brand"><span class="ah-mark">LL</span><b>LendLedger</b></div><h2>Every rupee lent,<br>tracked to the paisa.</h2><p>A private ledger for lenders who like things exact.</p><ul><li><b>Interest and dues</b> worked out for you, every day</li><li><b>Collections desk</b> with who to call and what to say</li><li><b>Your own data</b> — each account is completely separate</li></ul><div class="ah-foot">Loans · Lending · Savings · Banks</div></aside><form id="auth"><div class="logo"><span class="brand-mark" aria-hidden="true">LL</span><span class="brand-copy">Lend<span>Ledger</span></span><small>PRIVATE LENDING</small></div>
   <p>${signup ? 'Create your private lender account' : 'Sign in to your borrower tracker'}</p><div class="err" hidden></div>
   ${signup ? '<label>Your name<input name="name" required maxlength="100"></label><label>Business name<input name="business" maxlength="100"></label>' : ''}
   <label>Email<input name="email" type="email" required autocomplete="username"></label>
