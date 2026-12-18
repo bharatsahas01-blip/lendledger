@@ -936,7 +936,7 @@ function allocationPage(main) {
     $('#allocation-list').innerHTML = list.length ? '<table><thead><tr>' +
       (isLendTab ? '<th>Name</th><th>Phone</th><th class="num">Lend allocation</th><th class="num">Received</th><th class="num">Pending</th><th>Date</th><th>Bank</th><th>Type</th><th></th>' : '<th>Name</th><th>Phone</th><th class="num">Savings amount</th><th>Date</th><th>Bank</th><th>Investment type</th><th></th>') +
       '</tr></thead><tbody>' + list.map(x => isLendTab
-        ? '<tr><td><b><button type="button" class="allocation-person-pay" data-id="'+x.id+'">'+esc(x.name)+'</button></b></td><td>'+esc(x.phone||'—')+'</td><td class="num">'+rs(x.amount)+'</td><td class="num">'+rs(Number(x.received||0))+'</td><td class="num">'+rs(Number(x.pending||0))+'</td><td>'+dt(x.date)+'</td><td>'+esc(x.bank_name)+'</td><td><span class="tag Current">Lend</span></td><td><button class="btn alt allocation-delete" data-id="'+x.id+'">Delete</button></td></tr>'
+        ? '<tr><td><b><button type="button" class="allocation-person-pay" data-id="'+x.id+'">'+esc(x.name)+'</button></b></td><td>'+esc(x.phone||'—')+'</td><td class="num">'+rs(x.amount)+'</td><td class="num">'+rs(Number(x.received||0))+'</td><td class="num">'+rs(Number(x.pending||0))+'</td><td>'+dt(x.date)+'</td><td>'+esc(x.bank_name)+'</td><td><span class="tag Current">Lend</span></td><td><button class="btn alt allocation-edit" data-id="'+x.id+'">Edit</button> <button class="btn alt allocation-delete" data-id="'+x.id+'">Delete</button></td></tr>'
         : '<tr><td><b>'+esc(x.name)+'</b></td><td>'+esc(x.phone||'—')+'</td><td class="num">'+rs(x.amount)+'</td><td>'+dt(x.date)+'</td><td>'+esc(x.bank_name)+'</td><td><span class="tag SMA-0">'+esc(x.saving_type||'Unspecified')+'</span></td><td><button class="btn alt allocation-edit" data-id="'+x.id+'">Edit</button> <button class="btn alt allocation-delete" data-id="'+x.id+'">Delete</button></td></tr>'
       ).join('') + '</tbody><tfoot><tr><td colspan="'+(isLendTab?2:2)+'">Total</td><td class="num">'+rs(isLendTab?lendAllocated:savingsTotal)+'</td>'+(isLendTab?'<td class="num">'+rs(lendReceived)+'</td><td class="num">'+rs(lendPending)+'</td><td colspan="4"></td>':'<td colspan="4"></td>')+'</tr></tfoot></table>'
       : '<div class="panel-empty">No '+(isLendTab?'active lending':'savings')+' records match your search.</div>';
@@ -944,8 +944,8 @@ function allocationPage(main) {
   $('#allocation-list').addEventListener('click', event => {
     const edit = event.target.closest('.allocation-edit');
     if (!edit) return;
-    const item = savingRows.find(x => Number(x.id) === Number(edit.dataset.id));
-    if (item) allocationForm('Saving', item);
+    const item = rows.find(x => Number(x.id) === Number(edit.dataset.id));
+    if (item) allocationForm(item.money_type === 'Lend' ? 'Lend' : 'Saving', item);
   });
   const tabs = [...main.querySelectorAll('[data-allocation-tab]')];
   tabs.forEach(btn => btn.onclick = () => {
@@ -991,7 +991,7 @@ function allocationForm(defaultType, existing = null) {
   const value = (key, fallback = '') => existing && existing[key] !== undefined ? existing[key] : fallback;
   const selectedBank = value('bank_name', 'SBI');
   const selectedSavingType = value('saving_type', 'RD');
-  const form = modal(editing ? 'Edit savings record' : 'Add money allocation', `<div class="fields">
+  const form = modal(editing ? (defaultType === 'Lend' ? 'Edit lending record' : 'Edit savings record') : 'Add money allocation', `<div class="fields">
     <label>Name *<input name="name" required maxlength="100" value="${esc(value('name'))}"></label>
     <label>Phone<input name="phone" type="tel" maxlength="20" value="${esc(value('phone'))}"></label>
     <label>Amount (₹) *<input name="amount" required type="number" min="0.01" step="0.01" value="${editing ? esc((Number(existing.amount)/100).toFixed(2)) : ''}"></label>
@@ -1001,7 +1001,7 @@ function allocationForm(defaultType, existing = null) {
     <label id="allocation-saving-type-wrap">Investment type *<select name="saving_type">${[['RD','Recurring Deposit (RD)'],['FD','Fixed Deposit (FD)'],['PPF','PPF'],['Gold','Gold'],['Mutual Fund','Mutual Fund'],['Other','Other']].map(([v,n])=>`<option value="${v}" ${v===selectedSavingType?'selected':''}>${n}</option>`).join('')}</select></label>
     <label id="allocation-transaction-type-wrap">Transaction type *<select name="transaction_type"><option value="debit">DR · Debit</option><option value="credit">CR · Credit</option></select></label>
     </div>`, editing ? 'Save changes' : 'Save allocation', async f => {
-      if (editing) await call('money-allocations/' + existing.id, 'PUT', {...f, money_type:'Saving'});
+      if (editing) await call('money-allocations/' + existing.id, 'PUT', {...f, money_type: defaultType === 'Lend' ? 'Lend' : 'Saving'});
       else await call('money-allocations','POST',f);
       dlg.close(); await route();
     });
@@ -1010,6 +1010,7 @@ function allocationForm(defaultType, existing = null) {
   const sync = () => { transactionType.hidden = purpose.value === 'Saving'; savingType.hidden = purpose.value !== 'Saving'; };
   purpose.onchange = sync;
   sync();
+  if (editing && defaultType === 'Lend') { transactionType.hidden = true; savingType.hidden = true; }
 }
 const TX_CATEGORIES = ['Lend','Interest','Principal received','Savings / RD','Salary / Income','Business','Transfer','Cash withdrawal','Bills & Utilities','Rent','Internet','Electricity','Water','Mobile recharge','Groceries','Food & Dining','Zomato / Swiggy','Fuel','Travel','Shopping','Medical','Insurance','EMI / Loan repayment','Education','Entertainment','Subscriptions','Repairs & Maintenance','Taxes','Donation','Other'];
 const today = () => new Date(Date.now() + 5.5 * 36e5).toISOString().slice(0, 10);
@@ -1323,7 +1324,9 @@ async function bankToolsPage(main) {
     const rows=await call('joint-account-entries'), jl=await call('joint-account-summary');
     const banks=['ICICI','SBI'];
     $('#jointAccountSummary').innerHTML=banks.map(bank=>{const j=jl[bank]||{lent:0,received_interest:0,received_principal:0};const list=rows.filter(x=>(x.bank_name||'ICICI')===bank);const credits=list.filter(x=>x.direction==='credit').reduce((sum,x)=>sum+Number(x.amount),0);const debits=list.filter(x=>x.direction==='debit').reduce((sum,x)=>sum+Number(x.amount),0);return '<div class="joint-summary-bank"><h3>'+bank+'</h3><div class="joint-account-summary"><div class="joint-summary-card"><small>Credits</small><b>'+rs(credits)+'</b></div><div class="joint-summary-card"><small>Debits</small><b>'+rs(debits)+'</b></div><div class="joint-summary-card"><small>Net</small><b>'+rs(credits-debits)+'</b></div></div><div class="joint-account-summary"><div class="joint-summary-card"><small>Lent</small><b>'+rs(j.lent)+'</b></div><div class="joint-summary-card"><small>Received</small><b>'+rs(j.received_interest+j.received_principal)+'</b></div><div class="joint-summary-card"><small>Position</small><b>'+rs(credits-debits+j.received_interest+j.received_principal-j.lent)+'</b></div></div><p class="hint">Joint-account loans and repayments · Separate from other balances.</p></div>';}).join('');
-    $('#jointEntryRows').innerHTML=rows.map(x=>'<tr><td>'+esc(x.bank_name||'ICICI')+'</td><td>'+dt(x.date)+'</td><td>'+esc(x.name)+'</td><td><span class="tag '+(x.direction==='credit'?'Current':'')+'">'+(x.direction==='credit'?'Credit':'Debit')+'</span></td><td>'+esc(x.entry_type)+'</td><td class="num">'+rs(x.amount)+'</td><td><button type="button" class="btn alt small" data-joint-delete="'+x.id+'">Delete</button></td></tr>').join('')||'<tr><td colspan="7">No joint account entries yet.</td></tr>';
+    $('#jointEntryRows').innerHTML=rows.map(x=>'<tr><td>'+esc(x.bank_name||'ICICI')+'</td><td>'+dt(x.date)+'</td><td>'+esc(x.name)+'</td><td><span class="tag '+(x.direction==='credit'?'Current':'')+'">'+(x.direction==='credit'?'Credit':'Debit')+'</span></td><td>'+esc(x.entry_type)+'</td><td class="num">'+rs(x.amount)+'</td><td><button type="button" class="btn alt small" data-joint-edit="'+x.id+'">Edit</button> <button type="button" class="btn alt small" data-joint-delete="'+x.id+'">Delete</button></td></tr>').join('')||'<tr><td colspan="7">No joint account entries yet.</td></tr>';
+    main.querySelectorAll('[data-joint-edit]').forEach(btn=>btn.onclick=()=>{const x=rows.find(r=>Number(r.id)===Number(btn.dataset.jointEdit));if(!x)return;const o=(list,cur)=>list.map(v=>'<option '+(v===cur?'selected':'')+'>'+v+'</option>').join('');
+      modal('Edit joint account entry','<div class="fields"><label>Bank<select name="bank_name">'+o(['ICICI','SBI'],x.bank_name||'ICICI')+'</select></label><label>Date<input name="date" type="date" required max="'+today()+'" value="'+esc(x.date)+'"></label><label>Name<input name="name" required maxlength="100" value="'+esc(x.name)+'"></label><label>Debit / Credit<select name="direction"><option value="credit" '+(x.direction==='credit'?'selected':'')+'>Credit</option><option value="debit" '+(x.direction==='debit'?'selected':'')+'>Debit</option></select></label><label>Type<select name="entry_type">'+o(['EMI','Interest','Principal'],x.entry_type)+'</select></label><label>Amount (₹)<input name="amount" type="number" min="0.01" step="0.01" required value="'+(Number(x.amount)/100).toFixed(2)+'"></label></div>','Save changes',async f=>{await call('joint-account-entries/'+x.id,'PUT',f);dlg.close();toast('Joint account entry updated');await loadJointEntries();});});
     main.querySelectorAll('[data-joint-delete]').forEach(btn=>btn.onclick=async()=>{if(!confirm('Delete this joint account entry?'))return;await call('joint-account-entries/'+btn.dataset.jointDelete,'DELETE');toast('Joint account entry deleted');await loadJointEntries();});
     $('#jointCsv').onclick=()=>{const csv=[['Bank','Date','Name','Debit/Credit','Type','Amount'],...rows.map(x=>[x.bank_name||'ICICI',x.date,x.name,x.direction,x.entry_type,(Number(x.amount)/100).toFixed(2)])].map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\\n');const blob=new Blob([csv],{type:'text/csv;charset=utf-8'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='pensioner-joint-accounts.csv';a.click();URL.revokeObjectURL(a.href);};
   }
