@@ -23,6 +23,9 @@ const monthlyRateEquivalent = l => l.period === 'year' ? l.roi / 12 : l.period =
 const monthlyInterestEstimate = l => Math.round(l.principal * monthlyRateEquivalent(l) / 100);
 const LATE = {Current: 'On time', 'SMA-0': '1–30 days late', 'SMA-1': '31–60 days late', 'SMA-2': '61–90 days late', NPA: '90+ days late', Closed: 'Closed'};
 const tag = l => `<span class="tag ${l.bucket}">${LATE[l.bucket]}</span>`;
+// Interest billed today and still unpaid is not "late" yet, so the engine moves next_date to the next cycle.
+// For reminders/bell/lists, show it as due today (display only; no stored value or calculation changes).
+const markDueToday = d => { if (d && Array.isArray(d.loans)) d.loans.forEach(l => { if (l.status !== 'Closed' && Number(l.overdue_amount || 0) <= 0 && Number(l.interest_due || 0) > 0 && d.today && l.next_date !== d.today) { l.next_date = d.today; l.next_amount = Number(l.interest_due); } }); return d; };
 const followupAlerts = (loans = [], today = '') => {
   if (!today) return [];
   const dayMs = 86400000, base = Date.parse(today + 'T00:00:00Z');
@@ -284,7 +287,7 @@ const route = safely(async () => {
   });
   $('#out').onclick = safely(async () => { await call('logout', 'POST'); me = data = null; filter.q = filter.status = ''; await showAuth(); });
   const main = $('main');
-  data = await call('dashboard');
+  data = markDueToday(await call('dashboard'));
   data.allocations = await call('money-allocations');
   if (current === 'lending') data.allocationPayments = await call('money-allocation-payments');
   const alerts = followupAlerts(data.loans, data.today);
@@ -1599,7 +1602,7 @@ async function eodPage(main) {
   const tick = async () => {
     if (!alive()) return stop(); if (document.hidden) return;
     try {
-      const [d, al, ov, tx] = await Promise.all([call('dashboard'), call('money-allocations'), call('finance-overview'), call('daily-transactions')]);
+      const [d, al, ov, tx] = await Promise.all([call('dashboard').then(markDueToday), call('money-allocations'), call('finance-overview'), call('daily-transactions')]);
       const sig = JSON.stringify([d.loans, al, ov.accounts, ov.interestPayments, tx.length]);
       if (sig === signature) return;
       signature = sig; data = d; data.allocations = al; overview = ov; allTx = tx; recompute(); hideTip(); renderAccounts(); renderInsights();
