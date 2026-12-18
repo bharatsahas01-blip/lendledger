@@ -156,26 +156,39 @@ const route = safely(async () => {
   const pageKey = current === 'loan' ? 'borrowers' : current;
   const curGroup = groups.find(([, ks]) => ks.includes(pageKey)) || groups[0];
   const iconKey = g => g[0] === 'Account' ? 'account' : g[1][0];
-  root.innerHTML = `<a class="skip-link" href="#main" onclick="event.preventDefault();document.getElementById('main').focus()">Skip to content</a><header class="bank-sidebar sfdc-global-header">
+  root.innerHTML = `<a class="skip-link" href="#main" onclick="event.preventDefault();document.getElementById('main').focus()">Skip to content</a>
+  <div class="ll-acme-topbar">
     <button type="button" class="mobile-menu-toggle" id="mobileNavToggle" aria-label="Open navigation" aria-expanded="false">☰</button>
-    <div class="sfdc-header-right"><span class="sfdc-context">LOAN LEDGER WORKSPACE</span><button type="button" class="appearance-toggle" id="refreshData" aria-label="Refresh all data" title="Refresh all data"><span aria-hidden="true">↻</span></button><button type="button" class="notification-bell" id="notificationBell" aria-label="Follow-up notifications" title="Follow-up notifications"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg><span class="notification-count" id="notificationCount" hidden>0</span></button><button type="button" class="appearance-toggle" id="appearanceToggle" aria-label="Switch to dark appearance" title="Switch to dark appearance"><span aria-hidden="true">${currentTheme === 'dark' ? '☀' : '☾'}</span></button><button class="sfdc-signout" id="out" title="Sign out" aria-label="Sign out">⇥</button></div>
+    <a class="ll-acme-brand" href="#overview" aria-label="LendLedger dashboard"><span class="ll-acme-brand-mark">LL</span><span>LendLedger</span></a>
+    <label class="ll-acme-global-search" for="crm-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg><input id="crm-search" type="search" placeholder="Search your workspace — borrowers, loans, accounts" value="${esc(filter.q)}" autocomplete="off"></label>
+    <div class="ll-acme-top-actions">
+      <button type="button" class="ll-acme-icon-button" id="refreshData" aria-label="Refresh all data" title="Refresh">↻</button>
+      <button type="button" class="notification-bell ll-acme-icon-button" id="notificationBell" aria-label="Follow-up notifications" title="Notifications"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg><span class="notification-count" id="notificationCount" hidden>0</span></button>
+      <button type="button" class="ll-acme-icon-button" id="appearanceToggle" aria-label="Switch appearance" title="Appearance">${currentTheme === 'dark' ? '☀' : '☾'}</button>
+      <button class="ll-acme-user-avatar" id="out" title="Sign out" aria-label="Sign out">${esc((me.name || me.business || 'L').slice(0,1).toUpperCase())}</button>
+    </div>
     <div class="notification-panel" id="notificationPanel" hidden><div class="notification-panel-head"><b>Follow-up alerts</b><a href="#follow-ups">View all</a></div><div id="notificationItems"><p class="panel-empty">Loading reminders…</p></div></div>
-  </header>
-  <div class="sfdc-nav-bar" id="appNav">
-    <button type="button" class="menu-btn" id="menuBtn" aria-haspopup="dialog" aria-controls="navDrawer" aria-expanded="false"><span class="menu-lines" aria-hidden="true"></span><span>Menu</span></button>
-    <a class="loanledger-side-brand" href="#overview" aria-label="Loan Ledger home"><span class="loanledger-logo-mark" aria-hidden="true"><svg viewBox="0 0 40 40"><path d="M7 16.5 20 7l13 9.5v15a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2z"/><path d="M14 33V21h12v12M12 16h16M17 16v-4h6v4"/></svg></span><span><b>LOAN LEDGER</b><small>LENDING MANAGEMENT</small></span></a>
-    <label class="sfdc-global-search loanledger-side-search" for="crm-search"><span class="loanledger-search-title">FIND A BORROWER</span><span class="loanledger-search-input"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg><input id="crm-search" type="search" placeholder="Name, phone or loan ID" value="${esc(filter.q)}" autocomplete="off"></span></label>
-    <div class="ws-name">${esc(me.business || me.name || "Workspace")}</div><nav class="sfdc-nav bank-nav">${groups.map(g => `<a href="#${g[1][0]}" class="${g === curGroup ? 'on' : ''}" aria-current="${g === curGroup ? 'page' : 'false'}"><span class="nav-icon">${navIcon(iconKey(g))}</span><span class="nav-label">${g[0]}</span></a>`).join('')}</nav>
-    <a class="loanledger-account-link" href="#account"><span class="loanledger-account-avatar">${esc((me.name || me.business || 'L').slice(0,1).toUpperCase())}</span><span class="loanledger-account-copy"><b>${esc(me.name || me.business)}</b><small>Account & settings</small></span><span class="loanledger-account-chevron">›</span></a>
-    <button type="button" class="sfdc-nav-meta" id="sidebarToggle" aria-label="Collapse sidebar" title="Collapse sidebar"><span class="sidebar-toggle-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M15 18l-6-6 6-6"/></svg></span><span class="sidebar-toggle-text">Collapse menu</span></button>
   </div>
-  <div class="crumbs" id="crumbs" ${current === 'overview' ? 'hidden' : ''}><a href="#overview" class="crumb-back" aria-label="Back to Home" title="Back to Home">←</a><a href="#overview" class="crumb-home">Home</a><span class="crumb-sep">›</span><b>${esc((navItems.find(([k]) => k === current || (k === 'borrowers' && current === 'loan')) || ['', 'Page'])[1])}</b></div>
-  ${curGroup[1].length > 1 ? `<nav class="subnav" aria-label="${curGroup[0]} pages">${curGroup[1].map(k => `<a href="#${k}" class="${k === pageKey ? 'on' : ''}" aria-current="${k === pageKey ? 'page' : 'false'}">${pageName[k] || k}</a>`).join('')}</nav>` : ''}
+  <div class="ll-acme-app-frame">
+    <aside class="ll-acme-sidebar" id="appNav">
+      <div class="ll-acme-workspace-name"><span class="ll-acme-workspace-dot"></span><span>${esc(me.business || me.name || "My workspace")}</span></div>
+      <nav class="sfdc-nav bank-nav ll-acme-side-nav" aria-label="Main navigation">${groups.map(g => `<a href="#${g[1][0]}" class="${g === curGroup ? 'on' : ''}" aria-current="${g === curGroup ? 'page' : 'false'}"><span class="nav-icon">${navIcon(iconKey(g))}</span><span class="nav-label">${g[0]}</span></a>`).join('')}</nav>
+      <div class="ll-acme-sidebar-bottom">
+        <a class="loanledger-account-link" href="#account"><span class="loanledger-account-avatar">${esc((me.name || me.business || 'L').slice(0,1).toUpperCase())}</span><span class="loanledger-account-copy"><b>${esc(me.name || me.business)}</b><small>Account & settings</small></span><span class="loanledger-account-chevron">›</span></a>
+        <button type="button" class="sfdc-nav-meta" id="sidebarToggle" aria-label="Collapse sidebar" title="Collapse sidebar"><span class="sidebar-toggle-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M15 18l-6-6 6-6"/></svg></span><span class="sidebar-toggle-text">Collapse menu</span></button>
+      </div>
+    </aside>
+    <section class="ll-acme-workspace">
+      <div class="crumbs" id="crumbs" ${current === 'overview' ? 'hidden' : ''}><a href="#overview" class="crumb-back" aria-label="Back to Home" title="Back to Home">←</a><a href="#overview" class="crumb-home">Home</a><span class="crumb-sep">›</span><b>${esc((navItems.find(([k]) => k === current || (k === 'borrowers' && current === 'loan')) || ['', 'Page'])[1])}</b></div>
+      ${curGroup[1].length > 1 ? `<nav class="subnav" aria-label="${curGroup[0]} pages">${curGroup[1].map(k => `<a href="#${k}" class="${k === pageKey ? 'on' : ''}" aria-current="${k === pageKey ? 'page' : 'false'}">${pageName[k] || k}</a>`).join('')}</nav>` : ''}
+      <main id="main" tabindex="-1"></main>
+    </section>
+  </div>
   <div class="drawer-backdrop" id="drawerBack" hidden></div>
   <aside class="nav-drawer" id="navDrawer" role="dialog" aria-modal="true" aria-label="Main menu" aria-hidden="true">
     <div class="drawer-head"><b>Menu</b><button type="button" class="drawer-close" id="drawerClose" aria-label="Close menu">✕</button></div>
     ${(limited ? [['', [['overview', 'Dashboard'], ['borrowers', 'Loans'], ['people', 'People'], ['eod', 'Accounts'], ['follow-ups', 'Reminders'], ['activity', 'Activity log']]], ['You', [['account', 'Profile & security']]]] : [['', [['overview', 'Dashboard']]], ['Money', [['eod', 'Accounts'], ['statements', 'Statements'], ['bank-tools', 'Bank tools']]], ['Lending', [['collections', 'Collections'], ['borrowers', 'Loans'], ['lending', 'Lending'], ['follow-ups', 'Reminders']]], ['Tools', [['activity', 'Activity log']]], ['You', [['account', 'Profile & security']]]]).map(([h, items]) => (h ? '<h4>' + h + '</h4>' : '') + items.map(([k, n]) => '<a href="#' + k + '" class="' + (k === current || (k === 'borrowers' && current === 'loan') ? 'on' : '') + '"><span class="nav-icon">' + navIcon(k) + '</span>' + n + '</a>').join('')).join('')}
-  </aside><main id="main" tabindex="-1"></main>`;
+  </aside>`;
   root.classList.toggle('has-subnav', curGroup[1].length > 1);
   const drawer = $('#navDrawer'), backdrop = $('#drawerBack'), menuBtn = $('#menuBtn');
   const setDrawer = open => { drawer.classList.toggle('open', open); backdrop.hidden = !open; drawer.setAttribute('aria-hidden', String(!open)); menuBtn.setAttribute('aria-expanded', String(open)); if (open) $('#drawerClose').focus(); };
