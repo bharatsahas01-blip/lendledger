@@ -3011,3 +3011,51 @@ html body main>.glance{margin:0 0 10px!important}
   html body .kpis,html body .bank-metrics{gap:8px!important}
   html body .bk-quick .act small{display:none!important}
 }
+
+/* ===== Executive bank-tool look: flat, data-first, ledger style ===== */
+html body{--ex-line:#d5dde8;--ex-head:#eaf0f7;font-feature-settings:"tnum" 1,"lnum" 1}
+html body :is(.card,.kpi,.metric-card,.hero-mini,.bk-quick .act,.acct-card,.tb-tile,.person-panel,.followup-row,.alert-row){border-radius:4px!important;box-shadow:none!important}
+html body :is(.card,.kpi,.metric-card,.hero-mini){border:1px solid var(--ex-line)!important}
+html body :is(.btn,button.btn,input,select,textarea){border-radius:4px!important}
+html body .tag,html body .pill,html body .glance>*{border-radius:3px!important}
+/* page title bar: slim strip, uppercase label feel */
+html body main>.bar:first-child,html body main>.bank-page-head:first-child,html body main>.page-head:first-child,html body main>.dash-head:first-child{border-radius:4px!important;border:1px solid var(--ex-line)!important;border-left:4px solid #004c8f!important;background:#fff!important;box-shadow:none!important;padding:8px 14px!important}
+html body main>.bar:first-child h1,html body .dash-head h1{font-size:17px!important;font-weight:700!important;letter-spacing:.01em;text-transform:none}
+/* KPI strip: flat, label on top, number below, accent only on the left */
+html body :is(.kpi,.metric-card,.hero-mini){border-top:1px solid var(--ex-line)!important;border-left:3px solid #004c8f!important;background:#fff!important;padding:8px 12px!important}
+html body :is(.kpi,.metric-card,.hero-mini)>:first-child{text-transform:uppercase;letter-spacing:.06em;font-size:10.5px!important;color:#5a6b82!important;font-weight:650}
+html body :is(.kpi,.metric-card,.hero-mini) b{font-size:19px!important;font-weight:700!important;color:#0c2a4d!important;font-variant-numeric:tabular-nums}
+html body .kpis>:nth-child(4n+4){border-left-color:#ed1c24!important}
+html body .kpis>:nth-child(4n+3){border-left-color:#0a8f4e!important}
+/* hero balance: flat navy panel */
+html body .balance-hero-main{border-radius:4px!important;background:#00396e!important;padding:12px 18px!important;box-shadow:none!important}
+html body .balance-hero-main::after,html body .balance-hero-main::before{display:none!important}
+html body .balance-hero-main :is(b,.big){font-size:clamp(26px,2.6vw,32px)!important}
+/* quick links: single toolbar strip instead of big tiles */
+html body .bk-quick{display:flex!important;flex-wrap:wrap;gap:6px!important;padding:6px!important;background:#fff;border:1px solid var(--ex-line);border-radius:4px;margin:0 0 10px!important}
+html body .bk-quick .act,html body .bk-quick .act:first-child{flex:1 1 150px;flex-direction:row!important;justify-content:flex-start;align-items:center;gap:8px!important;padding:6px 10px!important;min-height:0!important;background:#f4f7fb!important;border:1px solid var(--ex-line)!important;text-align:left}
+html body .bk-quick .act span,html body .bk-quick .act:first-child span{width:26px!important;height:26px!important;border-radius:4px!important;flex:0 0 auto}
+html body .bk-quick .act b{font-size:13px!important;display:block}
+html body .bk-quick .act small{font-size:10.5px!important;display:block;color:#5a6b82!important}
+html body .bk-quick .act>*:not(span){text-align:left}
+html body .bk-quick .act:hover{background:#e6eef8!important;border-color:#004c8f!important}
+/* lists: ledger rows */
+html body :is(.followup-row,.account-row,.late-row,.collect-row){border-radius:0!important;border:0!important;border-bottom:1px solid #e6ecf3!important;padding:7px 4px!important}
+html body .section-title h2,html body .card>h2,html body .card>.section-title h2{font-size:12.5px!important;text-transform:uppercase;letter-spacing:.07em;color:#0c2a4d}
+/* tables: strong header, zebra, thin lines, numeric alignment */
+html body table{border:1px solid var(--ex-line)!important;border-radius:4px!important;overflow:hidden;font-variant-numeric:tabular-nums}
+html body table thead th{background:#dfe8f3!important;color:#0c2a4d!important;font-size:11px!important;letter-spacing:.07em;border-bottom:2px solid #004c8f!important}
+html body table tbody tr:nth-child(even){background:#f6f9fc}
+html body table tbody tr:hover{background:#e8f0fa!important}
+html body table td{border-bottom:1px solid #e6ecf3!important;font-size:13px}
+html body .num{font-variant-numeric:tabular-nums}
+/* tabs / sub navigation: flat underline style */
+html body .subnav a,html body .subnav button{border-radius:0!important;background:transparent!important;box-shadow:none!important;color:#3a4d66!important;border-bottom:3px solid transparent!important;padding:12px 16px!important}
+html body .subnav a.active,html body .subnav a[aria-current=page],html body .subnav .on,html body .subnav [aria-selected=true]{color:#004c8f!important;border-bottom-color:#ed1c24!important;font-weight:700}
+html body .subnav{background:#fff!important;border-bottom:1px solid var(--ex-line)!important}
+html body [id=tabs] button,html body .interest-tabs button{border-radius:3px!important}
+/* account cards: flat navy strips */
+html body .acct-side .acct-card{border-radius:4px!important}
+html body .search-dd,html body dialog{border-radius:6px!important}
+html body :is(.kpi,.metric-card,.hero-mini,.card,.bank-panel,.quick-actions a,.quick-actions button,.quick-actions .act,.eod-total-kpi,.joint-summary-card,.pay-facts>*,.glance>*):not(#x):not(#y){border-radius:4px!important}
+html body .quick-actions :is(a,button):not(#x){border-radius:4px!important;background:#f4f7fb!important}
