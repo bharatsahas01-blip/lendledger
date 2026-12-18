@@ -1710,7 +1710,7 @@ async function account(main) {
   const security = enabled => enabled ? `<h2>Two-step verification</h2><p class="good">Authenticator app is enabled.</p><p>Sign-in now requires your password and a current 6-digit authenticator code.</p><form id="disable2fa" class="fields" style="grid-template-columns:1fr"><div class="err" hidden></div><label>Current password<input name="password" type="password" autocomplete="current-password" required></label><label>Authenticator code<input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></label><button class="btn danger">Turn off two-step verification</button></form>` : `<h2>Two-step verification</h2><p>Add an authenticator app such as Google Authenticator or Microsoft Authenticator. You will enter a 6-digit code after your password when signing in.</p><button class="btn" id="setup2fa">Set up authenticator</button><div id="setupDetails"></div>`;
   main.innerHTML = `<div class="grid2"><div class="card"><h2>Change password</h2><form id="pw" class="fields" style="grid-template-columns:1fr"><div class="err" hidden></div><label>Current password<input type="password" name="old" required></label><label>New password<input type="password" name="new" minlength="8" required></label><button class="btn">Update password</button></form></div>
   <div class="card" id="security">${security(status.enabled)}</div>
-  <div class="card"><h2>Your data</h2><p>Download all your loans, or remove the sample records.</p><p style="margin-top:12px"><a class="btn alt" href="/api/export.csv">Export CSV</a> <button class="btn alt" id="settingsPdf">Export PDF</button> <button class="btn danger" id="rm">Remove sample data</button></p></div></div>`;
+  <div class="card"><h2>Your data</h2><p>Download all your loans, or a complete backup of everything in your ledger (loans, payments, lending, savings, joint entries, transactions and activity), or remove the sample records.</p><p style="margin-top:12px"><a class="btn alt" href="/api/export.csv">Export CSV</a> <button class="btn alt" id="settingsPdf">Export PDF</button> <button class="btn" id="fullBackup">Download full backup</button> <button class="btn danger" id="rm">Remove sample data</button></p></div></div>`;
   $('#settingsPdf').onclick = safely(async () => {
     const reportData = await call('dashboard');
     const loans = reportData.loans || [];
@@ -1751,6 +1751,21 @@ fetch('/api/me').then(r => r.ok ? start() : showAuth());
   };
   new MutationObserver(() => { if (!queued) { queued = true; requestAnimationFrame(label); } }).observe(document.body, {childList: true, subtree: true});
 })();
+
+// Full ledger backup: read-only download of everything the signed-in user can see. Changes nothing.
+document.addEventListener('click', async e => {
+  const btn = e.target.closest && e.target.closest('#fullBackup'); if (!btn) return;
+  btn.disabled = true; const old = btn.textContent; btn.textContent = 'Preparing…';
+  try {
+    const grab = async path => { try { return await call(path); } catch { return null; } };
+    const [dash, allocations, allocPayments, joint, daily, activity] = await Promise.all(['dashboard', 'money-allocations', 'money-allocation-payments', 'joint-account-entries', 'daily-transactions', 'activity'].map(grab));
+    const backup = { app: 'LendLedger', exported_at: new Date().toISOString(), note: 'Amounts are in paise (100 paise = ₹1).', loans: dash && dash.loans, money_allocations: allocations, money_allocation_payments: allocPayments, joint_account_entries: joint, daily_transactions: daily, activity_log: activity };
+    const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'LendLedger-backup-' + today() + '.json'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    toast('Backup downloaded ✓');
+  } catch (err) { toast('Could not prepare the backup. Please try again.'); }
+  btn.disabled = false; btn.textContent = old;
+});
 
 // Name suggestions: while typing a name, offer names already used (loans, lending, savings). New names can still be typed freely.
 document.addEventListener('focusin', e => {
