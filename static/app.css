@@ -3226,3 +3226,94 @@ html body main .pf-dashboard-header .pf-status-strip,html body main .pf-dashboar
 @media (max-width:700px){.st-grid{grid-template-columns:1fr}.st-metrics{gap:18px}.st-home .st-h h2{font-size:21px}}
 body.mask-money :is(.st-num){filter:blur(9px);user-select:none}
 .st-row small{color:var(--st-mut)}
+/* ===== LendLedger final design system (loaded last) — presentation only ===== */
+:root{--f-bg:#f3f6fb;--f-card:#fff;--f-ink:#0f1b33;--f-mut:#6b7a90;--f-line:#e6ebf3;--f-blue:#2563eb;--f-blue2:#1d4ed8;--f-soft:#eef3ff;--f-green:#0e9f6e;--f-orange:#f08a00;--f-purple:#8b5cf6;--f-red:#e0245e;--f-r:16px;--f-sh:0 6px 20px #1e3c7814,0 1px 3px #1e3c780d}
+html body{background:var(--f-bg)!important;color:var(--f-ink)!important}
+html body main:not(#x):not(#y){background:transparent!important}
+/* ---- sidebar ---- */
+@media (min-width:1100px){
+  html body #appNav.sfdc-nav-bar:not(#x):not(#y){background:#fff!important;border-right:1px solid var(--f-line)!important}
+  html body #appNav .sfdc-nav a:not(#x){border-radius:12px!important;color:#46546b!important;font-weight:600}
+  html body #appNav .sfdc-nav a:hover:not(#x){background:var(--f-soft)!important;color:var(--f-blue2)!important}
+  html body #appNav .sfdc-nav a.on:not(#x){background:var(--f-blue)!important;color:#fff!important;box-shadow:0 8px 18px #2563eb44!important}
+  html body #appNav .loanledger-search-input:not(#x){background:var(--f-bg)!important;border:1px solid var(--f-line)!important;border-radius:12px!important}
+  html body header.bank-sidebar.sfdc-global-header:not(#x):not(#y){background:#ffffffd9!important;backdrop-filter:blur(8px);border-bottom:1px solid var(--f-line)!important}
+  html body .subnav:not(#x):not(#y){background:#fff!important;border-bottom:1px solid var(--f-line)!important}
+}
+html body .subnav a[aria-current=page]:not(#x){color:var(--f-blue2)!important;border-bottom:3px solid var(--f-blue)!important}
+html body .subnav a:not(#x){color:var(--f-mut)!important}
+/* ---- headings ---- */
+html body main h1:not(#x){color:var(--f-ink)!important;font-weight:800!important;letter-spacing:-.02em}
+html body .ll-acme-page-heading:not(#x){display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap;margin:6px 0 16px}
+html body .ll-acme-kicker{color:var(--f-mut)!important;font-size:12px;letter-spacing:.12em;font-weight:700}
+html body .ll-acme-page-heading h1{font-size:30px!important;margin:2px 0 4px!important;color:var(--f-ink)!important}
+html body .ll-acme-page-heading p{color:var(--f-mut)!important;font-size:14px;margin:0}
+html body .ll-acme-page-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+html body .ll-acme-page-actions .bank-head-actions{display:flex;gap:8px;flex-wrap:wrap}
+/* ---- cards ---- */
+html body :is(.card,.bank-panel,.st-card,.person-panel,.interest-collection-widget,.kpi,.metric-card):not(#x):not(#y){background:var(--f-card)!important;border:1px solid var(--f-line)!important;border-radius:var(--f-r)!important;box-shadow:var(--f-sh)!important}
+html body .st-card{padding:18px 20px!important}
+html body .st-insight:not(#x){background:linear-gradient(160deg,#eef3ff,#f7f1ff)!important}
+/* ---- Home: KPI cards with accent + icon tile ---- */
+html body .st-home{margin:0 0 22px}
+html body .st-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin:0 0 22px}
+html body .st-kpi{position:relative;background:#fff;border:1px solid var(--f-line);border-radius:var(--f-r);box-shadow:var(--f-sh);padding:18px 20px 16px;overflow:hidden;display:grid;gap:2px}
+html body .st-kpi::before{content:"";position:absolute;left:0;right:0;top:0;height:4px;background:var(--acc)}
+html body .st-kpi.g{--acc:linear-gradient(90deg,#34d399,#0e9f6e)}html body .st-kpi.b{--acc:linear-gradient(90deg,#60a5fa,#2563eb)}html body .st-kpi.o{--acc:linear-gradient(90deg,#fbbf24,#f08a00)}html body .st-kpi.p{--acc:linear-gradient(90deg,#a78bfa,#8b5cf6)}
+html body .st-ico{position:absolute;right:16px;top:16px;width:42px;height:42px;border-radius:12px;display:grid;place-items:center;color:#fff;font-weight:800;font-size:18px;background:var(--acc)}
+html body .st-kl{color:var(--f-mut);font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;padding-right:52px}
+html body .st-kpi .st-num{font-size:30px;font-weight:800;letter-spacing:-.02em;margin:6px 0 2px}
+html body .st-kpi small{color:var(--f-mut);font-size:12.5px}
+html body .st-home .st-h h2{font-size:20px}
+html body .st-home .st-today{background:#fff;border:1px solid var(--f-line);border-radius:var(--f-r);box-shadow:var(--f-sh);padding:20px 22px}
+html body .st-btn:not(#x){border-radius:12px!important;background:#fff!important;color:var(--f-ink)!important;border:1px solid var(--f-line)!important}
+html body .st-link,html body .st-foot a{color:var(--f-blue2)!important}
+html body .st-line{stroke:var(--f-blue)}
+html body .st-bar i{background:var(--f-blue)}
+/* hide ChatGPT's duplicate blocks now covered by the new Home */
+html body :is(.ll-acme-metric-strip,.ll-acme-quick-panel,.ll-acme-attention,.ll-acme-dashboard-side .bank-lower-grid):not(#x){display:none!important}
+html body .ll-acme-dashboard-content{display:block!important}
+html body .ll-acme-dashboard-primary{width:100%}
+html body .ll-acme-dashboard-side:not(:has(*)){display:none}
+html body .ll-acme-dashboard-side{margin:0 0 14px}
+/* ---- buttons ---- */
+html body .btn:not(.alt):not(.danger):not(.small):not(#x),html body button.btn:not(.alt):not(.danger):not(#x){background:linear-gradient(180deg,#3b82f6,#2563eb)!important;color:#fff!important;border:1px solid #1d4ed8!important;border-radius:12px!important;box-shadow:0 6px 14px #2563eb33!important;font-weight:650}
+html body .btn.alt:not(#x){background:#fff!important;color:var(--f-ink)!important;border:1px solid var(--f-line)!important;border-radius:12px!important;box-shadow:0 1px 2px #1e3c780d!important}
+html body .btn.alt:hover:not(#x){border-color:var(--f-blue)!important;color:var(--f-blue2)!important}
+html body .btn.danger:not(#x){border-radius:12px!important}
+html body .btn.small{border-radius:10px!important}
+/* ---- forms / modals ---- */
+html body input:not([type=checkbox]):not([type=radio]):not(#x),html body select:not(#x),html body textarea:not(#x){border:1px solid #d8e0ec!important;border-radius:12px!important;background:#fff!important;color:var(--f-ink)!important}
+html body input:focus:not(#x),html body select:focus:not(#x),html body textarea:focus:not(#x){border-color:var(--f-blue)!important;box-shadow:0 0 0 4px #2563eb1f!important;outline:0}
+html body dialog:not(#x),html body .modal:not(#x){border-radius:20px!important;border:0!important;box-shadow:0 30px 80px #0f1b3340!important}
+html body dialog::backdrop{background:#0f1b3366;backdrop-filter:blur(3px)}
+html body dialog h2,html body dialog h3{color:var(--f-ink)!important}
+html body label:not(#x){color:#3d4b63}
+html body details.more-fields:not(#x){border:1px dashed #cfd8e6;border-radius:14px;background:#fafcff}
+/* ---- tables ---- */
+html body table:not(#x){background:#fff;border:1px solid var(--f-line)!important;border-radius:14px!important;overflow:hidden;box-shadow:var(--f-sh)}
+html body table thead th:not(#x){background:#f6f8fc!important;color:#52627a!important;font-size:11.5px!important;font-weight:700!important;letter-spacing:.06em;text-transform:uppercase;border-bottom:1px solid var(--f-line)!important}
+html body table tbody tr:not(#x):hover{background:#f5f8ff!important}
+html body table td:not(#x){border-bottom:1px solid #eef2f8!important}
+html body table a:not(.btn):not(#x){color:var(--f-blue2)!important;font-weight:600}
+html body .table.scroll,html body .table-wrap{border-radius:14px}
+/* ---- pills / toggles ---- */
+html body .tag:not(#x){border-radius:999px!important;font-weight:700;padding:3px 10px}
+html body :is(.tabs button,[id=tabs] button,.interest-tabs button,.seg button):not(#x){border-radius:999px!important}
+html body :is(.tabs button.on,.tabs .on,#tabs .on,.seg .on,.interest-tabs .on):not(#x){background:var(--f-blue)!important;color:#fff!important}
+html body .bk-alert:not(#x){border-radius:14px!important;background:#fff4f6!important;border:1px solid #ffd3dd!important}
+html body .acct-side .acct-card:not(#x){border-radius:16px!important}
+html body .search-dd:not(#x){border-radius:14px!important;box-shadow:var(--f-sh)!important}
+/* ---- responsive ---- */
+@media (max-width:1100px){html body .st-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:560px){html body .st-kpis{grid-template-columns:1fr 1fr;gap:10px}html body .st-kpi{padding:14px}html body .st-kpi .st-num{font-size:22px}html body .st-ico{width:32px;height:32px;right:10px;top:10px;font-size:14px}html body .st-kl{font-size:10.5px;padding-right:38px}html body .ll-acme-page-heading h1{font-size:24px!important}}
+body.mask-money .st-kpi .st-num{filter:blur(9px)}
+html body #appNav .loanledger-search-input input:not(#x):not(#y){border:0!important;box-shadow:none!important;background:transparent!important;border-radius:0!important}
+html body .st-today .st-h,html body #stNew{display:none!important}
+html body .st-home>.st-h:first-of-type{display:none}
+@media (max-width:700px){
+  html body .ll-acme-page-actions{width:100%}
+  html body .ll-acme-page-actions .bank-head-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%}
+  html body .ll-acme-page-actions .bank-head-actions .btn{min-height:40px;font-size:13px;padding:0 8px}
+  html body .ll-acme-page-actions .bank-head-actions .btn:last-child{grid-column:1/-1}
+}
