@@ -190,7 +190,7 @@ const route = safely(async () => {
     ${(limited ? [['', [['overview', 'Dashboard'], ['borrowers', 'Loans'], ['people', 'People'], ['eod', 'Accounts'], ['follow-ups', 'Reminders'], ['activity', 'Activity log']]], ['You', [['account', 'Profile & security']]]] : [['', [['overview', 'Dashboard']]], ['Money', [['eod', 'Accounts'], ['statements', 'Statements'], ['bank-tools', 'Bank tools']]], ['Lending', [['collections', 'Collections'], ['borrowers', 'Loans'], ['lending', 'Lending'], ['follow-ups', 'Reminders']]], ['Tools', [['activity', 'Activity log']]], ['You', [['account', 'Profile & security']]]]).map(([h, items]) => (h ? '<h4>' + h + '</h4>' : '') + items.map(([k, n]) => '<a href="#' + k + '" class="' + (k === current || (k === 'borrowers' && current === 'loan') ? 'on' : '') + '"><span class="nav-icon">' + navIcon(k) + '</span>' + n + '</a>').join('')).join('')}
   </aside>`;
   root.classList.toggle('has-subnav', curGroup[1].length > 1);
-  const drawer = $('#navDrawer'), backdrop = $('#drawerBack'), menuBtn = $('#menuBtn');
+  const drawer = $('#navDrawer'), backdrop = $('#drawerBack'), menuBtn = $('#mobileNavToggle');
   const setDrawer = open => { drawer.classList.toggle('open', open); backdrop.hidden = !open; drawer.setAttribute('aria-hidden', String(!open)); menuBtn.setAttribute('aria-expanded', String(open)); if (open) $('#drawerClose').focus(); };
   menuBtn.onclick = () => setDrawer(!drawer.classList.contains('open'));
   $('#drawerClose').onclick = backdrop.onclick = () => setDrawer(false);
