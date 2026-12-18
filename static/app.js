@@ -667,6 +667,36 @@ function overview(main) {
     let saved = false; try { saved = localStorage.getItem('ll-mask') === '1'; } catch (e) {}
     apply(saved); eye.onclick = () => { const on = !document.body.classList.contains('mask-money'); apply(on); try { localStorage.setItem('ll-mask', on ? '1' : '0'); } catch (e) {} }; }
   main.querySelectorAll('[data-act=loan]').forEach(b => b.onclick = () => loanForm());
+
+  // Home v6 (clean "Today / Your overview" layout). Display only: reads the same totals/loans already loaded; the older blocks stay in the page for their handlers.
+  { const head = main.querySelector('.dash-head'); if (head) {
+    const COL = ['#8b4cf7', '#0b4fb0', '#12a5b3', '#d95a00', '#9b0033'];
+    const mths = interestMonths.slice(-12); const maxv = Math.max(1, ...mths.map(m => Math.max(Number(m.collected) || 0, Number(m.expected) || 0)));
+    const W = 640, H = 150, pt = (v, i) => (mths.length > 1 ? i / (mths.length - 1) * W : W / 2).toFixed(1) + ',' + (H - 6 - (Number(v) || 0) / maxv * (H - 14)).toFixed(1);
+    const chart = mths.length ? '<svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" class="st-svg" role="img" aria-label="Interest collected versus expected by month">' + [0.25, 0.5, 0.75].map(f => '<line x1="0" x2="' + W + '" y1="' + (H * f).toFixed(0) + '" y2="' + (H * f).toFixed(0) + '" class="st-grid-line"/>').join('') + '<polyline class="st-line-prev" points="' + mths.map((m, i) => pt(m.expected, i)).join(' ') + '"/><polyline class="st-line" points="' + mths.map((m, i) => pt(m.collected, i)).join(' ') + '"/></svg><div class="st-axis"><span>' + monthName(mths[0].month) + '</span><span>' + monthName(mths[mths.length - 1].month) + '</span></div>' : '<p class="panel-empty">Monthly history will appear here.</p>';
+    const bk = data.buckets.filter(b => b.name !== 'Closed'); const tot = Math.max(1, bk.reduce((a, b) => a + Number(b.outstanding || 0), 0));
+    const person = l => '<span><b>' + esc(l.name) + '</b><small>' + esc(l.code) + '</small></span>';
+    const top5 = data.loans.filter(l => l.status !== 'Closed' && Number(l.outstanding) > 0 && l.money_type !== 'Saving').sort((a, b) => Number(b.outstanding) - Number(a.outstanding)).slice(0, 5);
+    const sec = document.createElement('section'); sec.className = 'st-home';
+    sec.innerHTML =
+      '<div class="st-h"><h2>Today</h2><button type="button" class="st-btn" id="stNew">+ New loan</button></div>' +
+      '<div class="st-today"><div class="st-chart"><div class="st-metrics"><div><span>Interest received · ' + monthName(selectedInterestMonth.month) + '</span><b class="st-num">' + rs(selectedInterestMonth.collected) + '</b></div><div><span>Expected this month</span><b class="st-num">' + rs(selectedInterestMonth.expected) + '</b></div><div><span>Collected</span><b class="st-num">' + selectedInterestMonth.collection_pct.toFixed(1) + '%</b></div></div>' + chart + '<div class="st-legend"><i class="a"></i>Received <i class="b"></i>Expected</div></div>' +
+      '<div class="st-side"><div class="st-kv"><span>Money lent out</span><button type="button" class="st-link" id="stPrin">View</button><b class="st-num">' + rs(t.outstanding) + '</b><small>Still to come back · ' + t.active + ' running loans</small></div>' +
+      '<div class="st-kv"><span>Interest still to receive</span><a class="st-link" href="' + (me.access?.full === false ? '#follow-ups' : '#collections') + '">View</a><b class="st-num">' + rs(t.interest_due) + '</b><small>' + (t.overdue_loans ? t.overdue_loans + ' loan(s) late' : 'Nobody is late') + '</small></div></div></div>' +
+      '<div class="st-h"><h2>Your overview</h2><a class="st-btn" href="#health">Portfolio health</a></div>' +
+      '<div class="st-grid">' +
+      '<div class="st-card"><h3>Repayment health</h3><p class="st-sub">Principal by overdue stage</p><div class="st-stack">' + bk.map((b, i) => '<i style="flex:' + Math.max(Number(b.outstanding || 0) / tot, 0.004) + ';background:' + COL[i % 5] + '"></i>').join('') + '</div>' + bk.map((b, i) => '<div class="st-row"><span><i class="sw" style="background:' + COL[i % 5] + '"></i>' + LATE[b.name] + ' <small>(' + b.count + ')</small></span><b class="st-num">' + rs(b.outstanding) + '</b></div>').join('') + '<div class="st-foot"><a href="#borrowers">View all loans</a><span>Principal given back ' + t.cover_pct + '%</span></div></div>' +
+      '<div class="st-card"><h3>This month’s interest</h3><p class="st-sub">' + monthName(selectedInterestMonth.month) + ' · received vs expected</p><div class="st-row"><span>Received</span><b class="st-num">' + rs(selectedInterestMonth.collected) + '</b></div><div class="st-row"><span>Expected</span><b class="st-num">' + rs(selectedInterestMonth.expected) + '</b></div><div class="st-row"><span>Pending</span><b class="st-num due">' + rs(selectedInterestMonth.pending) + '</b></div><div class="st-bar"><i style="width:' + Math.min(100, Math.max(0, selectedInterestMonth.collection_pct)) + '%"></i></div><div class="st-foot"><button type="button" class="st-link" id="stInt">View who has paid</button><span>' + selectedInterestMonth.collection_pct.toFixed(1) + '% collected</span></div></div>' +
+      '<div class="st-card st-insight"><h3>Quick access</h3><p class="st-sub">Jump to the tools you use most</p><a href="#borrowers">Record a payment →</a><a href="#settle">Settlement quote →</a><a href="#people">People who owe you →</a><a href="#follow-ups">Reminders →</a><a href="#eod">Accounts →</a></div>' +
+      '<div class="st-card"><h3>Top borrowers by money lent</h3><p class="st-sub">Largest principal still with borrowers</p>' + (top5.map(l => '<a class="st-row st-link-row" href="#loan/' + l.id + '">' + person(l) + '<b class="st-num">' + rs(l.outstanding) + '</b></a>').join('') || '<p class="panel-empty">No running loans.</p>') + '<div class="st-foot"><a href="#people">View all people</a></div></div>' +
+      '<div class="st-card"><h3>Late payments</h3><p class="st-sub">Call these first</p>' + (late.slice(0, 5).map(l => '<a class="st-row st-link-row" href="#loan/' + l.id + '">' + person(l) + '<span class="st-badge ' + (l.dpd > 30 ? 'bad' : 'warn') + '">' + l.dpd + ' days late</span></a>').join('') || '<p class="panel-empty">Nobody is late. 🎉</p>') + '<div class="st-foot"><a href="#borrowers">View all borrowers</a></div></div>' +
+      '<div class="st-card"><h3>Coming up</h3><p class="st-sub">Due in the next 7 days</p>' + (soon.slice(0, 5).map(l => '<a class="st-row st-link-row" href="#loan/' + l.id + '">' + person(l) + '<span class="st-meta">' + dt(l.followup) + '</span></a>').join('') || '<p class="panel-empty">Nothing due this week.</p>') + '<div class="st-foot"><a href="#follow-ups">View reminders</a></div></div>' +
+      '</div>';
+    head.after(sec);
+    $('#stNew').onclick = () => loanForm();
+    $('#stPrin').onclick = () => $('#principalPanelOpen') && $('#principalPanelOpen').click();
+    $('#stInt').onclick = () => { const b = $('#interestCollectionToggle'); if (b) { b.click(); b.scrollIntoView({behavior: 'smooth', block: 'center'}); } };
+  } }
 }
 
 // Bank-style filter bar for a table: search, optional dropdowns on columns, and a date range (rows carry data-d="YYYY-MM-DD").
