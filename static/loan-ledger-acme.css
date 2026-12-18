@@ -1,0 +1,105 @@
+/* Loan Ledger — Acme-inspired application-wide design system
+   Presentation only. Existing app.js rendering, IDs, handlers and business logic remain authoritative. */
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap');
+:root{
+ --ll-bg:#f5f7fb;--ll-surface:#fff;--ll-surface-2:#f8faff;--ll-ink:#172033;--ll-muted:#68758b;
+ --ll-line:#e5eaf2;--ll-blue:#1457df;--ll-blue-2:#0e46bd;--ll-teal:#0da88c;--ll-green:#15966f;
+ --ll-red:#d94d59;--ll-amber:#d88a22;--ll-purple:#8b52dc;--ll-shadow:0 5px 18px rgba(24,44,82,.055);
+ --ll-radius:16px;--ll-sidebar:252px;
+}
+*{box-sizing:border-box}
+html,body{background:var(--ll-bg)!important;color:var(--ll-ink)!important;font-family:Inter,system-ui,sans-serif!important}
+body{font-size:14px;line-height:1.45}
+button,input,select,textarea{font:inherit}
+button,a{ -webkit-tap-highlight-color:transparent}
+a{color:var(--ll-blue)}
+#root{min-height:100vh;background:var(--ll-bg)}
+/* Global application frame and navigation */
+.app-shell,.shell,.bank-shell,.layout,.app-layout{background:var(--ll-bg)!important}
+aside.sidebar,.sidebar,#sidebar,.app-sidebar,.bank-sidebar,nav#appNav,.side-nav{
+ background:#f0f3f9!important;border-right:1px solid #e1e6ef!important;box-shadow:none!important;color:#202b40!important
+}
+.sidebar a,.sidebar button,#appNav a,#appNav button,.side-nav a,.side-nav button{border-radius:11px!important;color:#344158!important;font-weight:550!important;transition:background .16s ease,color .16s ease}
+.sidebar a.active,.sidebar .active,#appNav a.active,#appNav .active,.side-nav .active{background:#1557df!important;color:#fff!important;box-shadow:0 5px 12px rgba(21,87,223,.16)!important}
+.sidebar a:hover,#appNav a:hover,.side-nav a:hover{background:#e4ebf8!important;color:#124bc0!important}
+header,.topbar,.app-header,.bank-topbar,.workspace-header{background:rgba(255,255,255,.94)!important;border-bottom:1px solid var(--ll-line)!important;box-shadow:none!important;backdrop-filter:blur(14px)}
+header h1,.topbar h1,.app-header h1{color:var(--ll-ink)!important}
+main,#main,.main-content,.page-content{min-width:0}
+#main{padding:26px 30px!important;max-width:1700px;margin:0 auto}
+.logo,.brand-copy{color:#172033!important}
+/* Consistent page headers */
+.bank-page-head,.bar,.page-head,.loan-bar{display:flex!important;align-items:center!important;gap:12px!important;flex-wrap:wrap!important;padding:0 0 18px!important;margin:0 0 18px!important;border:0!important;background:transparent!important;box-shadow:none!important}
+.bank-page-head>div:first-child{min-width:240px;flex:1}
+.bank-page-head h1,.bar h1,.page-head h1,.loan-bar h1{font-size:27px!important;line-height:1.2!important;letter-spacing:-.045em!important;font-weight:750!important;color:#172033!important;margin:0!important}
+.eyebrow{color:#64748b!important;font-size:11px!important;font-weight:750!important;letter-spacing:.12em!important}
+.page-subtitle,.bar small,.hint{color:var(--ll-muted)!important}
+.glance{display:flex;flex-wrap:wrap;gap:7px;margin-top:12px}
+.chip{border:1px solid var(--ll-line)!important;background:#fff!important;border-radius:9px!important;padding:6px 10px!important;color:#536176!important}
+/* Buttons and controls */
+.btn,.button,button.btn{border:1px solid #dce4ef!important;border-radius:10px!important;background:#fff!important;color:#27364d!important;font-weight:650!important;min-height:38px;padding:9px 14px!important;box-shadow:0 1px 2px rgba(15,35,70,.04)!important}
+.btn:hover,.button:hover{border-color:#a9bee9!important;background:#f7faff!important}
+.btn:not(.alt):not(.danger),button.btn.primary,.btn.primary{background:var(--ll-blue)!important;border-color:var(--ll-blue)!important;color:#fff!important;box-shadow:0 5px 12px rgba(20,87,223,.16)!important}
+.btn.danger{background:#fff5f5!important;border-color:#f3d5d8!important;color:#c53f4d!important}
+input,select,textarea,.search-input{border:1px solid #dfe5ee!important;border-radius:9px!important;background:#fff!important;color:#1d293b!important;min-height:39px;padding:9px 11px!important;outline:none!important;box-shadow:none!important}
+input:focus,select:focus,textarea:focus{border-color:#7da6f3!important;box-shadow:0 0 0 3px rgba(20,87,223,.10)!important}
+label{color:#435168!important;font-weight:600!important;font-size:12px!important}
+.fields{gap:14px!important}
+/* Cards, metrics and panels */
+.card,.bank-panel,.bank-tool-card,.allocation-list-card,.interest-collection-widget,.panel,.widget{
+ background:var(--ll-surface)!important;border:1px solid var(--ll-line)!important;border-radius:var(--ll-radius)!important;
+ box-shadow:var(--ll-shadow)!important;padding:18px!important;color:var(--ll-ink)!important
+}
+.card h2,.bank-panel h2,.bank-tool-card h2,.panel h2{font-size:15px!important;font-weight:720!important;letter-spacing:-.02em!important;color:#1b2940!important}
+.kpis{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(175px,1fr))!important;gap:12px!important;margin:0 0 18px!important}
+.kpi,.kpi-card,.metric-card{background:#fff!important;border:1px solid var(--ll-line)!important;border-radius:14px!important;box-shadow:var(--ll-shadow)!important;padding:16px!important}
+.kpi b,.kpi strong,.kpi-value,.metric-value{font-family:'IBM Plex Mono',monospace!important;font-variant-numeric:tabular-nums!important;color:#15223a!important;font-size:22px!important;font-weight:650!important}
+.kpi small,.kpi-label,.metric-label{color:var(--ll-muted)!important;font-size:11px!important}
+.balance-hero{border:0!important;background:transparent!important;box-shadow:none!important;gap:12px!important}
+.balance-hero-main{border-radius:17px!important;background:linear-gradient(115deg,#1557df,#2876e9)!important;color:#fff!important;padding:24px!important;box-shadow:0 10px 24px rgba(20,87,223,.16)!important}
+.balance-amount{font-family:'IBM Plex Mono',monospace!important;font-size:clamp(30px,3vw,42px)!important;font-weight:700!important;letter-spacing:-.04em}
+.balance-label,.balance-caption,.balance-hint{color:rgba(255,255,255,.84)!important}
+.balance-hero-side .hero-mini,.hero-mini{background:#fff!important;border:1px solid var(--ll-line)!important;border-radius:14px!important;box-shadow:var(--ll-shadow)!important}
+.act-grid{gap:10px!important}
+.act{border:1px solid var(--ll-line)!important;background:#fff!important;border-radius:13px!important;box-shadow:var(--ll-shadow)!important;color:#24334b!important;padding:14px!important}
+.act:hover{border-color:#a9c1f3!important;transform:translateY(-1px)}
+.act>span{background:#edf4ff!important;color:var(--ll-blue)!important;border-radius:10px!important}
+.bk-alert{border:1px solid #f3d9b5!important;background:#fff9ef!important;border-radius:13px!important;color:#8b5b19!important}
+/* Tables and lists */
+.table{overflow:auto!important;border:1px solid var(--ll-line)!important;border-radius:13px!important;background:#fff!important}
+.table table{width:100%;border-collapse:separate!important;border-spacing:0!important;min-width:650px}
+.table thead th{position:sticky;top:0;background:#f5f7fb!important;color:#5b687d!important;font-size:10px!important;text-transform:uppercase!important;letter-spacing:.055em!important;font-weight:750!important;border-bottom:1px solid var(--ll-line)!important;padding:12px 13px!important;white-space:nowrap}
+.table tbody td,.table tfoot th{padding:12px 13px!important;border-bottom:1px solid #edf0f5!important;color:#26344a!important;font-size:12px!important}
+.table tbody tr:hover{background:#f8faff!important}
+.table tbody tr:last-child td{border-bottom:0!important}
+.table td.num,.table th.num{font-family:'IBM Plex Mono',monospace!important;font-variant-numeric:tabular-nums!important}
+.table a{font-weight:650!important;text-decoration:none!important}
+.tag,.status,.badge{border-radius:999px!important;font-weight:700!important;padding:4px 9px!important}
+/* Filters, tabs, charts, alerts */
+.bank-filter-bar,.filter-bar{display:flex!important;align-items:end!important;gap:12px!important;flex-wrap:wrap!important;background:#fff!important;border:1px solid var(--ll-line)!important;border-radius:13px!important;padding:13px!important}
+.bank-tool-tabs,.interest-tabs{display:flex!important;gap:7px!important;flex-wrap:wrap!important;margin:0 0 15px!important}
+.bank-tool-tabs .on,.interest-tabs [aria-pressed=true]{background:#eaf1ff!important;border-color:#c8d8fb!important;color:#124bc0!important}
+.bank-tools-grid,.grid2,.bank-insights-grid,.bank-lower-grid{gap:14px!important}
+canvas,svg{max-width:100%}
+.progress,.meter{border-radius:999px!important;overflow:hidden}
+dialog{border:1px solid var(--ll-line)!important;border-radius:18px!important;box-shadow:0 24px 80px rgba(15,30,60,.22)!important}
+dialog::backdrop{background:rgba(16,29,52,.42)!important;backdrop-filter:blur(3px)}
+.auth{background:linear-gradient(140deg,#eef3fc,#fff)!important}
+.auth form{background:#fff!important;border:1px solid var(--ll-line)!important;border-radius:20px!important;box-shadow:0 18px 50px rgba(25,45,80,.10)!important}
+#toast{border-radius:10px!important}
+/* Keep the standalone joint-account register visually consistent but do not alter its content or behavior. */
+.joint-account-panel{isolation:isolate}
+@media(max-width:1050px){#main{padding:22px 20px!important}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
+@media(max-width:700px){
+ #main{padding:15px 12px calc(22px + env(safe-area-inset-bottom))!important}
+ .bank-page-head h1,.bar h1,.page-head h1,.loan-bar h1{font-size:22px!important}
+ .kpis{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important}
+ .kpi,.kpi-card,.metric-card{padding:12px!important}
+ .kpi b,.kpi strong,.kpi-value,.metric-value{font-size:17px!important}
+ .bank-filter-bar{display:grid!important;grid-template-columns:1fr 1fr!important}
+ .bank-filter-bar label{min-width:0!important}
+ .bar>*{max-width:100%}
+ .act-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ .card,.bank-tool-card{padding:14px!important;border-radius:13px!important}
+ .table{margin-left:-1px;margin-right:-1px}
+}
+@media(max-width:390px){.kpis{grid-template-columns:1fr 1fr!important}.kpi b,.kpi strong{font-size:15px!important}}
