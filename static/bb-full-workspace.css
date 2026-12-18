@@ -1,0 +1,183 @@
+/* BB-inspired full workspace redesign — presentation only.
+   Existing DOM, form IDs, data attributes and event handlers are intentionally retained. */
+:root{
+  --bb-ink:#172b43;--bb-muted:#6b7b90;--bb-line:#dce4ed;--bb-paper:#f3f6fa;
+  --bb-white:#fff;--bb-navy:#073d70;--bb-blue:#075596;--bb-red:#d83d48;
+  --bb-green:#16835d;--bb-shadow:0 8px 24px rgba(17,42,70,.055);
+}
+html body{background:var(--bb-paper);color:var(--bb-ink);font-family:Inter,system-ui,sans-serif}
+html body *{box-sizing:border-box}
+html body :is(input,select,textarea,button){font-family:inherit}
+html body main#main{width:auto;max-width:none;min-height:calc(100vh - 80px);margin:0 0 0 258px;padding:28px 32px 56px!important}
+html body #appNav.sfdc-nav-bar{
+  position:fixed!important;inset:0 auto 0 0!important;z-index:120!important;
+  display:flex!important;flex-direction:column!important;align-items:stretch!important;
+  width:258px!important;height:100dvh!important;overflow-y:auto!important;overflow-x:hidden!important;
+  padding:22px 15px 16px!important;margin:0!important;gap:16px!important;
+  background:#082f55!important;border:0!important;border-right:1px solid #16466f!important;
+  box-shadow:8px 0 28px rgba(8,37,67,.08)!important
+}
+html body .loanledger-side-brand{display:flex!important;align-items:center!important;gap:12px!important;padding:3px 8px 17px!important;margin:0!important;border-bottom:1px solid #ffffff20!important;color:#fff!important}
+html body .loanledger-logo-mark{width:42px!important;height:42px!important;flex:0 0 42px!important;border-radius:12px!important;background:#fff!important;color:#073d70!important}
+html body .loanledger-logo-mark svg{stroke:currentColor!important;fill:none!important;stroke-width:2}
+html body .loanledger-side-brand b{display:block;color:#fff!important;font-size:14px!important;letter-spacing:.12em!important}
+html body .loanledger-side-brand small{display:block;margin-top:4px;color:#a9c3da!important;font-size:9px!important;letter-spacing:.14em!important}
+html body .loanledger-side-search{display:block!important;position:relative!important;margin:0 2px!important}
+html body .loanledger-search-title{display:block!important;margin:0 0 7px 3px!important;color:#a9c3da!important;font-size:9px!important;font-weight:800!important;letter-spacing:.13em!important}
+html body .loanledger-search-input{display:flex!important;align-items:center!important;gap:8px!important;padding:0 10px!important;border:1px solid #ffffff2b!important;border-radius:8px!important;background:#ffffff12!important}
+html body .loanledger-search-input svg{width:17px!important;flex:0 0 17px!important;stroke:#c4d8e9!important}
+html body .loanledger-search-input input{width:100%!important;min-width:0!important;height:42px!important;min-height:42px!important;padding:0!important;border:0!important;background:transparent!important;color:#fff!important;font-size:12px!important;box-shadow:none!important}
+html body .loanledger-search-input input::placeholder{color:#c0d0df!important}
+html body .sfdc-nav-bar .sfdc-nav{display:flex!important;flex:1 0 auto!important;flex-direction:column!important;align-items:stretch!important;gap:5px!important;width:100%!important;margin:0!important;padding:5px 0!important;overflow:visible!important;background:transparent!important}
+html body .sfdc-nav-bar .sfdc-nav a{display:flex!important;align-items:center!important;justify-content:flex-start!important;gap:13px!important;width:100%!important;min-width:0!important;min-height:46px!important;padding:0 13px!important;border:1px solid transparent!important;border-radius:8px!important;background:transparent!important;color:#d6e4f0!important;font-size:13px!important;font-weight:600!important;text-align:left!important}
+html body .sfdc-nav-bar .sfdc-nav a:hover{background:#ffffff12!important;color:#fff!important}
+html body .sfdc-nav-bar .sfdc-nav a.on{border-color:#ffffff20!important;border-left:3px solid #e44a55!important;background:#ffffff18!important;color:#fff!important;padding-left:11px!important}
+html body .sfdc-nav-bar .nav-icon,html body .sfdc-nav-bar .nav-icon svg{display:inline-flex!important;width:20px!important;height:20px!important;flex:0 0 20px!important}
+html body .sfdc-nav-bar .nav-icon svg{stroke:currentColor!important}
+html body .loanledger-account-link{display:flex!important;align-items:center!important;gap:10px!important;max-width:none!important;margin:auto 0 0!important;padding:13px 8px 2px!important;border-top:1px solid #ffffff20!important;color:#fff!important}
+html body .loanledger-account-avatar{width:38px!important;height:38px!important;flex:0 0 38px!important;border:1px solid #ffffff35!important;background:#ffffff18!important;color:#fff!important}
+html body .loanledger-account-copy{min-width:0!important}
+html body .loanledger-account-copy b{display:block;overflow:hidden;color:#fff!important;font-size:12px!important;text-overflow:ellipsis;white-space:nowrap}
+html body .loanledger-account-copy small{display:block;margin-top:3px;color:#a9c3da!important;font-size:10px!important}
+html body .loanledger-account-chevron{margin-left:auto;color:#b7cddd!important}
+html body .sfdc-nav-meta,html body .nav-more,html body .tab-more{display:none!important}
+html body header.bank-sidebar.sfdc-global-header{position:fixed!important;inset:0 0 auto 258px!important;z-index:110!important;display:flex!important;justify-content:flex-end!important;height:68px!important;padding:0 30px!important;border:0!important;border-bottom:1px solid var(--bb-line)!important;background:#fff!important;box-shadow:none!important}
+html body .sfdc-header-right{display:flex!important;align-items:center!important;gap:9px!important}
+html body .sfdc-context{margin-right:auto!important;color:var(--bb-muted)!important;font-size:10px!important;font-weight:800!important;letter-spacing:.14em!important}
+html body .notification-bell,html body .appearance-toggle,html body .sfdc-signout{display:inline-grid!important;place-items:center!important;width:40px!important;height:40px!important;flex:0 0 40px!important;border:1px solid var(--bb-line)!important;border-radius:9px!important;background:#fff!important;color:var(--bb-navy)!important}
+html body .notification-bell svg{width:19px!important;height:19px!important;stroke:currentColor!important;fill:none!important}
+html body .crumbs{display:none!important}
+html body #root.has-subnav .subnav{position:sticky!important;top:68px!important;z-index:90!important;margin:68px 0 -68px 258px!important;padding:0 32px!important;border:0!important;border-bottom:1px solid var(--bb-line)!important;background:#fff!important;box-shadow:none!important}
+html body #root.has-subnav main#main{padding-top:92px!important}
+html body .subnav{display:flex!important;gap:5px!important;min-height:48px!important;overflow-x:auto!important;scrollbar-width:none}
+html body .subnav a{display:inline-flex!important;align-items:center!important;min-height:48px!important;padding:0 15px!important;border:0!important;border-bottom:3px solid transparent!important;border-radius:0!important;background:transparent!important;color:#5d6e83!important;font-size:12px!important;font-weight:650!important;white-space:nowrap}
+html body .subnav a.on,html body .subnav a[aria-current=page]{border-bottom-color:var(--bb-red)!important;color:var(--bb-navy)!important;background:transparent!important}
+html body .bank-page-head,html body .dash-head,html body main>.bar:first-child,html body main>.page-head:first-child{
+  display:flex!important;align-items:center!important;justify-content:space-between!important;gap:18px!important;
+  min-height:76px!important;margin:0 0 18px!important;padding:17px 20px!important;
+  border:1px solid var(--bb-line)!important;border-left:4px solid var(--bb-blue)!important;border-radius:10px!important;
+  background:#fff!important;box-shadow:var(--bb-shadow)!important
+}
+html body .bank-page-head h1,html body .dash-head h1,html body main>.bar h1{margin:0!important;color:var(--bb-ink)!important;font-size:22px!important;font-weight:750!important;letter-spacing:-.035em!important}
+html body .eyebrow{margin-bottom:5px!important;color:var(--bb-blue)!important;font-size:9px!important;font-weight:800!important;letter-spacing:.14em!important}
+html body .page-subtitle,html body .bank-page-head p{margin:5px 0 0!important;color:var(--bb-muted)!important;font-size:12px!important}
+html body .bank-head-actions{display:flex!important;flex-wrap:wrap!important;gap:8px!important}
+html body .btn,html body button.btn{min-height:39px!important;padding:0 14px!important;border:1px solid var(--bb-blue)!important;border-radius:7px!important;background:var(--bb-blue)!important;color:#fff!important;font-size:12px!important;font-weight:700!important;box-shadow:none!important}
+html body .btn:hover{filter:brightness(.96)}
+html body .btn.alt,html body button.btn.alt{border-color:var(--bb-line)!important;background:#fff!important;color:var(--bb-navy)!important}
+html body .btn.danger{border-color:#f0c6ca!important;background:#fff!important;color:#b52e39!important}
+html body main .card,html body main .bank-panel,html body main .bank-tool-card,html body main .interest-collection-widget{
+  border:1px solid var(--bb-line)!important;border-radius:10px!important;background:#fff!important;box-shadow:var(--bb-shadow)!important
+}
+html body main .kpis{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(170px,1fr))!important;gap:12px!important;margin:0 0 16px!important}
+html body main .kpi,html body main .metric-card{display:flex!important;flex-direction:column!important;justify-content:space-between!important;min-height:105px!important;padding:14px 16px!important;border:1px solid var(--bb-line)!important;border-top:3px solid var(--bb-blue)!important;border-radius:9px!important;background:#fff!important;box-shadow:var(--bb-shadow)!important}
+html body main .kpi small,html body main .metric-card small{color:var(--bb-muted)!important;font-size:10px!important;font-weight:750!important;letter-spacing:.07em!important;text-transform:uppercase!important}
+html body main .kpi b,html body main .metric-card b{margin:7px 0 3px!important;color:var(--bb-ink)!important;font-family:"IBM Plex Mono",monospace!important;font-size:22px!important;font-weight:600!important;font-variant-numeric:tabular-nums}
+html body main .kpi em{color:var(--bb-muted)!important;font-size:10px!important;font-style:normal!important}
+html body main .fields{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:13px!important}
+html body main .fields label,html body main label{display:flex!important;flex-direction:column!important;gap:6px!important;color:#40536b!important;font-size:11px!important;font-weight:700!important}
+html body main .fields label.wide,html body main .fields .wide{grid-column:1/-1!important}
+html body main :is(input,select,textarea){width:100%;min-width:0;min-height:42px!important;padding:9px 11px!important;border:1px solid #d5deea!important;border-radius:7px!important;background:#fff!important;color:var(--bb-ink)!important;font-size:12px!important;box-shadow:none!important}
+html body main :is(input,select,textarea):focus{border-color:var(--bb-blue)!important;outline:3px solid #07559618!important}
+html body main textarea{min-height:88px!important}
+html body main .table{width:100%;overflow:auto!important;border:1px solid var(--bb-line)!important;border-radius:9px!important;background:#fff!important}
+html body main table{width:100%!important;border:0!important;border-collapse:separate!important;border-spacing:0!important;font-size:11px!important}
+html body main table thead th{position:sticky;top:0;padding:12px 13px!important;border:0!important;border-bottom:1px solid #cbd8e6!important;background:#edf3f9!important;color:#40556e!important;font-size:9px!important;font-weight:800!important;letter-spacing:.08em!important;text-transform:uppercase!important;white-space:nowrap}
+html body main table tbody td{padding:11px 13px!important;border:0!important;border-bottom:1px solid #edf1f5!important;color:#34465d!important;vertical-align:middle!important}
+html body main table tbody tr:last-child td{border-bottom:0!important}
+html body main table tbody tr:hover td{background:#f5f8fc!important}
+html body main table .num{font-family:"IBM Plex Mono",monospace!important;font-variant-numeric:tabular-nums}
+html body main .section-heading{display:flex!important;align-items:end!important;justify-content:space-between!important;margin:22px 0 11px!important}
+html body main .section-heading h2{margin:0!important;color:var(--bb-ink)!important;font-size:16px!important;font-weight:750!important}
+html body main .section-heading p{margin:4px 0 0!important;color:var(--bb-muted)!important;font-size:11px!important}
+html body main .bank-tool-tabs{display:flex!important;gap:7px!important;margin:0 0 14px!important;padding:5px!important;border:1px solid var(--bb-line)!important;border-radius:9px!important;background:#eaf0f6!important;overflow-x:auto}
+html body main .bank-tool-tabs .btn{min-height:36px!important;border-color:transparent!important;background:transparent!important;color:#52657b!important;white-space:nowrap}
+html body main .bank-tool-tabs .btn.on{border-color:#fff!important;background:#fff!important;color:var(--bb-navy)!important;box-shadow:0 2px 7px #0c2c4b12!important}
+html body main .act-grid{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:9px!important;margin:0 0 16px!important}
+html body main .act-grid .act{display:flex!important;align-items:center!important;gap:10px!important;min-height:64px!important;padding:10px 12px!important;border:1px solid var(--bb-line)!important;border-radius:9px!important;background:#fff!important;color:var(--bb-ink)!important;text-align:left!important;text-decoration:none!important;box-shadow:none!important}
+html body main .act-grid .act>span{display:grid!important;place-items:center!important;width:34px!important;height:34px!important;flex:0 0 34px!important;border-radius:8px!important;background:#eaf2fb!important;color:var(--bb-blue)!important}
+html body main .act-grid .act b{font-size:11px!important;font-weight:750!important}
+html body main .act-grid .act small{display:block!important;margin-top:3px!important;color:var(--bb-muted)!important;font-size:9px!important}
+html body main .balance-hero{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:10px!important;margin:0!important;padding:0!important;border:0!important;background:transparent!important;box-shadow:none!important}
+html body main .balance-hero-main{min-height:150px!important;padding:22px 24px!important;border:0!important;border-radius:10px!important;background:linear-gradient(120deg,#073d70,#075596)!important;color:#fff!important}
+html body main .balance-label{color:#d8e8f6!important;font-size:10px!important;font-weight:800!important;letter-spacing:.12em!important}
+html body main .balance-amount{margin:12px 0 4px!important;color:#fff!important;font-family:"IBM Plex Mono",monospace!important;font-size:clamp(32px,4vw,48px)!important;font-weight:600!important}
+html body main .balance-caption,html body main .balance-hint{color:#d8e8f6!important;font-size:11px!important}
+html body main .balance-hero-side{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:9px!important;margin:0!important}
+html body main .hero-mini{min-height:90px!important;padding:13px!important;border:1px solid var(--bb-line)!important;border-top:3px solid var(--bb-blue)!important;border-radius:9px!important;background:#fff!important;box-shadow:var(--bb-shadow)!important}
+html body main .hero-mini span{color:var(--bb-muted)!important;font-size:9px!important;font-weight:750!important;text-transform:uppercase}
+html body main .hero-mini b{display:block;margin:7px 0 4px!important;color:var(--bb-ink)!important;font-family:"IBM Plex Mono",monospace!important;font-size:19px!important}
+html body main .hero-mini small{color:var(--bb-muted)!important;font-size:9px!important}
+html body main .home-grid{display:grid!important;grid-template-columns:minmax(0,1.75fr) minmax(280px,.85fr)!important;gap:16px!important;align-items:start!important}
+html body main .home-main,html body main .home-rail{display:flex!important;flex-direction:column!important;gap:13px!important;min-width:0!important}
+html body main .home-rail .bank-lower-grid{display:flex!important;flex-direction:column!important;gap:12px!important}
+html body main .bank-insights-grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:12px!important}
+html body main .bank-panel{min-width:0!important;padding:16px!important}
+html body main .panel-heading{display:flex!important;justify-content:space-between!important;gap:10px!important;margin-bottom:10px!important}
+html body main .panel-heading h3{margin:0!important;color:var(--bb-ink)!important;font-size:13px!important}
+html body main .panel-heading p{margin:4px 0 0!important;color:var(--bb-muted)!important;font-size:10px!important}
+html body main .account-row,html body main .followup-row{border-bottom:1px solid #edf1f5!important}
+html body main .portfolio-dashboard-tabs{margin:0 0 13px!important}
+html body main .portfolio-tab-panel[hidden],html body main [hidden]{display:none!important}
+html body main .interest-collection-widget{overflow:hidden!important}
+html body main .interest-collection-summary{padding:14px 16px!important}
+html body main .bb-welcome{display:none!important}
+html body main .bank-tools-grid{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:14px!important}
+html body main .bank-tool-card{padding:18px!important}
+html body main .statement-filters{padding:16px!important;margin-bottom:14px!important}
+html body main .statement-filters .fields{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+html body main .joint-account-panel{display:block}
+html body main .joint-account-panel[hidden]{display:none!important}
+/* Keep the standalone Joint A/C register's own layout and visual treatment intact. */
+html body main .joint-account-panel,html body main .joint-account-panel *{font-family:inherit}
+html body .search-dd{z-index:300!important;border:1px solid var(--bb-line)!important;border-radius:9px!important;box-shadow:0 16px 36px #082f5526!important}
+html body .notification-panel{z-index:300!important;border:1px solid var(--bb-line)!important;border-radius:10px!important;box-shadow:var(--bb-shadow)!important}
+html body .bb-amounts-hidden :is(.balance-amount,.hero-mini b,.account-balance b){filter:blur(8px);user-select:none}
+/* Tablet and phone: the workspace becomes a compact top navigation with the existing drawer. */
+@media(max-width:1050px){
+ html body main#main{margin-left:220px!important;padding-left:20px!important;padding-right:20px!important}
+ html body #appNav.sfdc-nav-bar{width:220px!important}
+ html body header.bank-sidebar.sfdc-global-header{left:220px!important;padding:0 20px!important}
+ html body #root.has-subnav .subnav{margin-left:220px!important;padding-left:20px!important;padding-right:20px!important}
+ html body main .home-grid{grid-template-columns:minmax(0,1.4fr) minmax(250px,.8fr)!important}
+ html body main .balance-hero-side{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+}
+@media(max-width:760px){
+ html body #appNav.sfdc-nav-bar{position:fixed!important;inset:0 0 auto 0!important;width:100%!important;height:62px!important;min-height:62px!important;flex-direction:row!important;align-items:center!important;justify-content:space-between!important;overflow:visible!important;padding:7px 12px!important;gap:8px!important;border-bottom:1px solid var(--bb-line)!important;background:#082f55!important}
+ html body .loanledger-side-brand{padding:0!important;border:0!important}
+ html body .loanledger-logo-mark{width:36px!important;height:36px!important;flex-basis:36px!important}
+ html body .loanledger-side-brand b{font-size:11px!important}
+ html body .loanledger-side-brand small{font-size:8px!important}
+ html body .loanledger-side-search{display:none!important}
+ html body .sfdc-nav-bar .sfdc-nav{display:none!important}
+ html body .loanledger-account-link{display:none!important}
+ html body .mobile-menu-toggle{display:inline-grid!important;place-items:center!important;order:3!important;width:40px!important;height:40px!important;border:1px solid #ffffff38!important;border-radius:8px!important;background:#ffffff12!important;color:#fff!important}
+ html body header.bank-sidebar.sfdc-global-header{inset:62px 0 auto 0!important;height:48px!important;justify-content:flex-end!important;padding:0 12px!important;border-bottom:1px solid var(--bb-line)!important;background:#fff!important}
+ html body .sfdc-header-right{gap:6px!important}
+ html body .notification-bell,html body .appearance-toggle,html body .sfdc-signout{width:34px!important;height:34px!important;flex-basis:34px!important}
+ html body main#main{min-height:calc(100dvh - 110px)!important;margin:110px 0 0!important;padding:14px 12px 40px!important}
+ html body #root.has-subnav .subnav{position:sticky!important;top:110px!important;margin:110px 0 -110px!important;padding:0 12px!important}
+ html body #root.has-subnav main#main{padding-top:72px!important}
+ html body main .bank-page-head,html body main .dash-head,html body main>.bar:first-child{align-items:flex-start!important;flex-direction:column!important;padding:14px!important;gap:11px!important}
+ html body main .bank-head-actions{width:100%!important}
+ html body main .bank-head-actions .btn{flex:1!important}
+ html body main .home-grid,html body main .bank-insights-grid{grid-template-columns:minmax(0,1fr)!important}
+ html body main .home-rail{order:0!important}
+ html body main .act-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ html body main .balance-hero-side{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ html body main .statement-filters .fields,html body main .fields{grid-template-columns:minmax(0,1fr)!important}
+ html body main .fields label.wide,html body main .fields .wide{grid-column:auto!important}
+ html body main .kpis{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ html body main .kpi{min-height:90px!important;padding:11px!important}
+ html body main .kpi b{font-size:17px!important}
+ html body main .table{overflow-x:auto!important}
+ html body .nav-drawer{z-index:220!important;top:62px!important;bottom:0!important;left:0!important;width:min(330px,88vw)!important;border-radius:0 14px 14px 0!important}
+ html body .drawer-backdrop{z-index:210!important}
+}
+@media(max-width:390px){
+ html body main#main{padding-left:9px!important;padding-right:9px!important}
+ html body main .act-grid{gap:6px!important}
+ html body main .act-grid .act{padding:8px!important}
+ html body main .balance-hero-main{padding:17px!important}
+}
+@media(prefers-reduced-motion:reduce){html body *{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
