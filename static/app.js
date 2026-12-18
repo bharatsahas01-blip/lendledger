@@ -22,10 +22,10 @@ const roiChargeAmount = l => Math.round(l.principal * l.roi / 100);
 const monthlyRateEquivalent = l => l.period === 'year' ? l.roi / 12 : l.period === 'once' ? l.roi / Math.max(1, l.tenure || 1) : l.roi;
 const monthlyInterestEstimate = l => Math.round(l.principal * monthlyRateEquivalent(l) / 100);
 const LATE = {Current: 'On time', 'SMA-0': '1–30 days late', 'SMA-1': '31–60 days late', 'SMA-2': '61–90 days late', NPA: '90+ days late', Closed: 'Closed'};
-const tag = l => `<span class="tag ${l.bucket}">${LATE[l.bucket]}</span>`;
+const tag = l => l.due_today && l.bucket === 'Current' ? '<span class="tag upcoming">Due today</span>' : `<span class="tag ${l.bucket}">${LATE[l.bucket]}</span>`;
 // Interest billed today and still unpaid is not "late" yet, so the engine moves next_date to the next cycle.
 // For reminders/bell/lists, show it as due today (display only; no stored value or calculation changes).
-const markDueToday = d => { if (d && Array.isArray(d.loans)) d.loans.forEach(l => { if (l.status !== 'Closed' && Number(l.overdue_amount || 0) <= 0 && Number(l.interest_due || 0) > 0 && d.today && l.next_date !== d.today) { l.next_date = d.today; l.next_amount = Number(l.interest_due); } }); return d; };
+const markDueToday = d => { if (d && Array.isArray(d.loans)) d.loans.forEach(l => { if (l.status !== 'Closed' && Number(l.overdue_amount || 0) <= 0 && Number(l.interest_due || 0) > 0 && d.today && l.next_date !== d.today) { l.next_date = d.today; l.next_amount = Number(l.interest_due); l.due_today = true; } }); return d; };
 const followupAlerts = (loans = [], today = '') => {
   if (!today) return [];
   const dayMs = 86400000, base = Date.parse(today + 'T00:00:00Z');
