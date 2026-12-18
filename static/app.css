@@ -3271,7 +3271,7 @@ html body .st-link,html body .st-foot a{color:var(--f-blue2)!important}
 html body .st-line{stroke:var(--f-blue)}
 html body .st-bar i{background:var(--f-blue)}
 /* hide ChatGPT's duplicate blocks now covered by the new Home */
-html body :is(.ll-acme-metric-strip,.ll-acme-quick-panel,.ll-acme-attention,.ll-acme-dashboard-side .bank-lower-grid):not(#x){display:none!important}
+html body :is(.ll-acme-quick-panel,.ll-acme-attention,.ll-acme-dashboard-side .bank-lower-grid):not(#x){display:none!important}
 html body .ll-acme-dashboard-content{display:block!important}
 html body .ll-acme-dashboard-primary{width:100%}
 html body .ll-acme-dashboard-side:not(:has(*)){display:none}
@@ -3317,3 +3317,75 @@ html body .st-home>.st-h:first-of-type{display:none}
   html body .ll-acme-page-actions .bank-head-actions .btn{min-height:40px;font-size:13px;padding:0 8px}
   html body .ll-acme-page-actions .bank-head-actions .btn:last-child{grid-column:1/-1}
 }
+
+/* ===== Acme-style shell for every page: top bar (brand + wide search + icons), workspace sidebar, patterned canvas ===== */
+html body{background-color:#f1f5fb!important;background-image:radial-gradient(circle at 1px 1px,#dbe4f3 1px,transparent 0);background-size:26px 26px}
+html body .ws-name{display:none}
+@media (min-width:1100px){
+  :root{--sb:240px;--tb:64px;--app-top:64px}
+  html body header.bank-sidebar.sfdc-global-header:not(#x):not(#y){left:0!important;right:0!important;height:var(--tb)!important;padding:0 20px!important;background:#ffffffee!important;border-bottom:1px solid var(--f-line)!important;box-shadow:0 1px 0 #fff,0 6px 20px #1e3c780a}
+  html body header.sfdc-global-header .sfdc-context{display:none!important}
+  html body header.sfdc-global-header .sfdc-header-right{justify-content:flex-end}
+  html body #appNav.sfdc-nav-bar:not(#x):not(#y){top:var(--tb)!important;background:#ffffffe6!important;padding-top:0!important}
+  html body #appNav .loanledger-side-brand:not(#x){position:fixed!important;left:18px;top:0;height:var(--tb);width:calc(var(--sb) - 20px);z-index:80;padding:0!important;display:flex!important;align-items:center}
+  html body #appNav .loanledger-side-brand b{font-size:19px!important;letter-spacing:.02em!important}
+  html body #appNav .loanledger-side-search:not(#x){position:fixed!important;left:calc(var(--sb) + 24px);top:11px;width:min(640px,calc(100vw - var(--sb) - 420px))!important;margin:0!important;z-index:80}
+  html body #appNav .loanledger-search-input:not(#x){height:42px!important;border-radius:12px!important;background:#f6f8fc!important}
+  html body #appNav .loanledger-search-input svg{top:13px!important}
+  html body #appNav .ws-name{display:block!important;margin:16px 18px 10px;padding:0 0 14px;font-weight:800;font-size:15px;color:var(--f-ink);border-bottom:1px solid var(--f-line)}
+  html body #appNav nav.sfdc-nav.bank-nav{margin-top:2px!important}
+  html body #appNav .sfdc-nav a:not(#x){height:46px!important;font-size:14.5px!important}
+  html body .subnav:not(#x):not(#y){top:var(--tb)!important}
+  html body #root.has-subnav main:not(#x){padding-top:calc(var(--tb) + 46px + 18px)!important}
+  html body #root:not(.has-subnav) main:not(#x){padding-top:calc(var(--tb) + 22px)!important}
+  html body .notification-panel{top:68px!important}
+}
+/* page header (every page) */
+html body main>.bar:first-child:not(#x):not(#y){display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:transparent!important;border:0!important;padding:2px 0 14px!important;margin:0 0 4px!important}
+html body main>.bar:first-child h1:not(#x){font-size:32px!important;font-weight:800!important;letter-spacing:-.025em;margin:0 auto 0 0!important}
+html body .page-subtitle{color:var(--f-mut)!important;font-size:14.5px}
+/* pill chip row (Home) */
+html body .ll-acme-metric-strip:not(#x){display:flex!important;gap:10px;flex-wrap:wrap;margin:0 0 20px}
+html body .ll-acme-metric{display:inline-flex;align-items:center;gap:10px;background:#ffffffcc;border:1px solid var(--f-line);border-radius:999px;padding:8px 16px;box-shadow:0 2px 8px #1e3c780a}
+html body .ll-acme-metric>span{color:#52627a;font-size:13px;font-weight:500}
+html body .ll-acme-metric>strong{font-size:14px;font-weight:800;color:var(--f-ink)}
+html body .ll-acme-metric>small{display:none}
+html body .ll-acme-metric.red strong{color:var(--f-red)}html body .ll-acme-metric.green strong{color:var(--f-green)}html body .ll-acme-metric.amber strong{color:#c77700}
+/* KPI card polish */
+html body .st-kpi{border-radius:22px!important;box-shadow:0 14px 30px #1e3c781a,0 2px 6px #1e3c780d!important;background:linear-gradient(180deg,#fff,#fbfcff)!important;padding:22px 24px 16px!important}
+html body .st-kl{font-size:13px!important;letter-spacing:.1em!important;color:#4b5a73!important}
+html body .st-kpi .st-num{font-size:38px!important;font-weight:850!important;letter-spacing:-.035em!important;margin:8px 0 4px!important}
+html body .st-ico{width:48px!important;height:48px!important;border-radius:14px!important;font-size:20px!important}
+html body .st-spark{width:100%;height:30px;margin:6px 0 2px}
+html body .st-spark polyline{fill:none;stroke-width:2;vector-effect:non-scaling-stroke}
+html body .st-spark.g polyline{stroke:#0e9f6e}html body .st-spark.o polyline{stroke:#f08a00}html body .st-spark.p polyline{stroke:#8b5cf6}
+html body .st-live{display:flex;align-items:center;gap:8px;margin-top:10px;padding-top:12px;border-top:1px solid var(--f-line);font-size:12.5px;color:#4b5a73}
+html body .st-live .dot{width:8px;height:8px;border-radius:50%;background:#0e9f6e;box-shadow:0 0 0 4px #0e9f6e22}
+html body .st-live em{margin-left:auto;font-style:normal;background:#f3f6fb;border:1px solid var(--f-line);border-radius:999px;padding:4px 12px;font-size:12px}
+/* panels: big titles, quiet subtitles */
+html body :is(.bank-panel,.card)>h2:not(#x),html body .panel-heading h3:not(#x),html body .st-card h3:not(#x),html body .section-heading h2:not(#x){font-size:21px!important;font-weight:650!important;letter-spacing:-.01em;color:var(--f-ink)!important}
+html body .panel-heading p,html body .section-heading p{color:var(--f-mut)!important;font-size:13.5px}
+html body :is(.card,.bank-panel,.st-card,.interest-collection-widget):not(#x):not(#y){border-radius:22px!important;box-shadow:0 14px 30px #1e3c7814,0 2px 6px #1e3c780a!important;background:#ffffff!important}
+html body :is(.card,.bank-panel){position:relative}
+html body :is(.card,.bank-panel):not(.person-panel)::before{content:"";position:absolute;left:24px;right:24px;top:0;height:3px;border-radius:0 0 4px 4px;background:linear-gradient(90deg,#60a5fa,#2563eb)}
+/* small stat boxes (kpis on inner pages) */
+html body .kpis>*:not(#x){border-radius:16px!important;background:#fbfcff!important;box-shadow:none!important;border:1px solid var(--f-line)!important}
+/* chips / segmented toggles like "Today 7D 13W" */
+html body :is(.tabs,.interest-tabs,.seg,[id=tabs]):not(#x){display:inline-flex;gap:4px;padding:4px;background:#fff;border:1px solid var(--f-line);border-radius:999px;box-shadow:0 2px 8px #1e3c780a}
+html body :is(.tabs button,.interest-tabs button,.seg button,[id=tabs] button):not(#x){border:0!important;background:transparent!important;color:#4b5a73!important;padding:7px 16px!important;font-weight:650}
+html body :is(.tabs button.on,.interest-tabs button.on,.seg button.on,[id=tabs] button.on,.tabs button[aria-pressed=true],.interest-tabs button[aria-pressed=true]):not(#x){background:var(--f-blue)!important;color:#fff!important;box-shadow:0 6px 14px #2563eb44}
+@media (max-width:1099px){
+  html body .ll-acme-metric-strip{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+  html body .ll-acme-metric{flex:0 0 auto}
+  html body .st-kpi .st-num{font-size:26px!important}
+}
+@media (max-width:560px){html body .st-kpi{padding:16px!important;border-radius:18px!important}html body .st-kpi .st-num{font-size:22px!important}html body .st-live em{display:none}html body main>.bar:first-child h1{font-size:25px!important}}
+html body .st-kpi{display:flex!important;flex-direction:column;min-height:196px}
+html body .st-kpi .st-num{font-size:clamp(24px,2.3vw,34px)!important;padding-right:0}
+html body .st-kpi .st-live{margin-top:auto}
+html body .st-kpi .st-kl{max-width:calc(100% - 60px)}
+html body .st-kpi .st-num{margin-top:14px!important}
+html body :is(.card,.bank-panel):not(.person-panel):not(#x)::before{display:none!important}
+html body table .btn,html body td .btn{min-height:34px!important;height:34px;font-size:13px!important;padding:0 12px!important;border-radius:10px!important}
+html body main label:not(#x){font-size:12.5px;font-weight:600}
+@media (max-width:1099px){html body .ll-acme-metric-strip:not(#x):not(#y){flex-wrap:nowrap!important;overflow-x:auto;margin-bottom:14px}html body .ll-acme-metric:not(#x){flex:0 0 auto;padding:7px 14px}}
