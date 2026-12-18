@@ -3111,3 +3111,77 @@ html body .quick-actions :is(a,button):not(#x){border-radius:4px!important;backg
   html body #appNav .loanledger-search-input svg{position:absolute;left:10px;top:10px}
   html body #appNav .loanledger-search-input input{padding-left:26px!important}
 }
+
+/* ===== Layout v5: clean fintech look (light, airy, minimal) ===== */
+html body{--c-ink:#14141a;--c-mut:#8a8f98;--c-line:#ececf0;--c-soft:#f6f6f8;background:#fff!important;color:var(--c-ink)}
+html body main:not(#x){background:#fff}
+/* light sidebar */
+@media (min-width:1100px){
+  html body #appNav.sfdc-nav-bar:not(#x){background:var(--c-soft)!important;border-right:1px solid var(--c-line)!important}
+  html body #appNav .loanledger-side-brand b{color:var(--c-ink)!important;letter-spacing:.2em}
+  html body #appNav .loanledger-side-brand small{color:var(--c-mut)!important}
+  html body #appNav .loanledger-search-input{background:#fff!important;border:1px solid var(--c-line)!important;border-radius:8px!important}
+  html body #appNav .loanledger-search-input svg{stroke:var(--c-mut)!important}
+  html body #appNav .loanledger-search-input input{color:var(--c-ink)!important}
+  html body #appNav .loanledger-search-input input::placeholder{color:var(--c-mut)!important}
+  html body #appNav .sfdc-nav a{color:#6b7078!important;border-left:0!important;border-radius:8px!important;font-weight:550}
+  html body #appNav .sfdc-nav a:hover{background:#ececf0!important;color:var(--c-ink)!important}
+  html body #appNav .sfdc-nav a.on{background:#fff!important;color:var(--c-ink)!important;font-weight:700;box-shadow:0 1px 2px #0000000d,inset 0 0 0 1px var(--c-line)!important}
+  html body #appNav .loanledger-account-link{background:#fff!important;border:1px solid var(--c-line)!important;border-radius:10px!important;color:var(--c-ink)!important}
+  html body #appNav .loanledger-account-copy b{color:var(--c-ink)!important}
+  html body #appNav .loanledger-account-copy small,html body #appNav .loanledger-account-chevron{color:var(--c-mut)!important}
+  html body header.bank-sidebar.sfdc-global-header:not(#x){border-bottom:0!important;background:#fff!important}
+  html body .subnav:not(#x){justify-content:center;border-bottom:1px solid var(--c-line)!important;background:#fff!important}
+}
+html body header.bank-sidebar.sfdc-global-header:not(#x){background:#fff!important}
+/* tabs: quiet, centred feel with black underline */
+html body .subnav a,html body .subnav button{color:var(--c-mut)!important;font-weight:550!important;border-bottom:2px solid transparent!important}
+html body .subnav a:hover{color:var(--c-ink)!important}
+html body .subnav a[aria-current=page]{color:var(--c-ink)!important;border-bottom-color:var(--c-ink)!important;font-weight:700!important}
+/* page title: plain heading, no boxed strip */
+html body main>.bar:first-child,html body main>.dash-head:first-child,html body main>.bank-page-head:first-child,html body main>.page-head:first-child{border:0!important;border-left:0!important;background:transparent!important;padding:4px 2px 10px!important;margin-bottom:6px!important}
+html body main>.bar:first-child h1,html body .dash-head h1{font-size:26px!important;font-weight:750!important;letter-spacing:-.01em;color:var(--c-ink)!important}
+html body .dash-head small,html body .dash-head p{color:var(--c-mut)!important}
+/* cards: hairline, soft radius */
+html body :is(.card,.kpi,.metric-card,.hero-mini):not(#x){background:#fff!important;border:1px solid var(--c-line)!important;border-left:1px solid var(--c-line)!important;border-top:1px solid var(--c-line)!important;border-radius:12px!important;box-shadow:none!important}
+html body :is(.kpi,.metric-card,.hero-mini)>:first-child{color:var(--c-mut)!important;text-transform:none!important;letter-spacing:0!important;font-size:12.5px!important;font-weight:500!important}
+html body :is(.kpi,.metric-card,.hero-mini) b{color:var(--c-ink)!important;font-size:22px!important;font-weight:700!important}
+html body .card h2,html body .section-title h2{color:var(--c-ink)!important;text-transform:none!important;letter-spacing:0!important;font-size:15px!important;font-weight:700!important}
+/* big balance: white hero with large figure */
+html body .balance-hero-main:not(#x){background:#fff!important;color:var(--c-ink)!important;border:1px solid var(--c-line)!important;border-radius:14px!important;padding:20px 24px!important}
+html body .balance-hero-main *{color:var(--c-ink)!important}
+html body .balance-hero-main small,html body .balance-hero-main .hint{color:var(--c-mut)!important}
+html body .balance-hero-main :is(b,.big){font-size:clamp(30px,3.4vw,42px)!important;font-weight:750!important;letter-spacing:-.02em}
+/* quick links: quiet pills */
+html body .bk-quick{border:0!important;background:transparent!important;padding:0!important;gap:8px!important}
+html body .bk-quick .act,html body .bk-quick .act:first-child{background:#fff!important;border:1px solid var(--c-line)!important;border-radius:999px!important;padding:6px 14px 6px 8px!important}
+html body .bk-quick .act small{display:none!important}
+html body .bk-quick .act:hover{border-color:var(--c-ink)!important;background:#fff!important}
+/* lists and tables: airy rows, no zebra, no header fill */
+html body table{border:0!important;border-radius:0!important}
+html body table thead th{background:transparent!important;color:var(--c-mut)!important;font-size:11.5px!important;font-weight:600!important;letter-spacing:.04em;text-transform:none;border-bottom:1px solid var(--c-line)!important}
+html body table tbody tr:nth-child(even){background:transparent!important}
+html body table tbody tr:hover{background:var(--c-soft)!important}
+html body table td{border-bottom:1px solid var(--c-line)!important;padding-top:13px!important;padding-bottom:13px!important}
+html body :is(.followup-row,.account-row,.late-row,.collect-row){border-bottom:1px solid var(--c-line)!important;padding:12px 4px!important}
+html body table a{color:var(--c-ink)}
+/* buttons: black primary, outline secondary */
+html body .btn:not(.alt):not(.danger):not(#x),html body button.btn:not(.alt):not(.danger):not(#x){background:var(--c-ink)!important;color:#fff!important;border:1px solid var(--c-ink)!important;border-radius:999px!important;box-shadow:none!important}
+html body .btn.alt:not(#x){background:#fff!important;color:var(--c-ink)!important;border:1px solid var(--c-line)!important;border-radius:999px!important;box-shadow:none!important}
+html body .btn.alt:hover{border-color:var(--c-ink)!important}
+html body input:not([type=checkbox]):not([type=radio]),html body select,html body textarea{border:1px solid var(--c-line)!important;border-radius:10px!important;background:#fff!important}
+html body input:focus,html body select:focus,html body textarea:focus{border-color:var(--c-ink)!important;box-shadow:0 0 0 3px #14141a14!important}
+/* status pills: soft */
+html body .tag{border-radius:999px!important;font-weight:600}
+/* segmented toggles (Active/Closed, Overview/Charts) */
+html body [id=tabs] button,html body .interest-tabs button,html body .seg button{border-radius:999px!important}
+/* phone/tablet header and chips on white */
+html body .glance>*{border-radius:999px!important}
+html body .acct-side .acct-card{border-radius:12px!important}
+html body #appNav nav.sfdc-nav.bank-nav:not(#x):not(#y),html body #appNav .sfdc-nav:not(#x):not(#y){background:transparent!important;border:0!important;box-shadow:none!important}
+html body table tbody tr:not(#x):not(#y):nth-child(even),html body table tbody tr:not(#x):not(#y):nth-child(odd){background:transparent!important}
+html body table tbody tr:not(#x):not(#y):hover{background:var(--c-soft)!important}
+html body :is(.kpi,.metric-card,.hero-mini):not(#x):not(#y),html body .kpis>*:not(#x):not(#y){border:1px solid var(--c-line)!important}
+html body #list a,html body table a:not(.btn){color:var(--c-ink)!important}
+html body :is(.tabs button.on,.tabs .on,#tabs .on,.seg .on){background:var(--c-ink)!important;color:#fff!important}
+@media (max-width:1099px){html body header.bank-sidebar.sfdc-global-header:not(#x):not(#y){background:#004c8f!important}}
