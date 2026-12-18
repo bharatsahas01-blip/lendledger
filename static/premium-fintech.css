@@ -1,0 +1,130 @@
+/* Premium Fintech visual system — presentation-only layer.
+   Retains existing markup, form hooks, data attributes, routes and event handlers. */
+:root{
+ --pf-ink:#17253b;--pf-muted:#718096;--pf-line:#e5eaf1;--pf-canvas:#f4f7fb;
+ --pf-card:#fff;--pf-navy:#101d35;--pf-navy-2:#172944;--pf-teal:#12b8a6;
+ --pf-teal-dark:#087f78;--pf-mint:#e5f8f4;--pf-blue:#4778ee;--pf-violet:#8068df;
+ --pf-red:#e45b68;--pf-amber:#e6a23c;--pf-shadow:0 10px 30px rgba(24,42,70,.055);
+ --pf-radius:16px;
+}
+html body{background:var(--pf-canvas)!important;color:var(--pf-ink)!important;font-family:Inter,system-ui,sans-serif!important}
+html body *{box-sizing:border-box}
+html body :is(input,select,textarea,button){font-family:Inter,system-ui,sans-serif}
+html body main#main{background:transparent!important;max-width:none!important}
+html body #appNav.sfdc-nav-bar{
+ background:linear-gradient(180deg,#101d35 0%,#172944 100%)!important;
+ border:0!important;box-shadow:10px 0 34px rgba(12,25,47,.10)!important
+}
+html body .loanledger-side-brand{border-color:#ffffff18!important}
+html body .loanledger-logo-mark{background:linear-gradient(145deg,#20cbb5,#0d8e87)!important;color:#062d36!important;border-radius:14px!important;box-shadow:0 8px 20px #12b8a633!important}
+html body .loanledger-side-brand b{font-size:15px!important;letter-spacing:.07em!important}
+html body .loanledger-side-brand small{color:#93a9c3!important;letter-spacing:.16em!important}
+html body .loanledger-search-input{background:#ffffff0c!important;border-color:#ffffff20!important;border-radius:11px!important}
+html body .loanledger-search-input input{color:#f3f8ff!important}
+html body .sfdc-nav-bar .sfdc-nav a{border-radius:11px!important;color:#b8c7da!important;transition:background .18s ease,color .18s ease!important}
+html body .sfdc-nav-bar .sfdc-nav a:hover{background:#ffffff10!important;color:#fff!important}
+html body .sfdc-nav-bar .sfdc-nav a.on{background:linear-gradient(90deg,#12b8a626,#12b8a60d)!important;border:1px solid #12b8a63b!important;border-left:3px solid var(--pf-teal)!important;color:#fff!important}
+html body .loanledger-account-link{border-color:#ffffff1c!important}
+html body .loanledger-account-avatar{background:#12b8a624!important;border-color:#12b8a64d!important;color:#69e1d3!important}
+html body header.bank-sidebar.sfdc-global-header{background:rgba(255,255,255,.88)!important;backdrop-filter:blur(18px)!important;border-bottom:1px solid #e8edf4!important}
+html body .notification-bell,html body .appearance-toggle,html body .sfdc-signout{border:1px solid var(--pf-line)!important;border-radius:12px!important;background:#fff!important;color:#425875!important;box-shadow:0 3px 10px #132b4808!important}
+html body .notification-bell:hover,html body .appearance-toggle:hover,html body .sfdc-signout:hover{border-color:#b8e9e3!important;background:#f0fbf9!important;color:var(--pf-teal-dark)!important}
+html body .subnav{background:transparent!important;border-bottom:1px solid var(--pf-line)!important}
+html body .subnav a{border-radius:10px 10px 0 0!important;color:#718096!important}
+html body .subnav a.on,html body .subnav a[aria-current=page]{border-bottom:3px solid var(--pf-teal)!important;color:#087f78!important}
+html body .bank-page-head,html body .dash-head,html body main>.bar:first-child,html body main>.page-head:first-child{
+ background:transparent!important;border:0!important;box-shadow:none!important;padding:8px 2px 18px!important;margin-bottom:12px!important
+}
+html body .bank-page-head h1,html body .dash-head h1,html body main>.bar h1{color:#14243c!important;font-size:25px!important;font-weight:750!important;letter-spacing:-.045em!important}
+html body .eyebrow{color:var(--pf-teal-dark)!important;letter-spacing:.15em!important}
+html body .page-subtitle,html body .bank-page-head p{color:var(--pf-muted)!important}
+html body main .card,html body main .bank-panel,html body main .bank-tool-card,html body main .interest-collection-widget,
+html body main .panel,html body main .section-card{
+ border:1px solid #e8edf3!important;border-radius:var(--pf-radius)!important;background:var(--pf-card)!important;
+ box-shadow:var(--pf-shadow)!important
+}
+html body main .kpis{gap:14px!important}
+html body main .kpi,html body main .metric-card{
+ min-height:112px!important;padding:17px 18px!important;border:1px solid #e8edf3!important;
+ border-top:0!important;border-radius:15px!important;background:#fff!important;box-shadow:var(--pf-shadow)!important;
+ position:relative!important;overflow:hidden!important
+}
+html body main .kpi:before,html body main .metric-card:before{
+ content:"";position:absolute;inset:0 auto 0 0;width:3px;background:linear-gradient(180deg,var(--pf-teal),#67d9c9)
+}
+html body main .kpi small,html body main .metric-card small{color:#8090a4!important;font-size:10px!important;letter-spacing:.09em!important}
+html body main .kpi b,html body main .metric-card b{color:#14243c!important;font-family:"IBM Plex Mono",monospace!important;font-size:23px!important;font-weight:600!important;letter-spacing:-.04em!important}
+html body main .kpi em{color:#8a98aa!important}
+html body .balance-hero-main{
+ background:radial-gradient(circle at 86% 8%,#2c9e9a66 0,transparent 35%),linear-gradient(125deg,#10233e 0%,#153d55 55%,#087f78 120%)!important;
+ border:1px solid #245c69!important;border-radius:20px!important;box-shadow:0 18px 36px #102b4530!important
+}
+html body .balance-label,html body .balance-caption,html body .balance-hint{color:#b8d7df!important}
+html body .balance-amount{font-family:"IBM Plex Mono",monospace!important;font-weight:600!important;letter-spacing:-.055em!important}
+html body .balance-dot{background:#42dfc8!important;box-shadow:0 0 0 5px #42dfc820!important}
+html body .hero-mini{border:1px solid #e8edf3!important;border-radius:14px!important;background:#fff!important;box-shadow:var(--pf-shadow)!important}
+html body .hero-mini:nth-child(n){border-top:0!important}
+html body .hero-mini:nth-child(1):before{background:var(--pf-teal)}
+html body .hero-mini:nth-child(2):before{background:var(--pf-blue)}
+html body .hero-mini:nth-child(3):before{background:var(--pf-violet)}
+html body .hero-mini:nth-child(4):before{background:var(--pf-red)}
+html body .hero-mini b{font-family:"IBM Plex Mono",monospace!important;color:#182941!important}
+html body .act{border:1px solid #e8edf3!important;border-radius:13px!important;background:#fff!important;box-shadow:0 4px 14px #162b4508!important;transition:transform .18s ease,box-shadow .18s ease!important}
+html body .act:hover{transform:translateY(-2px)!important;box-shadow:0 10px 22px #162b4514!important}
+html body .act span{border-radius:11px!important;background:var(--pf-mint)!important;color:var(--pf-teal-dark)!important}
+html body .act:first-child{background:#fff!important;color:var(--pf-ink)!important}
+html body .act:first-child span{background:#e5f8f4!important;color:#087f78!important}
+html body .bb-welcome{border:1px solid #e6edf3!important;border-radius:17px!important;background:linear-gradient(115deg,#fff 0%,#f1fbf9 100%)!important;box-shadow:var(--pf-shadow)!important}
+html body .bb-date{color:var(--pf-teal-dark)!important}
+html body .bb-welcome h1{color:#14243c!important;letter-spacing:-.045em!important}
+html body .bb-status-chips span{border:1px solid #dcefeb!important;border-radius:9px!important;background:#eaf8f5!important;color:#087f78!important}
+html body .bb-status-chips .is-late{border-color:#f7dfe2!important;background:#fff1f2!important;color:#c44554!important}
+html body .bb-status-chips .is-good{border-color:#d7efe2!important;background:#edfaf2!important;color:#21815a!important}
+html body .bb-amount-toggle{border-radius:10px!important;border-color:#dce8e8!important;color:#087f78!important}
+html body main .fields label,html body main label{color:#53657c!important}
+html body main :is(input,select,textarea){border:1px solid #dfe6ee!important;border-radius:10px!important;background:#fbfcfe!important;color:#1b2b43!important;min-height:44px!important}
+html body main :is(input,select,textarea):focus{border-color:#4fc9bb!important;outline:3px solid #12b8a61c!important;background:#fff!important}
+html body main textarea{min-height:94px!important}
+html body .btn,html body button.btn{border:1px solid #0c9f94!important;border-radius:10px!important;background:linear-gradient(135deg,#16b9a8,#07877f)!important;color:#fff!important;box-shadow:0 5px 12px #0b9b901f!important;font-weight:700!important}
+html body .btn:hover{filter:brightness(1.04)!important;transform:translateY(-1px)!important}
+html body .btn.alt,html body button.btn.alt{border:1px solid #e0e7ef!important;background:#fff!important;color:#40546d!important;box-shadow:none!important}
+html body .btn.danger{border-color:#f1cbd0!important;background:#fff5f6!important;color:#bd4553!important;box-shadow:none!important}
+html body main .table{border:1px solid #e7edf3!important;border-radius:14px!important;background:#fff!important;box-shadow:var(--pf-shadow)!important}
+html body main table{font-size:12px!important}
+html body main table thead th{background:#f5f8fb!important;color:#7a8ba0!important;border-bottom:1px solid #e7edf3!important;letter-spacing:.09em!important}
+html body main table tbody td{border-bottom:1px solid #eff2f6!important;color:#34465d!important}
+html body main table tbody tr:hover td{background:#f7fbfb!important}
+html body .tag{border-radius:7px!important;font-weight:700!important}
+html body dialog#dlg{border:1px solid #e5ebf2!important;border-radius:20px!important;box-shadow:0 28px 90px #0b1c3260!important}
+html body #toast{border-radius:12px!important;box-shadow:0 10px 30px #10243d30!important}
+html body .auth{background:radial-gradient(circle at 80% 15%,#1eb9a52b,transparent 32%),linear-gradient(140deg,#101d35,#163e55 65%,#087f78)!important}
+html body .auth form{border:1px solid #ffffff40!important;border-radius:22px!important;box-shadow:0 28px 80px #07172955!important}
+html body .auth .brand-mark{background:linear-gradient(145deg,#20cbb5,#0d8e87)!important;color:#062d36!important}
+@media(max-width:1180px){
+ html body main#main{padding-left:22px!important;padding-right:22px!important}
+ html body .balance-hero-side{gap:9px!important}
+}
+@media(max-width:820px){
+ html body main#main{margin-left:0!important;padding:16px 14px 34px!important}
+ html body #appNav.sfdc-nav-bar{background:linear-gradient(180deg,#101d35,#172944)!important}
+ html body header.bank-sidebar.sfdc-global-header{background:rgba(255,255,255,.94)!important}
+ html body .bb-welcome{background:linear-gradient(115deg,#fff,#f1fbf9)!important}
+ html body main .kpis{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ html body main .kpi,html body main .metric-card{min-height:96px!important;padding:13px!important}
+ html body main .kpi b,html body main .metric-card b{font-size:19px!important}
+ html body .balance-hero-main{min-height:160px!important;padding:20px!important}
+ html body .balance-amount{font-size:clamp(30px,9vw,42px)!important}
+ html body .balance-hero-side{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ html body .act-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ html body main .fields{grid-template-columns:minmax(0,1fr)!important}
+ html body main .fields label.wide,html body main .fields .wide{grid-column:auto!important}
+ html body .bank-page-head,html body .dash-head,html body main>.bar:first-child,html body main>.page-head:first-child{align-items:flex-start!important;flex-direction:column!important}
+}
+@media(max-width:420px){
+ html body main#main{padding-left:11px!important;padding-right:11px!important}
+ html body main .kpi b,html body main .metric-card b{font-size:17px!important}
+ html body .hero-mini{padding:11px!important}
+ html body .hero-mini b{font-size:18px!important}
+ html body .act{grid-template-columns:32px minmax(0,1fr)!important;padding:8px!important}
+ html body .act span{width:30px!important;height:30px!important}
+}
