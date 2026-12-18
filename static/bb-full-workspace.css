@@ -181,3 +181,14 @@ html body .bb-amounts-hidden :is(.balance-amount,.hero-mini b,.account-balance b
  html body main .balance-hero-main{padding:17px!important}
 }
 @media(prefers-reduced-motion:reduce){html body *{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+
+/* Shell alignment refinements */
+@media(min-width:761px){
+ html body main#main{padding-top:92px!important}
+ html body .mobile-menu-toggle{display:none!important}
+}
+@media(max-width:760px){
+ html body header.bank-sidebar.sfdc-global-header{justify-content:space-between!important}
+ html body .mobile-menu-toggle{display:inline-grid!important;place-items:center!important;order:-1!important;width:38px!important;height:38px!important;border:1px solid #ffffff38!important;border-radius:8px!important;background:#ffffff12!important;color:#fff!important}
+ html body .sfdc-header-right{margin-left:auto!important}
+}
