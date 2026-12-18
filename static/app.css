@@ -3069,3 +3069,4 @@ html body .quick-actions :is(a,button):not(#x){border-radius:4px!important;backg
 .health-cols .followup-row small{display:block}
 @media (max-width:900px){.health-cols{grid-template-columns:minmax(0,1fr)}}
 @media print{.topbar,.subnav,.bottombar,nav,.btn{display:none!important}}
+.settle .hint{margin-bottom:10px;color:#5a6b82}.settle .fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}.settle #sOut table{width:100%;margin-top:6px}.settle #sOut th{font-size:15px;text-transform:none}

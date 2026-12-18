@@ -143,15 +143,15 @@ const route = safely(async () => {
   const [page, id] = location.hash.slice(1).split('/');
   // Accounts without full access (display only) see just these screens.
   const limited = me.access?.full === false;
-  if (limited && !['overview', 'eod', 'borrowers', 'people', 'loan', 'follow-ups', 'health', 'activity', 'account'].includes(page || 'overview')) { location.hash = '#overview'; return; }
-  const current = ['borrowers', 'lending', 'people', 'loan', 'activity', 'daily-transactions', 'finance', 'bank-portfolio', 'statements', 'bank-tools', 'collections', 'account', 'follow-ups', 'health', 'eod'].includes(page) ? page : 'overview';
+  if (limited && !['overview', 'eod', 'borrowers', 'people', 'loan', 'follow-ups', 'health', 'settle', 'activity', 'account'].includes(page || 'overview')) { location.hash = '#overview'; return; }
+  const current = ['borrowers', 'lending', 'people', 'loan', 'activity', 'daily-transactions', 'finance', 'bank-portfolio', 'statements', 'bank-tools', 'collections', 'account', 'follow-ups', 'health', 'settle', 'eod'].includes(page) ? page : 'overview';
   const navItems = (limited
-    ? [['overview', 'Dashboard'], ['borrowers', 'Loans'], ['people', 'People'], ['eod', 'Accounts'], ['follow-ups', 'Reminders'], ['health', 'Portfolio health'], ['activity', 'Activity log'], ['account', 'Profile & security']]
-    : [['overview', 'Dashboard'], ['borrowers', 'Loans'], ['lending', 'Lending'], ['people', 'People'], ['eod', 'Accounts'], ['follow-ups', 'Reminders'], ['collections', 'Collections'], ['health', 'Portfolio health'], ['statements', 'Statements'], ['bank-tools', 'Bank tools'], ['activity', 'Activity log'], ['account', 'Profile & security']]);
+    ? [['overview', 'Dashboard'], ['borrowers', 'Loans'], ['people', 'People'], ['eod', 'Accounts'], ['follow-ups', 'Reminders'], ['health', 'Portfolio health'], ['settle', 'Settlement quote'], ['activity', 'Activity log'], ['account', 'Profile & security']]
+    : [['overview', 'Dashboard'], ['borrowers', 'Loans'], ['lending', 'Lending'], ['people', 'People'], ['eod', 'Accounts'], ['follow-ups', 'Reminders'], ['collections', 'Collections'], ['health', 'Portfolio health'], ['settle', 'Settlement quote'], ['statements', 'Statements'], ['bank-tools', 'Bank tools'], ['activity', 'Activity log'], ['account', 'Profile & security']]);
   // Five sections instead of ten flat menu items; pages inside a section get a sub-tab strip.
   const groups = limited
-    ? [['Home', ['overview']], ['Loans', ['borrowers', 'people']], ['Money', ['eod']], ['Collect', ['follow-ups', 'health']], ['Account', ['activity', 'account']]]
-    : [['Home', ['overview']], ['Loans', ['borrowers', 'lending', 'people']], ['Money', ['eod', 'statements', 'bank-tools']], ['Collect', ['follow-ups', 'collections', 'health']], ['Account', ['activity', 'account']]];
+    ? [['Home', ['overview']], ['Loans', ['borrowers', 'people']], ['Money', ['eod']], ['Collect', ['follow-ups', 'health', 'settle']], ['Account', ['activity', 'account']]]
+    : [['Home', ['overview']], ['Loans', ['borrowers', 'lending', 'people']], ['Money', ['eod', 'statements', 'bank-tools']], ['Collect', ['follow-ups', 'collections', 'health', 'settle']], ['Account', ['activity', 'account']]];
   const pageName = Object.fromEntries(navItems);
   const pageKey = current === 'loan' ? 'borrowers' : current;
   const curGroup = groups.find(([, ks]) => ks.includes(pageKey)) || groups[0];
@@ -307,6 +307,7 @@ const route = safely(async () => {
   if (current === 'account') return account(main);
   if (current === 'follow-ups') return followUps(main);
   if (current === 'health') return healthPage(main);
+  if (current === 'settle') return settlePage(main);
   current === 'borrowers' ? borrowers(main) : overview(main);
 });
 window.onhashchange = () => { dlg.close(); closePrincipalPanel(); route(); };
@@ -927,6 +928,40 @@ function healthPage(main) {
     '<div class="health-cols"><div class="card"><div class="section-title"><h2>Collect first</h2><span class="hint">Highest overdue amounts</span></div>' + (prio.map(l => row(l, false)).join('') || '<div class="panel-empty">Nothing overdue. 🎉</div>') + '</div>' +
     '<div class="card"><div class="section-title"><h2>Top 5 exposures</h2><span class="hint">Largest principal still with borrowers</span></div>' + (top.map(l => row(l, true)).join('') || '<div class="panel-empty">No running loans.</div>') + '</div></div>';
   $('#hPrint').onclick = () => window.print();
+}
+
+// Settlement quote: asks the server's own quote engine what a borrower must pay to close (or part-pay) a loan on a date. Read-only.
+function settlePage(main) {
+  const loans = (data.loans || []).filter(l => l.status !== 'Closed' && Number(l.outstanding) > 0 && l.money_type !== 'Saving')
+    .sort((a, b) => String(a.name).localeCompare(String(b.name)));
+  main.innerHTML = '<div class="bar"><h1>Settlement quote</h1></div>' +
+    '<div class="card settle"><p class="hint">Pick a borrower to see exactly what they must pay to close the loan on a chosen date. Nothing is saved here.</p>' +
+    '<div class="fields"><label>Borrower / loan<select id="sLoan">' + (loans.length ? loans.map(l => '<option value="' + l.id + '">' + esc(l.name) + ' · ' + esc(l.code) + ' · ' + rs(l.outstanding) + '</option>').join('') : '<option value="">No running loans</option>') + '</select></label>' +
+    '<label>Quote for date<input id="sDate" type="date" value="' + esc(data.today) + '"></label>' +
+    '<label>Principal they will pay (₹) <small>leave empty = full closure</small><input id="sPrin" type="number" min="0" step="0.01" placeholder="Full principal"></label></div>' +
+    '<div class="preview" id="sOut" aria-live="polite">Choose a loan…</div><p style="margin-top:10px"><a class="btn" id="sWa" target="_blank" rel="noopener noreferrer" hidden>Send on WhatsApp</a></p></div>';
+  let turn = 0;
+  const run = safely(async () => {
+    const id = $('#sLoan').value; if (!id) return;
+    const l = loans.find(x => String(x.id) === id); const mine = ++turn;
+    const typed = $('#sPrin').value.trim();
+    const full = typed === '' || Number(typed) * 100 >= Number(l.outstanding);
+    const q = await call('loans/' + id + '/quote', 'POST', { date: $('#sDate').value || data.today, principal: full ? (Math.ceil(Number(l.outstanding)) / 100 + 0.01) : typed });
+    if (mine !== turn) return;
+    const payNow = full ? Number(q.outstanding) + Number(q.required) : Number(q.required) + Math.round(Number(typed) * 100);
+    $('#sOut').innerHTML = '<table><tbody>' +
+      '<tr><td>Principal outstanding</td><td class="num">' + rs(q.outstanding) + '</td></tr>' +
+      '<tr><td>Billed interest unpaid</td><td class="num">' + rs(q.interest_due) + '</td></tr>' +
+      '<tr><td>This month’s interest (not yet billed)</td><td class="num">' + rs(q.current_unbilled) + '</td></tr>' +
+      '<tr><td>Interest compulsory ' + (full ? 'to close' : 'with this part-payment') + '</td><td class="num">' + rs(q.required) + '</td></tr>' +
+      (full ? '' : '<tr><td>Principal after payment / new monthly interest</td><td class="num">' + rs(q.after) + ' / ' + rs(q.after_month_interest) + '</td></tr>') +
+      '<tr><th>' + (full ? 'Total to close the loan' : 'Total to pay now') + '</th><th class="num">' + rs(payNow) + '</th></tr></tbody></table>';
+    const digits = String(l.phone || '').replace(/\D/g, '');
+    const phone = digits.length === 10 ? '91' + digits : digits;
+    const msg = 'Hello ' + l.name + ', to ' + (full ? 'close' : 'part-pay') + ' your loan ' + l.code + ' on ' + dt($('#sDate').value || data.today) + ' the amount payable is ' + rs(payNow) + '. Please confirm.';
+    const wa = $('#sWa'); wa.hidden = !phone; wa.href = 'https://wa.me/' + phone + '?text=' + encodeURIComponent(msg);
+  });
+  ['#sLoan', '#sDate'].forEach(i => $(i).onchange = run); $('#sPrin').oninput = run; run();
 }
 function allocationPage(main) {
   const rows = data.allocations || [];
