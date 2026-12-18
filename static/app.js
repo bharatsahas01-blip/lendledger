@@ -165,7 +165,7 @@ const route = safely(async () => {
     <button type="button" class="menu-btn" id="menuBtn" aria-haspopup="dialog" aria-controls="navDrawer" aria-expanded="false"><span class="menu-lines" aria-hidden="true"></span><span>Menu</span></button>
     <a class="loanledger-side-brand" href="#overview" aria-label="Loan Ledger home"><span class="loanledger-logo-mark" aria-hidden="true"><svg viewBox="0 0 40 40"><path d="M7 16.5 20 7l13 9.5v15a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2z"/><path d="M14 33V21h12v12M12 16h16M17 16v-4h6v4"/></svg></span><span><b>LOAN LEDGER</b><small>LENDING MANAGEMENT</small></span></a>
     <label class="sfdc-global-search loanledger-side-search" for="crm-search"><span class="loanledger-search-title">FIND A BORROWER</span><span class="loanledger-search-input"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg><input id="crm-search" type="search" placeholder="Name, phone or loan ID" value="${esc(filter.q)}" autocomplete="off"></span></label>
-    <nav class="sfdc-nav bank-nav">${groups.map(g => `<a href="#${g[1][0]}" class="${g === curGroup ? 'on' : ''}" aria-current="${g === curGroup ? 'page' : 'false'}"><span class="nav-icon">${navIcon(iconKey(g))}</span><span class="nav-label">${g[0]}</span></a>`).join('')}</nav>
+    <div class="ws-name">${esc(me.business || me.name || "Workspace")}</div><nav class="sfdc-nav bank-nav">${groups.map(g => `<a href="#${g[1][0]}" class="${g === curGroup ? 'on' : ''}" aria-current="${g === curGroup ? 'page' : 'false'}"><span class="nav-icon">${navIcon(iconKey(g))}</span><span class="nav-label">${g[0]}</span></a>`).join('')}</nav>
     <a class="loanledger-account-link" href="#account"><span class="loanledger-account-avatar">${esc((me.name || me.business || 'L').slice(0,1).toUpperCase())}</span><span class="loanledger-account-copy"><b>${esc(me.name || me.business)}</b><small>Account & settings</small></span><span class="loanledger-account-chevron">›</span></a>
     <button type="button" class="sfdc-nav-meta" id="sidebarToggle" aria-label="Collapse sidebar" title="Collapse sidebar"><span class="sidebar-toggle-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M15 18l-6-6 6-6"/></svg></span><span class="sidebar-toggle-text">Collapse menu</span></button>
   </div>
@@ -774,7 +774,10 @@ function buildAcmeDashboard(main, context) {
     const ic = {a: '₹', b: '▤', c: '⏳', d: '%'};
     const card = (cls, icon, label, value, note) => '<article class="st-kpi ' + cls + '"><span class="st-ico">' + icon + '</span><span class="st-kl">' + label + '</span><b class="st-num">' + value + '</b><small>' + note + '</small></article>';
     k.innerHTML = card('g', ic.a, 'Money lent out', rs(t.outstanding), 'Still to come back') + card('b', ic.b, 'Running loans', String(t.active), (t.overdue_loans || late.length) + ' late · ' + soon.length + ' due soon') + card('o', ic.c, 'Interest pending', rs(t.interest_due), 'Billed, not yet received') + card('p', ic.d, 'Collection rate', Number(month.collection_pct || 0).toFixed(1) + '%', monthName(month.month) + ' interest collected');
-    st.prepend(k); dashboard.append(heading, st, content); }
+    const spark = (key, cls) => { const ms = (data.interestComparison || []).slice(-8); if (ms.length < 2) return ''; const mx = Math.max(1, ...ms.map(m => Number(m[key]) || 0)); return '<svg class="st-spark ' + cls + '" viewBox="0 0 100 24" preserveAspectRatio="none" aria-hidden="true"><polyline points="' + ms.map((m, i) => (i / (ms.length - 1) * 100).toFixed(1) + ',' + (22 - (Number(m[key]) || 0) / mx * 20).toFixed(1)).join(' ') + '"/></svg>'; };
+    const foot = '<div class="st-live"><span class="dot"></span>Live<em>' + dt(data.today) + '</em></div>';
+    [...k.children].forEach((el, i) => el.insertAdjacentHTML('beforeend', [spark('collected', 'g'), '', spark('pending', 'o'), spark('collection_pct', 'p')][i] + foot));
+    st.prepend(k); dashboard.append(heading, metrics, st, content); }
   else dashboard.append(heading, metrics, content);
   existingHeader.replaceWith(dashboard);
 }
