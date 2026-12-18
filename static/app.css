@@ -3059,3 +3059,13 @@ html body .acct-side .acct-card{border-radius:4px!important}
 html body .search-dd,html body dialog{border-radius:6px!important}
 html body :is(.kpi,.metric-card,.hero-mini,.card,.bank-panel,.quick-actions a,.quick-actions button,.quick-actions .act,.eod-total-kpi,.joint-summary-card,.pay-facts>*,.glance>*):not(#x):not(#y){border-radius:4px!important}
 html body .quick-actions :is(a,button):not(#x){border-radius:4px!important;background:#f4f7fb!important}
+
+/* Portfolio health */
+.health-cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:10px}
+.hbar-cell{width:26%;min-width:90px}
+.hbar{display:block;height:10px;border-radius:2px;background:#0a8f4e}
+.hbar.warn{background:#e0a100}.hbar.bad{background:#ed1c24}
+.health-cols .followup-row{display:grid;grid-template-columns:40px 1fr auto;gap:10px;align-items:center;text-decoration:none;color:inherit}
+.health-cols .followup-row small{display:block}
+@media (max-width:900px){.health-cols{grid-template-columns:minmax(0,1fr)}}
+@media print{.topbar,.subnav,.bottombar,nav,.btn{display:none!important}}

@@ -143,15 +143,15 @@ const route = safely(async () => {
   const [page, id] = location.hash.slice(1).split('/');
   // Accounts without full access (display only) see just these screens.
   const limited = me.access?.full === false;
-  if (limited && !['overview', 'eod', 'borrowers', 'people', 'loan', 'follow-ups', 'activity', 'account'].includes(page || 'overview')) { location.hash = '#overview'; return; }
-  const current = ['borrowers', 'lending', 'people', 'loan', 'activity', 'daily-transactions', 'finance', 'bank-portfolio', 'statements', 'bank-tools', 'collections', 'account', 'follow-ups', 'eod'].includes(page) ? page : 'overview';
+  if (limited && !['overview', 'eod', 'borrowers', 'people', 'loan', 'follow-ups', 'health', 'activity', 'account'].includes(page || 'overview')) { location.hash = '#overview'; return; }
+  const current = ['borrowers', 'lending', 'people', 'loan', 'activity', 'daily-transactions', 'finance', 'bank-portfolio', 'statements', 'bank-tools', 'collections', 'account', 'follow-ups', 'health', 'eod'].includes(page) ? page : 'overview';
   const navItems = (limited
-    ? [['overview', 'Dashboard'], ['borrowers', 'Loans'], ['people', 'People'], ['eod', 'Accounts'], ['follow-ups', 'Reminders'], ['activity', 'Activity log'], ['account', 'Profile & security']]
-    : [['overview', 'Dashboard'], ['borrowers', 'Loans'], ['lending', 'Lending'], ['people', 'People'], ['eod', 'Accounts'], ['follow-ups', 'Reminders'], ['collections', 'Collections'], ['statements', 'Statements'], ['bank-tools', 'Bank tools'], ['activity', 'Activity log'], ['account', 'Profile & security']]);
+    ? [['overview', 'Dashboard'], ['borrowers', 'Loans'], ['people', 'People'], ['eod', 'Accounts'], ['follow-ups', 'Reminders'], ['health', 'Portfolio health'], ['activity', 'Activity log'], ['account', 'Profile & security']]
+    : [['overview', 'Dashboard'], ['borrowers', 'Loans'], ['lending', 'Lending'], ['people', 'People'], ['eod', 'Accounts'], ['follow-ups', 'Reminders'], ['collections', 'Collections'], ['health', 'Portfolio health'], ['statements', 'Statements'], ['bank-tools', 'Bank tools'], ['activity', 'Activity log'], ['account', 'Profile & security']]);
   // Five sections instead of ten flat menu items; pages inside a section get a sub-tab strip.
   const groups = limited
-    ? [['Home', ['overview']], ['Loans', ['borrowers', 'people']], ['Money', ['eod']], ['Collect', ['follow-ups']], ['Account', ['activity', 'account']]]
-    : [['Home', ['overview']], ['Loans', ['borrowers', 'lending', 'people']], ['Money', ['eod', 'statements', 'bank-tools']], ['Collect', ['follow-ups', 'collections']], ['Account', ['activity', 'account']]];
+    ? [['Home', ['overview']], ['Loans', ['borrowers', 'people']], ['Money', ['eod']], ['Collect', ['follow-ups', 'health']], ['Account', ['activity', 'account']]]
+    : [['Home', ['overview']], ['Loans', ['borrowers', 'lending', 'people']], ['Money', ['eod', 'statements', 'bank-tools']], ['Collect', ['follow-ups', 'collections', 'health']], ['Account', ['activity', 'account']]];
   const pageName = Object.fromEntries(navItems);
   const pageKey = current === 'loan' ? 'borrowers' : current;
   const curGroup = groups.find(([, ks]) => ks.includes(pageKey)) || groups[0];
@@ -306,6 +306,7 @@ const route = safely(async () => {
   if (current === 'activity') return activity(main);
   if (current === 'account') return account(main);
   if (current === 'follow-ups') return followUps(main);
+  if (current === 'health') return healthPage(main);
   current === 'borrowers' ? borrowers(main) : overview(main);
 });
 window.onhashchange = () => { dlg.close(); closePrincipalPanel(); route(); };
@@ -902,6 +903,30 @@ function peoplePage(main) {
   const byKey = new Map(rows.map(r => [r.key, r]));
   document.querySelectorAll('#peopleTable .person-row').forEach(tr => { const go = () => openPerson(byKey.get(tr.dataset.person)); tr.onclick = go; tr.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } }; });
   $('#pq').oninput = e => { const q = e.target.value.trim().toLowerCase(); document.querySelectorAll('#peopleTable tbody tr').forEach(tr => { tr.hidden = !!q && !tr.textContent.toLowerCase().includes(q); }); };
+}
+
+// Portfolio health: read-only risk view built from the loans already loaded (no stored data or calculations change).
+function healthPage(main) {
+  const loans = (data.loans || []).filter(l => l.status !== 'Closed' && Number(l.outstanding) > 0 && l.money_type !== 'Saving');
+  const out = loans.reduce((a, l) => a + Number(l.outstanding || 0), 0);
+  const overdueAmt = loans.reduce((a, l) => a + Number(l.overdue_amount || 0), 0);
+  const late = loans.filter(l => Number(l.dpd) > 0);
+  const atRisk = late.reduce((a, l) => a + Number(l.outstanding || 0), 0);
+  const par = out ? atRisk / out * 100 : 0;
+  const pct = v => out ? (v / out * 100).toFixed(1) + '%' : '0%';
+  const buckets = [['On time / due today', l => !(Number(l.dpd) > 0), 'ok'], ['1–30 days late', l => l.dpd >= 1 && l.dpd <= 30, 'warn'], ['31–60 days late', l => l.dpd >= 31 && l.dpd <= 60, 'warn'], ['61–90 days late', l => l.dpd >= 61 && l.dpd <= 90, 'bad'], ['90+ days late', l => l.dpd > 90, 'bad']];
+  const rows = buckets.map(([name, f, c]) => { const g = loans.filter(f); const o = g.reduce((a, l) => a + Number(l.outstanding || 0), 0); const d = g.reduce((a, l) => a + Number(l.overdue_amount || 0), 0);
+    return '<tr><td><b>' + name + '</b></td><td class="num">' + g.length + '</td><td class="num">' + rs(o) + '</td><td class="num">' + rs(d) + '</td><td class="num">' + pct(o) + '</td><td class="hbar-cell"><span class="hbar ' + c + '" style="width:' + (out ? Math.max(o / out * 100, o ? 2 : 0) : 0).toFixed(1) + '%"></span></td></tr>'; }).join('');
+  const top = [...loans].sort((a, b) => Number(b.outstanding) - Number(a.outstanding)).slice(0, 5);
+  const prio = [...late].sort((a, b) => Number(b.overdue_amount) - Number(a.overdue_amount) || b.dpd - a.dpd).slice(0, 8);
+  const row = (l, expo) => '<a class="followup-row" href="#loan/' + l.id + '"><span class="followup-date"><b>' + esc((l.name || '?').slice(0, 1).toUpperCase()) + '</b></span><span><b>' + esc(l.name) + '</b><small>' + esc(l.code) + (l.dpd > 0 ? ' · ' + l.dpd + ' days late' : '') + '</small></span><span class="num"><b>' + rs(!expo && l.dpd > 0 ? l.overdue_amount : l.outstanding) + '</b><small>' + (!expo && l.dpd > 0 ? 'overdue' : pct(Number(l.outstanding)) + ' of portfolio') + '</small></span></a>';
+  main.innerHTML = '<div class="bar"><h1>Portfolio health</h1><button type="button" class="btn alt" id="hPrint">Print / Save PDF</button></div>' +
+    '<div class="kpis">' + kpi('Total outstanding', rs(out), loans.length + ' running loans') + kpi('Overdue amount', rs(overdueAmt), late.length + ' loan(s) late', 'due') +
+    kpi('Portfolio at risk', par.toFixed(1) + '%', 'Principal left on late loans ' + rs(atRisk), par > 20 ? 'due' : '') + kpi('Largest exposure', top[0] ? pct(Number(top[0].outstanding)) : '0%', top[0] ? esc(top[0].name) : 'No loans') + '</div>' +
+    '<div class="card"><div class="section-title"><h2>Ageing of the portfolio</h2><span class="hint">How much money sits in each lateness band</span></div><div class="table-wrap"><table><thead><tr><th>Band</th><th class="num">Loans</th><th class="num">Principal left</th><th class="num">Overdue</th><th class="num">Share</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div></div>' +
+    '<div class="health-cols"><div class="card"><div class="section-title"><h2>Collect first</h2><span class="hint">Highest overdue amounts</span></div>' + (prio.map(l => row(l, false)).join('') || '<div class="panel-empty">Nothing overdue. 🎉</div>') + '</div>' +
+    '<div class="card"><div class="section-title"><h2>Top 5 exposures</h2><span class="hint">Largest principal still with borrowers</span></div>' + (top.map(l => row(l, true)).join('') || '<div class="panel-empty">No running loans.</div>') + '</div></div>';
+  $('#hPrint').onclick = () => window.print();
 }
 function allocationPage(main) {
   const rows = data.allocations || [];
