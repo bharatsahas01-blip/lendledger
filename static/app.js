@@ -526,6 +526,32 @@ function overview(main) {
       hero.before(grid); grid.append(col, rail); after.forEach(n => { if (n !== lower) col.append(n); }); rail.append(lower);
     }
   }
+  // BB-style welcome strip: presentation only; values reuse the existing dashboard summary.
+  const bbWelcome = document.createElement('section');
+  bbWelcome.className = 'bb-welcome';
+  const bbHour = new Date(Date.now() + 5.5 * 36e5).getUTCHours();
+  bbWelcome.innerHTML = `
+    <div class="bb-welcome-copy">
+      <span class="bb-date">${esc(dt(data.today))}</span>
+      <h1>Good ${bbHour < 12 ? 'morning' : bbHour < 17 ? 'afternoon' : 'evening'}, ${esc(me.name || me.business || 'there')}</h1>
+      <p>Loan · lending summary</p>
+      <div class="bb-status-chips">
+        <span class="is-late"><b>${late.length}</b> late</span>
+        <span><b>${soon.length}</b> due this week</span>
+        <span><b>${t.active}</b> running loans</span>
+        <span class="is-good"><b>${Number(selectedInterestMonth.collection_pct || 0).toFixed(0)}%</b> collected this month</span>
+      </div>
+    </div>
+    <button type="button" class="bb-amount-toggle" id="bbAmountToggle" aria-pressed="false">◉ <span>Hide amounts</span></button>`;
+  const bbGrid = main.querySelector('.home-grid');
+  if (bbGrid) bbGrid.before(bbWelcome);
+  const bbAmountToggle = bbWelcome.querySelector('#bbAmountToggle');
+  if (bbAmountToggle) bbAmountToggle.addEventListener('click', () => {
+    const hidden = bbAmountToggle.getAttribute('aria-pressed') !== 'true';
+    bbAmountToggle.setAttribute('aria-pressed', String(hidden));
+    bbAmountToggle.querySelector('span').textContent = hidden ? 'Show amounts' : 'Hide amounts';
+    main.classList.toggle('bb-amounts-hidden', hidden);
+  });
   // Split the long portfolio page into two in-widget workspaces.
   // Keep the dashboard summary and action rail together; move analytics and reports
   // into their own tab without re-rendering or changing any source calculations.
