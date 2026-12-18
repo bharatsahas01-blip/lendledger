@@ -697,6 +697,79 @@ function overview(main) {
     $('#stPrin').onclick = () => $('#principalPanelOpen') && $('#principalPanelOpen').click();
     $('#stInt').onclick = () => { const b = $('#interestCollectionToggle'); if (b) { b.click(); b.scrollIntoView({behavior: 'smooth', block: 'center'}); } };
   } }
+  buildAcmeDashboard(main, { totals: t, selectedInterestMonth, late, soon });
+}
+
+function buildAcmeDashboard(main, context) {
+  // Presentation-only dashboard composition. All displayed figures come from the
+  // already-calculated dashboard payload; no financial formulas or API calls here.
+  const { totals: t, selectedInterestMonth: month, late, soon } = context;
+  const existingHeader = main.querySelector('.bank-page-head.dash-head');
+  const quickActions = main.querySelector('.act-grid.bk-quick');
+  const alert = main.querySelector('.bk-alert');
+  const balance = main.querySelector('.balance-hero');
+  const interest = main.querySelector('.interest-collection-widget');
+  const homeGrid = main.querySelector('.home-grid');
+  if (!existingHeader || !balance || !homeGrid || main.querySelector('.ll-acme-dashboard')) return;
+
+  const dashboard = document.createElement('section');
+  dashboard.className = 'll-acme-dashboard';
+  const heading = document.createElement('div');
+  heading.className = 'll-acme-page-heading';
+  heading.innerHTML = '<div><div class="ll-acme-kicker">LENDLEDGER / WORKSPACE</div><h1>Dashboard</h1><p>Portfolio performance and what needs your attention today.</p></div>';
+  const actions = existingHeader.querySelector('.bank-head-actions');
+  const eye = existingHeader.querySelector('.eye-toggle');
+  const actionBar = document.createElement('div');
+  actionBar.className = 'll-acme-page-actions';
+  if (actions) actionBar.append(actions);
+  if (eye) actionBar.append(eye);
+  heading.append(actionBar);
+
+  const metrics = document.createElement('div');
+  metrics.className = 'll-acme-metric-strip';
+  const metric = (label, value, note, tone) => {
+    const card = document.createElement('article');
+    card.className = 'll-acme-metric ' + (tone || '');
+    const l = document.createElement('span'); l.className = 'll-acme-metric-label'; l.textContent = label;
+    const v = document.createElement('strong'); v.className = 'll-acme-metric-value'; v.textContent = value;
+    const n = document.createElement('small'); n.textContent = note;
+    card.append(l, v, n); return card;
+  };
+  metrics.append(
+    metric('Outstanding principal', rs(t.outstanding), 'Still to be returned', 'blue'),
+    metric('Active loans', String(t.active), 'Currently running'),
+    metric('Interest received', rs(t.interest_paid), 'Recognised revenue', 'green'),
+    metric('Interest pending', rs(t.interest_due), 'Billed, not yet received', 'amber'),
+    metric('Collection rate', Number(month.collection_pct || 0).toFixed(1) + '%', monthName(month.month) + ' collection'),
+    metric('Overdue loans', String(t.overdue_loans || late.length), late.length + ' borrowers need attention', late.length ? 'red' : 'green')
+  );
+
+  const content = document.createElement('div');
+  content.className = 'll-acme-dashboard-content';
+  const mainColumn = document.createElement('div');
+  mainColumn.className = 'll-acme-dashboard-primary';
+  const sideColumn = document.createElement('aside');
+  sideColumn.className = 'll-acme-dashboard-side';
+  mainColumn.append(balance);
+  if (interest) mainColumn.append(interest);
+  mainColumn.append(homeGrid);
+  if (alert) sideColumn.append(alert);
+  if (quickActions) {
+    const quickPanel = document.createElement('section');
+    quickPanel.className = 'll-acme-quick-panel';
+    const quickTitle = document.createElement('h2'); quickTitle.textContent = 'Quick actions';
+    quickPanel.append(quickTitle, quickActions);
+    sideColumn.append(quickPanel);
+  }
+  const attention = homeGrid.querySelector('.home-rail');
+  if (attention) {
+    attention.classList.add('ll-acme-attention');
+    const h = document.createElement('h2'); h.textContent = 'Needs attention';
+    attention.prepend(h);
+  }
+  content.append(mainColumn, sideColumn);
+  dashboard.append(heading, metrics, content);
+  existingHeader.replaceWith(dashboard);
 }
 
 // Bank-style filter bar for a table: search, optional dropdowns on columns, and a date range (rows carry data-d="YYYY-MM-DD").
