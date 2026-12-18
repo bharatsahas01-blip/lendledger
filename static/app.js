@@ -766,6 +766,7 @@ function buildAcmeDashboard(main, context) {
     attention.classList.add('ll-acme-attention');
     const h = document.createElement('h2'); h.textContent = 'Needs attention';
     attention.prepend(h);
+    sideColumn.append(attention);
   }
   content.append(mainColumn, sideColumn);
   dashboard.append(heading, metrics, content);
