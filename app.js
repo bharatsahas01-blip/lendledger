@@ -524,16 +524,20 @@ async function api(req, method, url, body, headers) {
   if (method === 'PUT' && url.startsWith(allocationDeletePrefix)) {
     const allocationId = Number(url.slice(allocationDeletePrefix.length));
     if (!Number.isSafeInteger(allocationId) || allocationId < 1) throw bad('Invalid allocation ID.');
-    const existing = await get('SELECT id,name,amount,date,bank_name,money_type,saving_type FROM money_allocations WHERE id=? AND user_id=?', allocationId, uid);
-    if (!existing) throw new HttpError(404, 'Savings record not found.');
-    if (existing.money_type !== 'Saving') throw bad('Only savings records can be edited here.');
+    const existing = await get('SELECT id,name,amount,date,bank_name,money_type,saving_type,transaction_type FROM money_allocations WHERE id=? AND user_id=?', allocationId, uid);
+    if (!existing) throw new HttpError(404, 'Record not found.');
+    const isLend = existing.money_type === 'Lend';
     const name = text(body, 'name', 100, true, 'Name');
     const phoneValue = phone(body, 'phone', 'Phone', false);
     const amount = money(body, 'amount', 'Amount');
     const date = day(body.date, 'Date');
     const bank_name = choice(body, 'bank_name', ALL_BANKS);
-    const saving_type = text(body, 'saving_type', 60, true, 'Investment type');
-    if (date >= FULL_LEDGER_START_DATE) {
+    const saving_type = isLend ? existing.saving_type : text(body, 'saving_type', 60, true, 'Investment type');
+    if (isLend) {
+      const got = await get('SELECT COALESCE(SUM(amount),0) AS t FROM money_allocation_payments WHERE allocation_id=? AND user_id=?', allocationId, uid);
+      if (amount < Number(got.t)) throw bad('Amount cannot be less than what has already been received (₹' + (Number(got.t) / 100).toLocaleString('en-IN', {minimumFractionDigits:2, maximumFractionDigits:2}) + ').');
+    }
+    if ((!isLend || existing.transaction_type === 'debit') && date >= FULL_LEDGER_START_DATE) {
       let available = await getBankLiveBalance(uid, bank_name);
       if (bank_name === existing.bank_name && existing.date >= FULL_LEDGER_START_DATE) available += Number(existing.amount);
       if (amount > available) {
@@ -542,8 +546,8 @@ async function api(req, method, url, body, headers) {
       }
     }
     await run('UPDATE money_allocations SET name=?,phone=?,amount=?,date=?,bank_name=?,saving_type=? WHERE id=? AND user_id=? AND money_type=?',
-      name, phoneValue, amount, date, bank_name, saving_type, allocationId, uid, 'Saving');
-    await log(uid, 'Savings allocation edited', name + ' · ' + bank_name + ' · Rs ' + (amount/100).toFixed(2));
+      name, phoneValue, amount, date, bank_name, saving_type, allocationId, uid, existing.money_type);
+    await log(uid, isLend ? 'Lending record edited' : 'Savings allocation edited', name + ' · ' + bank_name + ' · Rs ' + (amount/100).toFixed(2));
     return { ok:true };
   }
   if (method === 'DELETE' && url.startsWith(allocationDeletePrefix)) {
@@ -652,6 +656,20 @@ async function api(req, method, url, body, headers) {
     const result = await run('INSERT INTO joint_account_entries(user_id,bank_name,date,name,direction,amount,entry_type) VALUES(?,?,?,?,?,?,?) RETURNING id', uid, bank_name, date, name, direction, amount, entry_type);
     await log(uid, 'Joint pensioner account entry added', bank_name + ' · ' + date + ' · ' + name + ' · ' + direction.toUpperCase() + ' · ' + entry_type);
     return { id: Number(result.lastInsertRowid) };
+  }
+  if (method === 'PUT' && url.startsWith('/api/joint-account-entries/')) {
+    const entryId = Number(url.slice('/api/joint-account-entries/'.length));
+    if (!Number.isSafeInteger(entryId) || entryId < 1) throw bad('Invalid entry ID.');
+    const bank_name = choice(body, 'bank_name', ['ICICI','SBI']);
+    const date = day(body.date, 'Date');
+    const name = text(body, 'name', 100, true, 'Name');
+    const direction = choice(body, 'direction', ['credit','debit']);
+    const amount = money(body, 'amount', 'Amount');
+    const entry_type = choice(body, 'entry_type', ['EMI','Interest','Principal']);
+    const result = await run('UPDATE joint_account_entries SET bank_name=?,date=?,name=?,direction=?,amount=?,entry_type=? WHERE id=? AND user_id=?', bank_name, date, name, direction, amount, entry_type, entryId, uid);
+    if (!result.rowCount) throw new HttpError(404, 'Joint account entry not found.');
+    await log(uid, 'Joint pensioner account entry edited', bank_name + ' · ' + date + ' · ' + name + ' · ' + direction.toUpperCase() + ' · ' + entry_type);
+    return { ok: true };
   }
   if (method === 'DELETE' && url.startsWith('/api/joint-account-entries/')) {
     const entryId = Number(url.slice('/api/joint-account-entries/'.length));
