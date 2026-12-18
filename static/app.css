@@ -2970,3 +2970,44 @@ html body .acct-side .acct-card.low .acct-label{display:block!important;grid-are
 html body .acct-side{max-height:calc(100vh - var(--top) - 24px);overflow-y:auto;scrollbar-width:none}
 html body .acct-side::-webkit-scrollbar{display:none}
 @media (max-width:980px){html body .acct-side{max-height:none;overflow:visible}html body .acct-side .acct-cards{grid-template-columns:repeat(auto-fill,minmax(180px,1fr))!important}}
+
+/* ===== Compact spacing pass: less empty space, more on screen ===== */
+@media (min-width:1024px){
+  html body #root.has-subnav main{padding-top:calc(var(--app-top) + 52px + 14px)!important}
+  html body #root:not(.has-subnav) main{padding-top:calc(var(--app-top) + 16px)!important}
+  html body .subnav{height:46px}
+  html body #root.has-subnav main{padding-top:calc(var(--app-top) + 46px + 14px)!important}
+}
+html body main>.bar:first-child,html body main>.bank-page-head:first-child,html body main>.page-head:first-child{padding:10px 16px!important;margin-bottom:10px!important}
+html body main>.bar:first-child h1{font-size:20px!important;margin:0 auto 0 0}
+html body main>*{margin-bottom:0}
+html body main>.card,html body main>section,html body main>.grid,html body main>.kpis{margin-top:0}
+html body .kpis,html body .bank-metrics,html body .insight-grid{gap:10px!important;margin-bottom:10px!important}
+html body .kpi,html body .metric-card,html body .hero-mini{padding:10px 14px!important}
+html body .kpi b,html body .metric-card b,html body .hero-mini b{font-size:20px!important}
+html body .card{padding-top:14px;padding-bottom:14px}
+html body .section-title{margin:6px 0 8px!important}
+html body .home-grid{gap:12px!important}
+html body .dash-head,html body .home-hero{padding:12px 18px!important;margin-bottom:10px!important}
+html body .dash-head h1,html body .home-hero h1{font-size:22px!important;margin:0!important}
+html body .glance{margin-top:6px!important;gap:6px!important}
+html body .glance>*{padding:4px 10px!important;font-size:12.5px!important}
+html body .bk-quick{gap:8px!important;margin:0 0 10px!important}
+html body .bk-quick .act,html body .bk-quick .act:first-child{padding:8px 6px!important;gap:4px!important;flex-direction:column}
+html body .bk-quick .act span,html body .bk-quick .act:first-child span{width:34px!important;height:34px!important}
+html body .bk-quick .act b{font-size:13.5px!important}
+html body .bk-quick .act small{font-size:11px!important}
+html body .balance-hero-main{padding:14px 18px!important}
+html body .balance-hero-main b,html body .balance-hero-main .big{font-size:clamp(28px,3.2vw,38px)!important}
+html body #loanFilterBar.inline-filter-bar{padding:8px 12px!important;margin-bottom:8px!important;gap:8px!important}
+html body .bank-filter-bar{padding:8px 12px!important;margin-bottom:8px!important}
+html body label{margin-bottom:0}
+html body table td{padding-top:7px!important;padding-bottom:7px!important}
+html body table th{padding-top:8px!important;padding-bottom:8px!important}
+html body .tabs,html body [id=tabs]{margin-bottom:8px!important}
+html body .acct-split{gap:14px!important}
+html body main>.glance{margin:0 0 10px!important}
+@media (max-width:700px){
+  html body .kpis,html body .bank-metrics{gap:8px!important}
+  html body .bk-quick .act small{display:none!important}
+}
