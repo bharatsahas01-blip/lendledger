@@ -1369,10 +1369,10 @@ async function bankToolsPage(main) {
   };
   tabButtons.forEach(b=>b.onclick=()=>setBankTab(b.dataset.bankTab));
   let reconciliation=null;
-  const csvRows=src=>{const out=[];let row=[],v='',q=false;for(let i=0;i<src.length;i++){const c=src[i];if(q){if(c==='"'&&src[i+1]==='"'){v+='"';i++;}else if(c==='"')q=false;else v+=c;}else if(c==='"')q=true;else if(c===','){row.push(v);v='';}else if(c==='\\n'||c==='\\r'){if(c==='\\r'&&src[i+1]==='\\n')i++;row.push(v);if(row.some(x=>x.trim()))out.push(row);row=[];v='';}else v+=c;}row.push(v);if(row.some(x=>x.trim()))out.push(row);return out;};
-  const hk=v=>String(v||'').trim().toLowerCase().replace(/[\\s_\\-]+/g,'');
-  const rd=v=>{const x=String(v||'').trim();if(/^\\d{4}-\\d{2}-\\d{2}$/.test(x))return x;const m=x.match(/^(\\d{1,2})[\\/-](\\d{1,2})[\\/-](\\d{4})$/);return m?m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0'):'';};
-  const pa=v=>{let x=String(v??'').replace(/[₹,\\s]/g,'').trim();if(!x)return 0;const neg=/^\\(.*\\)$/.test(x);x=x.replace(/[()]/g,'');const n=Number(x);return Number.isFinite(n)?Math.round(Math.abs(n)*100)*(neg?-1:1):NaN;};
+  const csvRows=src=>{const out=[];let row=[],v='',q=false;for(let i=0;i<src.length;i++){const c=src[i];if(q){if(c==='"'&&src[i+1]==='"'){v+='"';i++;}else if(c==='"')q=false;else v+=c;}else if(c==='"')q=true;else if(c===','){row.push(v);v='';}else if(c==='\n'||c==='\r'){if(c==='\r'&&src[i+1]==='\n')i++;row.push(v);if(row.some(x=>x.trim()))out.push(row);row=[];v='';}else v+=c;}row.push(v);if(row.some(x=>x.trim()))out.push(row);return out;};
+  const hk=v=>String(v||'').trim().toLowerCase().replace(/[\s_\-]+/g,'');
+  const rd=v=>{const x=String(v||'').trim();if(/^\d{4}-\d{2}-\d{2}$/.test(x))return x;const m=x.match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})$/);return m?m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0'):'';};
+  const pa=v=>{let x=String(v??'').replace(/[₹,\s]/g,'').trim();if(!x)return 0;const neg=/^\(.*\)$/.test(x);x=x.replace(/[()]/g,'');const n=Number(x);return Number.isFinite(n)?Math.round(Math.abs(n)*100)*(neg?-1:1):NaN;};
   const rm=p=>'₹'+(Math.abs(p)/100).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
   $('#reconFile').onchange=()=>$('#reconFileName').textContent=$('#reconFile').files[0]?.name||'';
   $('#reconRun').onclick=safely(async()=>{
@@ -1386,7 +1386,7 @@ async function bankToolsPage(main) {
     if(dc<0||nc<0||((dr<0||cr<0)&&ac<0))throw Error('CSV needs Date, Description and Debit/Credit or Amount/Type columns.');
     const stmt=[];for(let i=1;i<rows.length;i++){const r=rows[i],date=rd(r[dc]),description=String(r[nc]||'').trim();if(!date||!description)continue;let amount;
       if(dr>=0||cr>=0){const d=dr<0?0:pa(r[dr]),c=cr<0?0:pa(r[cr]);if(!Number.isFinite(d)||!Number.isFinite(c))continue;amount=Math.abs(c)-Math.abs(d);}
-      else{const n=pa(r[ac]),type=String(r[tc]||'').toLowerCase();if(!Number.isFinite(n))continue;amount=/debit|withdraw|\\bdr\\b/.test(type)?-Math.abs(n):/credit|deposit|\\bcr\\b/.test(type)?Math.abs(n):n;}
+      else{const n=pa(r[ac]),type=String(r[tc]||'').toLowerCase();if(!Number.isFinite(n))continue;amount=/debit|withdraw|\bdr\b/.test(type)?-Math.abs(n):/credit|deposit|\bcr\b/.test(type)?Math.abs(n):n;}
       if(amount&&date>=start&&date<=end)stmt.push({date,description,amount});
     }
     if(!stmt.length)throw Error('No valid transactions found within the selected statement period.');
