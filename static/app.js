@@ -769,7 +769,13 @@ function buildAcmeDashboard(main, context) {
     sideColumn.append(attention);
   }
   content.append(mainColumn, sideColumn);
-  dashboard.append(heading, metrics, content);
+  const st = main.querySelector('.st-home');
+  if (st) { const k = document.createElement('div'); k.className = 'st-kpis';
+    const ic = {a: '₹', b: '▤', c: '⏳', d: '%'};
+    const card = (cls, icon, label, value, note) => '<article class="st-kpi ' + cls + '"><span class="st-ico">' + icon + '</span><span class="st-kl">' + label + '</span><b class="st-num">' + value + '</b><small>' + note + '</small></article>';
+    k.innerHTML = card('g', ic.a, 'Money lent out', rs(t.outstanding), 'Still to come back') + card('b', ic.b, 'Running loans', String(t.active), (t.overdue_loans || late.length) + ' late · ' + soon.length + ' due soon') + card('o', ic.c, 'Interest pending', rs(t.interest_due), 'Billed, not yet received') + card('p', ic.d, 'Collection rate', Number(month.collection_pct || 0).toFixed(1) + '%', monthName(month.month) + ' interest collected');
+    st.prepend(k); dashboard.append(heading, st, content); }
+  else dashboard.append(heading, metrics, content);
   existingHeader.replaceWith(dashboard);
 }
 
