@@ -1751,3 +1751,16 @@ fetch('/api/me').then(r => r.ok ? start() : showAuth());
   };
   new MutationObserver(() => { if (!queued) { queued = true; requestAnimationFrame(label); } }).observe(document.body, {childList: true, subtree: true});
 })();
+
+// Name suggestions: while typing a name, offer names already used (loans, lending, savings). New names can still be typed freely.
+document.addEventListener('focusin', e => {
+  const el = e.target;
+  if (!(el instanceof HTMLInputElement) || el.name !== 'name' || el.closest('#auth') || typeof data === 'undefined' || !data) return;
+  const seen = new Map();
+  [...(data.loans || []), ...(data.allocations || [])].forEach(r => { const n = String(r.name || '').trim(); if (n && !seen.has(n.toLowerCase())) seen.set(n.toLowerCase(), n); });
+  let dl = document.getElementById('nameSuggest');
+  if (!dl) { dl = document.createElement('datalist'); dl.id = 'nameSuggest'; document.body.appendChild(dl); }
+  dl.innerHTML = [...seen.values()].sort((a, b) => a.localeCompare(b)).map(n => '<option value="' + esc(n) + '"></option>').join('');
+  el.setAttribute('list', 'nameSuggest');
+  el.setAttribute('autocomplete', 'off');
+});
