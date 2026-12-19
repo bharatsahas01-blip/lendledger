@@ -95,7 +95,7 @@ document.addEventListener('click', event => {
 
 async function showAuth(signup = false) {
   const cfg = await (await fetch('/api/config')).json();
-  root.innerHTML = `<div class="auth"><aside class="auth-hero" aria-hidden="true"><div class="ah-brand"><span class="ah-mark">LL</span><b>LendLedger</b></div><h2>Every rupee lent,<br>tracked to the paisa.</h2><p>A private ledger for lenders who like things exact.</p><ul><li><b>Interest and dues</b> worked out for you, every day</li><li><b>Collections desk</b> with who to call and what to say</li><li><b>Your own data</b> — each account is completely separate</li></ul><div class="ah-foot">Loans · Lending · Savings · Banks</div></aside><form id="auth"><div class="logo"><span class="brand-mark" aria-hidden="true">LL</span><span class="brand-copy">Lend<span>Ledger</span></span><small>PRIVATE LENDING</small></div>
+  root.innerHTML = `<div class="auth"><form id="auth"><div class="logo"><span class="brand-mark" aria-hidden="true">LL</span><span class="brand-copy">Lend<span>Ledger</span></span><small>PRIVATE LENDING</small></div>
   <p>${signup ? 'Create your private lender account' : 'Sign in to your borrower tracker'}</p><div class="err" hidden></div>
   ${signup ? '<label>Your name<input name="name" required maxlength="100"></label><label>Business name<input name="business" maxlength="100"></label>' : ''}
   <label>Email<input name="email" type="email" required autocomplete="username"></label>
@@ -156,41 +156,28 @@ const route = safely(async () => {
   const pageKey = current === 'loan' ? 'borrowers' : current;
   const curGroup = groups.find(([, ks]) => ks.includes(pageKey)) || groups[0];
   const iconKey = g => g[0] === 'Account' ? 'account' : g[1][0];
-  root.innerHTML = `<a class="skip-link" href="#main" onclick="event.preventDefault();document.getElementById('main').focus()">Skip to content</a>
-  <div class="ll-acme-topbar">
+  root.innerHTML = `<a class="skip-link" href="#main" onclick="event.preventDefault();document.getElementById('main').focus()">Skip to content</a><header class="bank-sidebar sfdc-global-header">
     <button type="button" class="mobile-menu-toggle" id="mobileNavToggle" aria-label="Open navigation" aria-expanded="false">☰</button>
-    <a class="ll-acme-brand" href="#overview" aria-label="LendLedger dashboard"><span class="ll-acme-brand-mark">LL</span><span>LendLedger</span></a>
-    <label class="ll-acme-global-search loanledger-search-input" for="crm-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg><input id="crm-search" type="search" placeholder="Search your workspace — borrowers, loans, accounts" value="${esc(filter.q)}" autocomplete="off"></label>
-    <div class="ll-acme-top-actions">
-      <button type="button" class="ll-acme-icon-button" id="refreshData" aria-label="Refresh all data" title="Refresh">↻</button>
-      <button type="button" class="notification-bell ll-acme-icon-button" id="notificationBell" aria-label="Follow-up notifications" title="Notifications"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg><span class="notification-count" id="notificationCount" hidden>0</span></button>
-      <button type="button" class="ll-acme-icon-button" id="appearanceToggle" aria-label="Switch appearance" title="Appearance">${currentTheme === 'dark' ? '☀' : '☾'}</button>
-      <button class="ll-acme-user-avatar" id="out" title="Sign out" aria-label="Sign out">${esc((me.name || me.business || 'L').slice(0,1).toUpperCase())}</button>
-    </div>
+    <div class="sfdc-header-right"><span class="sfdc-context">LOAN LEDGER WORKSPACE</span><button type="button" class="appearance-toggle" id="refreshData" aria-label="Refresh all data" title="Refresh all data"><span aria-hidden="true">↻</span></button><button type="button" class="notification-bell" id="notificationBell" aria-label="Follow-up notifications" title="Follow-up notifications"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg><span class="notification-count" id="notificationCount" hidden>0</span></button><button type="button" class="appearance-toggle" id="appearanceToggle" aria-label="Switch to dark appearance" title="Switch to dark appearance"><span aria-hidden="true">${currentTheme === 'dark' ? '☀' : '☾'}</span></button><button class="sfdc-signout" id="out" title="Sign out" aria-label="Sign out">⇥</button></div>
     <div class="notification-panel" id="notificationPanel" hidden><div class="notification-panel-head"><b>Follow-up alerts</b><a href="#follow-ups">View all</a></div><div id="notificationItems"><p class="panel-empty">Loading reminders…</p></div></div>
+  </header>
+  <div class="sfdc-nav-bar" id="appNav">
+    <button type="button" class="menu-btn" id="menuBtn" aria-haspopup="dialog" aria-controls="navDrawer" aria-expanded="false"><span class="menu-lines" aria-hidden="true"></span><span>Menu</span></button>
+    <a class="loanledger-side-brand" href="#overview" aria-label="Loan Ledger home"><span class="loanledger-logo-mark" aria-hidden="true"><svg viewBox="0 0 40 40"><path d="M7 16.5 20 7l13 9.5v15a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2z"/><path d="M14 33V21h12v12M12 16h16M17 16v-4h6v4"/></svg></span><span><b>LOAN LEDGER</b><small>LENDING MANAGEMENT</small></span></a>
+    <label class="sfdc-global-search loanledger-side-search" for="crm-search"><span class="loanledger-search-title">FIND A BORROWER</span><span class="loanledger-search-input"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg><input id="crm-search" type="search" placeholder="Name, phone or loan ID" value="${esc(filter.q)}" autocomplete="off"></span></label>
+    <nav class="sfdc-nav bank-nav">${groups.map(g => `<a href="#${g[1][0]}" class="${g === curGroup ? 'on' : ''}" aria-current="${g === curGroup ? 'page' : 'false'}"><span class="nav-icon">${navIcon(iconKey(g))}</span><span class="nav-label">${g[0]}</span></a>`).join('')}</nav>
+    <a class="loanledger-account-link" href="#account"><span class="loanledger-account-avatar">${esc((me.name || me.business || 'L').slice(0,1).toUpperCase())}</span><span class="loanledger-account-copy"><b>${esc(me.name || me.business)}</b><small>Account & settings</small></span><span class="loanledger-account-chevron">›</span></a>
+    <button type="button" class="sfdc-nav-meta" id="sidebarToggle" aria-label="Collapse sidebar" title="Collapse sidebar"><span class="sidebar-toggle-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M15 18l-6-6 6-6"/></svg></span><span class="sidebar-toggle-text">Collapse menu</span></button>
   </div>
-  <div class="ll-acme-app-frame">
-    <aside class="ll-acme-sidebar" id="appNav">
-      <div class="ll-acme-workspace-name"><span class="ll-acme-workspace-dot"></span><span>${esc(me.business || me.name || "My workspace")}</span></div>
-      <nav class="sfdc-nav bank-nav ll-acme-side-nav" aria-label="Main navigation">${groups.map(g => `<a href="#${g[1][0]}" class="${g === curGroup ? 'on' : ''}" aria-current="${g === curGroup ? 'page' : 'false'}"><span class="nav-icon">${navIcon(iconKey(g))}</span><span class="nav-label">${g[0]}</span></a>`).join('')}</nav>
-      <div class="ll-acme-sidebar-bottom">
-        <a class="loanledger-account-link" href="#account"><span class="loanledger-account-avatar">${esc((me.name || me.business || 'L').slice(0,1).toUpperCase())}</span><span class="loanledger-account-copy"><b>${esc(me.name || me.business)}</b><small>Account & settings</small></span><span class="loanledger-account-chevron">›</span></a>
-        <button type="button" class="sfdc-nav-meta" id="sidebarToggle" aria-label="Collapse sidebar" title="Collapse sidebar"><span class="sidebar-toggle-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M15 18l-6-6 6-6"/></svg></span><span class="sidebar-toggle-text">Collapse menu</span></button>
-      </div>
-    </aside>
-    <section class="ll-acme-workspace">
-      <div class="crumbs" id="crumbs" ${current === 'overview' ? 'hidden' : ''}><a href="#overview" class="crumb-back" aria-label="Back to Home" title="Back to Home">←</a><a href="#overview" class="crumb-home">Home</a><span class="crumb-sep">›</span><b>${esc((navItems.find(([k]) => k === current || (k === 'borrowers' && current === 'loan')) || ['', 'Page'])[1])}</b></div>
-      ${curGroup[1].length > 1 ? `<nav class="subnav" aria-label="${curGroup[0]} pages">${curGroup[1].map(k => `<a href="#${k}" class="${k === pageKey ? 'on' : ''}" aria-current="${k === pageKey ? 'page' : 'false'}">${pageName[k] || k}</a>`).join('')}</nav>` : ''}
-      <main id="main" tabindex="-1"></main>
-    </section>
-  </div>
+  <div class="crumbs" id="crumbs" ${current === 'overview' ? 'hidden' : ''}><a href="#overview" class="crumb-back" aria-label="Back to Home" title="Back to Home">←</a><a href="#overview" class="crumb-home">Home</a><span class="crumb-sep">›</span><b>${esc((navItems.find(([k]) => k === current || (k === 'borrowers' && current === 'loan')) || ['', 'Page'])[1])}</b></div>
+  ${curGroup[1].length > 1 ? `<nav class="subnav" aria-label="${curGroup[0]} pages">${curGroup[1].map(k => `<a href="#${k}" class="${k === pageKey ? 'on' : ''}" aria-current="${k === pageKey ? 'page' : 'false'}">${pageName[k] || k}</a>`).join('')}</nav>` : ''}
   <div class="drawer-backdrop" id="drawerBack" hidden></div>
   <aside class="nav-drawer" id="navDrawer" role="dialog" aria-modal="true" aria-label="Main menu" aria-hidden="true">
     <div class="drawer-head"><b>Menu</b><button type="button" class="drawer-close" id="drawerClose" aria-label="Close menu">✕</button></div>
     ${(limited ? [['', [['overview', 'Dashboard'], ['borrowers', 'Loans'], ['people', 'People'], ['eod', 'Accounts'], ['follow-ups', 'Reminders'], ['activity', 'Activity log']]], ['You', [['account', 'Profile & security']]]] : [['', [['overview', 'Dashboard']]], ['Money', [['eod', 'Accounts'], ['statements', 'Statements'], ['bank-tools', 'Bank tools']]], ['Lending', [['collections', 'Collections'], ['borrowers', 'Loans'], ['lending', 'Lending'], ['follow-ups', 'Reminders']]], ['Tools', [['activity', 'Activity log']]], ['You', [['account', 'Profile & security']]]]).map(([h, items]) => (h ? '<h4>' + h + '</h4>' : '') + items.map(([k, n]) => '<a href="#' + k + '" class="' + (k === current || (k === 'borrowers' && current === 'loan') ? 'on' : '') + '"><span class="nav-icon">' + navIcon(k) + '</span>' + n + '</a>').join('')).join('')}
-  </aside>`;
+  </aside><main id="main" tabindex="-1"></main>`;
   root.classList.toggle('has-subnav', curGroup[1].length > 1);
-  const drawer = $('#navDrawer'), backdrop = $('#drawerBack'), menuBtn = $('#mobileNavToggle');
+  const drawer = $('#navDrawer'), backdrop = $('#drawerBack'), menuBtn = $('#menuBtn');
   const setDrawer = open => { drawer.classList.toggle('open', open); backdrop.hidden = !open; drawer.setAttribute('aria-hidden', String(!open)); menuBtn.setAttribute('aria-expanded', String(open)); if (open) $('#drawerClose').focus(); };
   menuBtn.onclick = () => setDrawer(!drawer.classList.contains('open'));
   $('#drawerClose').onclick = backdrop.onclick = () => setDrawer(false);
@@ -539,33 +526,6 @@ function overview(main) {
       hero.before(grid); grid.append(col, rail); after.forEach(n => { if (n !== lower) col.append(n); }); rail.append(lower);
     }
   }
-  // Premium fintech dashboard structure: reorganize existing rendered elements without
-  // changing the data model, calculations, routes, form hooks, or event handlers.
-  const oldDashHead = main.querySelector('.bank-page-head.dash-head');
-  if (oldDashHead) {
-    oldDashHead.classList.add('pf-dashboard-header');
-    const greeting = oldDashHead.querySelector('h1');
-    if (greeting) greeting.textContent = 'Portfolio overview';
-    const subtitle = oldDashHead.querySelector('.page-subtitle');
-    if (subtitle) subtitle.textContent = 'A clear view of your lending activity and collections';
-    const glance = oldDashHead.querySelector('.glance');
-    if (glance) glance.classList.add('pf-status-strip');
-    const actions = oldDashHead.querySelector('.bank-head-actions');
-    if (actions) actions.classList.add('pf-header-actions');
-  }
-  const quickActions = main.querySelector('.act-grid.bk-quick');
-  if (quickActions) {
-    quickActions.classList.add('pf-quick-actions');
-    quickActions.setAttribute('aria-label','Quick actions');
-  }
-  const portfolioHero = main.querySelector('.balance-hero');
-  if (portfolioHero) portfolioHero.classList.add('pf-portfolio-hero');
-  const interestWidget = main.querySelector('.interest-collection-widget');
-  if (interestWidget) interestWidget.classList.add('pf-interest-widget');
-  const insights = main.querySelector('.bank-insights-grid');
-  if (insights) insights.classList.add('pf-insights-grid');
-  const lowerPanels = main.querySelector('.bank-lower-grid');
-  if (lowerPanels) lowerPanels.classList.add('pf-attention-grid');
   // Split the long portfolio page into two in-widget workspaces.
   // Keep the dashboard summary and action rail together; move analytics and reports
   // into their own tab without re-rendering or changing any source calculations.
@@ -680,119 +640,6 @@ function overview(main) {
     let saved = false; try { saved = localStorage.getItem('ll-mask') === '1'; } catch (e) {}
     apply(saved); eye.onclick = () => { const on = !document.body.classList.contains('mask-money'); apply(on); try { localStorage.setItem('ll-mask', on ? '1' : '0'); } catch (e) {} }; }
   main.querySelectorAll('[data-act=loan]').forEach(b => b.onclick = () => loanForm());
-
-  // Home v6 (clean "Today / Your overview" layout). Display only: reads the same totals/loans already loaded; the older blocks stay in the page for their handlers.
-  { const head = main.querySelector('.dash-head'); if (head) {
-    const COL = ['#8b4cf7', '#0b4fb0', '#12a5b3', '#d95a00', '#9b0033'];
-    const mths = interestMonths.slice(-12); const maxv = Math.max(1, ...mths.map(m => Math.max(Number(m.collected) || 0, Number(m.expected) || 0)));
-    const W = 640, H = 150, pt = (v, i) => (mths.length > 1 ? i / (mths.length - 1) * W : W / 2).toFixed(1) + ',' + (H - 6 - (Number(v) || 0) / maxv * (H - 14)).toFixed(1);
-    const chart = mths.length ? '<svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" class="st-svg" role="img" aria-label="Interest collected versus expected by month">' + [0.25, 0.5, 0.75].map(f => '<line x1="0" x2="' + W + '" y1="' + (H * f).toFixed(0) + '" y2="' + (H * f).toFixed(0) + '" class="st-grid-line"/>').join('') + '<polyline class="st-line-prev" points="' + mths.map((m, i) => pt(m.expected, i)).join(' ') + '"/><polyline class="st-line" points="' + mths.map((m, i) => pt(m.collected, i)).join(' ') + '"/></svg><div class="st-axis"><span>' + monthName(mths[0].month) + '</span><span>' + monthName(mths[mths.length - 1].month) + '</span></div>' : '<p class="panel-empty">Monthly history will appear here.</p>';
-    const bk = data.buckets.filter(b => b.name !== 'Closed'); const tot = Math.max(1, bk.reduce((a, b) => a + Number(b.outstanding || 0), 0));
-    const person = l => '<span><b>' + esc(l.name) + '</b><small>' + esc(l.code) + '</small></span>';
-    const top5 = data.loans.filter(l => l.status !== 'Closed' && Number(l.outstanding) > 0 && l.money_type !== 'Saving').sort((a, b) => Number(b.outstanding) - Number(a.outstanding)).slice(0, 5);
-    const sec = document.createElement('section'); sec.className = 'st-home';
-    sec.innerHTML =
-      '<div class="st-h"><h2>Today</h2><button type="button" class="st-btn" id="stNew">+ New loan</button></div>' +
-      '<div class="st-today"><div class="st-chart"><div class="st-metrics"><div><span>Interest received · ' + monthName(selectedInterestMonth.month) + '</span><b class="st-num">' + rs(selectedInterestMonth.collected) + '</b></div><div><span>Expected this month</span><b class="st-num">' + rs(selectedInterestMonth.expected) + '</b></div><div><span>Collected</span><b class="st-num">' + selectedInterestMonth.collection_pct.toFixed(1) + '%</b></div></div>' + chart + '<div class="st-legend"><i class="a"></i>Received <i class="b"></i>Expected</div></div>' +
-      '<div class="st-side"><div class="st-kv"><span>Money lent out</span><button type="button" class="st-link" id="stPrin">View</button><b class="st-num">' + rs(t.outstanding) + '</b><small>Still to come back · ' + t.active + ' running loans</small></div>' +
-      '<div class="st-kv"><span>Interest still to receive</span><a class="st-link" href="' + (me.access?.full === false ? '#follow-ups' : '#collections') + '">View</a><b class="st-num">' + rs(t.interest_due) + '</b><small>' + (t.overdue_loans ? t.overdue_loans + ' loan(s) late' : 'Nobody is late') + '</small></div></div></div>' +
-      '<div class="st-h"><h2>Your overview</h2><a class="st-btn" href="#health">Portfolio health</a></div>' +
-      '<div class="st-grid">' +
-      '<div class="st-card"><h3>Repayment health</h3><p class="st-sub">Principal by overdue stage</p><div class="st-stack">' + bk.map((b, i) => '<i style="flex:' + Math.max(Number(b.outstanding || 0) / tot, 0.004) + ';background:' + COL[i % 5] + '"></i>').join('') + '</div>' + bk.map((b, i) => '<div class="st-row"><span><i class="sw" style="background:' + COL[i % 5] + '"></i>' + LATE[b.name] + ' <small>(' + b.count + ')</small></span><b class="st-num">' + rs(b.outstanding) + '</b></div>').join('') + '<div class="st-foot"><a href="#borrowers">View all loans</a><span>Principal given back ' + t.cover_pct + '%</span></div></div>' +
-      '<div class="st-card"><h3>This month’s interest</h3><p class="st-sub">' + monthName(selectedInterestMonth.month) + ' · received vs expected</p><div class="st-row"><span>Received</span><b class="st-num">' + rs(selectedInterestMonth.collected) + '</b></div><div class="st-row"><span>Expected</span><b class="st-num">' + rs(selectedInterestMonth.expected) + '</b></div><div class="st-row"><span>Pending</span><b class="st-num due">' + rs(selectedInterestMonth.pending) + '</b></div><div class="st-bar"><i style="width:' + Math.min(100, Math.max(0, selectedInterestMonth.collection_pct)) + '%"></i></div><div class="st-foot"><button type="button" class="st-link" id="stInt">View who has paid</button><span>' + selectedInterestMonth.collection_pct.toFixed(1) + '% collected</span></div></div>' +
-      '<div class="st-card st-insight"><h3>Quick access</h3><p class="st-sub">Jump to the tools you use most</p><a href="#borrowers">Record a payment →</a><a href="#settle">Settlement quote →</a><a href="#people">People who owe you →</a><a href="#follow-ups">Reminders →</a><a href="#eod">Accounts →</a></div>' +
-      '<div class="st-card"><h3>Top borrowers by money lent</h3><p class="st-sub">Largest principal still with borrowers</p>' + (top5.map(l => '<a class="st-row st-link-row" href="#loan/' + l.id + '">' + person(l) + '<b class="st-num">' + rs(l.outstanding) + '</b></a>').join('') || '<p class="panel-empty">No running loans.</p>') + '<div class="st-foot"><a href="#people">View all people</a></div></div>' +
-      '<div class="st-card"><h3>Late payments</h3><p class="st-sub">Call these first</p>' + (late.slice(0, 5).map(l => '<a class="st-row st-link-row" href="#loan/' + l.id + '">' + person(l) + '<span class="st-badge ' + (l.dpd > 30 ? 'bad' : 'warn') + '">' + l.dpd + ' days late</span></a>').join('') || '<p class="panel-empty">Nobody is late. 🎉</p>') + '<div class="st-foot"><a href="#borrowers">View all borrowers</a></div></div>' +
-      '<div class="st-card"><h3>Coming up</h3><p class="st-sub">Due in the next 7 days</p>' + (soon.slice(0, 5).map(l => '<a class="st-row st-link-row" href="#loan/' + l.id + '">' + person(l) + '<span class="st-meta">' + dt(l.followup) + '</span></a>').join('') || '<p class="panel-empty">Nothing due this week.</p>') + '<div class="st-foot"><a href="#follow-ups">View reminders</a></div></div>' +
-      '</div>';
-    head.after(sec);
-    $('#stNew').onclick = () => loanForm();
-    $('#stPrin').onclick = () => $('#principalPanelOpen') && $('#principalPanelOpen').click();
-    $('#stInt').onclick = () => { const b = $('#interestCollectionToggle'); if (b) { b.click(); b.scrollIntoView({behavior: 'smooth', block: 'center'}); } };
-  } }
-  buildAcmeDashboard(main, { totals: t, selectedInterestMonth, late, soon });
-}
-
-function buildAcmeDashboard(main, context) {
-  // Presentation-only dashboard composition. All displayed figures come from the
-  // already-calculated dashboard payload; no financial formulas or API calls here.
-  const { totals: t, selectedInterestMonth: month, late, soon } = context;
-  const existingHeader = main.querySelector('.bank-page-head.dash-head');
-  const quickActions = main.querySelector('.act-grid.bk-quick');
-  const alert = main.querySelector('.bk-alert');
-  const balance = main.querySelector('.balance-hero');
-  const interest = main.querySelector('.interest-collection-widget');
-  const homeGrid = main.querySelector('.home-grid');
-  if (!existingHeader || !balance || !homeGrid || main.querySelector('.ll-acme-dashboard')) return;
-
-  const dashboard = document.createElement('section');
-  dashboard.className = 'll-acme-dashboard';
-  const heading = document.createElement('div');
-  heading.className = 'll-acme-page-heading';
-  heading.innerHTML = '<div><div class="ll-acme-kicker">LENDLEDGER / WORKSPACE</div><h1>Dashboard</h1><p>Portfolio performance and what needs your attention today.</p></div>';
-  const actions = existingHeader.querySelector('.bank-head-actions');
-  const eye = existingHeader.querySelector('.eye-toggle');
-  const actionBar = document.createElement('div');
-  actionBar.className = 'll-acme-page-actions';
-  if (actions) actionBar.append(actions);
-  if (eye) actionBar.append(eye);
-  heading.append(actionBar);
-
-  const metrics = document.createElement('div');
-  metrics.className = 'll-acme-metric-strip';
-  const metric = (label, value, note, tone) => {
-    const card = document.createElement('article');
-    card.className = 'll-acme-metric ' + (tone || '');
-    const l = document.createElement('span'); l.className = 'll-acme-metric-label'; l.textContent = label;
-    const v = document.createElement('strong'); v.className = 'll-acme-metric-value'; v.textContent = value;
-    const n = document.createElement('small'); n.textContent = note;
-    card.append(l, v, n); return card;
-  };
-  metrics.append(
-    metric('Outstanding principal', rs(t.outstanding), 'Still to be returned', 'blue'),
-    metric('Active loans', String(t.active), 'Currently running'),
-    metric('Interest received', rs(t.interest_paid), 'Recognised revenue', 'green'),
-    metric('Interest pending', rs(t.interest_due), 'Billed, not yet received', 'amber'),
-    metric('Collection rate', Number(month.collection_pct || 0).toFixed(1) + '%', monthName(month.month) + ' collection'),
-    metric('Overdue loans', String(t.overdue_loans || late.length), late.length + ' borrowers need attention', late.length ? 'red' : 'green')
-  );
-
-  const content = document.createElement('div');
-  content.className = 'll-acme-dashboard-content';
-  const mainColumn = document.createElement('div');
-  mainColumn.className = 'll-acme-dashboard-primary';
-  const sideColumn = document.createElement('aside');
-  sideColumn.className = 'll-acme-dashboard-side';
-  mainColumn.append(balance);
-  if (interest) mainColumn.append(interest);
-  mainColumn.append(homeGrid);
-  if (alert) sideColumn.append(alert);
-  if (quickActions) {
-    const quickPanel = document.createElement('section');
-    quickPanel.className = 'll-acme-quick-panel';
-    const quickTitle = document.createElement('h2'); quickTitle.textContent = 'Quick actions';
-    quickPanel.append(quickTitle, quickActions);
-    sideColumn.append(quickPanel);
-  }
-  const attention = homeGrid.querySelector('.home-rail');
-  if (attention) {
-    attention.classList.add('ll-acme-attention');
-    const h = document.createElement('h2'); h.textContent = 'Needs attention';
-    attention.prepend(h);
-    sideColumn.append(attention);
-  }
-  content.append(mainColumn, sideColumn);
-  const st = main.querySelector('.st-home');
-  if (st) { const k = document.createElement('div'); k.className = 'st-kpis';
-    const ic = {a: '₹', b: '▤', c: '⏳', d: '%'};
-    const card = (cls, icon, label, value, note) => '<article class="st-kpi ' + cls + '"><span class="st-ico">' + icon + '</span><span class="st-kl">' + label + '</span><b class="st-num">' + value + '</b><small>' + note + '</small></article>';
-    k.innerHTML = card('g', ic.a, 'Money lent out', rs(t.outstanding), 'Still to come back') + card('b', ic.b, 'Running loans', String(t.active), (t.overdue_loans || late.length) + ' late · ' + soon.length + ' due soon') + card('o', ic.c, 'Interest pending', rs(t.interest_due), 'Billed, not yet received') + card('p', ic.d, 'Collection rate', Number(month.collection_pct || 0).toFixed(1) + '%', monthName(month.month) + ' interest collected');
-    const spark = (key, cls) => { const ms = (data.interestComparison || []).slice(-8); if (ms.length < 2) return ''; const mx = Math.max(1, ...ms.map(m => Number(m[key]) || 0)); return '<svg class="st-spark ' + cls + '" viewBox="0 0 100 24" preserveAspectRatio="none" aria-hidden="true"><polyline points="' + ms.map((m, i) => (i / (ms.length - 1) * 100).toFixed(1) + ',' + (22 - (Number(m[key]) || 0) / mx * 20).toFixed(1)).join(' ') + '"/></svg>'; };
-    const foot = '<div class="st-live"><span class="dot"></span>Live<em>' + dt(data.today) + '</em></div>';
-    [...k.children].forEach((el, i) => el.insertAdjacentHTML('beforeend', [spark('collected', 'g'), '', spark('pending', 'o'), spark('collection_pct', 'p')][i] + foot));
-    st.prepend(k); dashboard.append(heading, metrics, st, content); }
-  else dashboard.append(heading, metrics, content);
-  existingHeader.replaceWith(dashboard);
 }
 
 // Bank-style filter bar for a table: search, optional dropdowns on columns, and a date range (rows carry data-d="YYYY-MM-DD").
