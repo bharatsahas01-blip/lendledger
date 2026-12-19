@@ -13,7 +13,6 @@ const SESSION_SECONDS = 60 * 60 * 12;
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 const PHONE = /^\+?[0-9][0-9 \-]{7,17}$/;
 const FAILS = new Map();
-const ASSISTANT_LIMITS = new Map();
 const DUMMY_HASH = hashPassword('not-a-real-password');
 const db = open();
 const dbReady = db.init();
@@ -410,50 +409,6 @@ async function api(req, method, url, body, headers) {
   // every record and calculation stays scoped to, and computed for, the signed-in user exactly as before).
   // Owner: Bharatsahas01@gmail.com (override with FULL_ACCESS_EMAILS, comma separated).
   access.full = isOwnerEmail(user.email);
-
-  if (is('POST', '/api/assistant/chat')) {
-    const apiKey = String(process.env.OPENAI_API_KEY || '').trim();
-    if (!apiKey) throw new HttpError(503, 'AI assistant is not configured yet. Add OPENAI_API_KEY in the hosting environment.');
-    const recent = (ASSISTANT_LIMITS.get(uid) || []).filter(t => t > now() - 60);
-    if (recent.length >= 12) throw new HttpError(429, 'Please wait a moment before sending another message.');
-    const messages = Array.isArray(body.messages) ? body.messages.slice(-12) : [];
-    if (!messages.length || messages.length > 12) throw bad('Send a message to the assistant.');
-    const safeMessages = messages.map(m => {
-      if (!m || !['user','assistant'].includes(m.role)) throw bad('Invalid chat message.');
-      const content = String(m.content || '').trim();
-      if (!content || content.length > 3000) throw bad('Each message must be 1 to 3,000 characters.');
-      return { role: m.role, content };
-    });
-    if (safeMessages[safeMessages.length - 1].role !== 'user') throw bad('The latest message must be from you.');
-    ASSISTANT_LIMITS.set(uid, [...recent, now()]);
-    let response;
-    try {
-      response = await fetch('https://api.openai.com/v1/chat/completions', {
-        method: 'POST',
-        headers: { 'Authorization': 'Bearer ' + apiKey, 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          model: String(process.env.OPENAI_MODEL || 'gpt-4o-mini').trim(),
-          temperature: 0.3,
-          max_tokens: 700,
-          messages: [
-            { role: 'system', content: 'You are the LendLedger assistant. Help explain lending records, app navigation, and general finance concepts clearly. You do not have access to the user’s private ledger or database unless information is explicitly included in this conversation. Never claim to have changed records, sent reminders, or performed transactions. For calculations, show assumptions and ask for missing inputs. Do not request passwords, OTPs, API keys, or other secrets.' },
-            ...safeMessages
-          ]
-        }),
-        signal: AbortSignal.timeout(25000)
-      });
-    } catch {
-      throw new HttpError(502, 'The AI service could not be reached. Please try again.');
-    }
-    const result = await response.json().catch(() => ({}));
-    if (!response.ok) {
-      console.error('Assistant provider error:', response.status, result.error?.type || 'unknown');
-      throw new HttpError(response.status === 429 ? 429 : 502, response.status === 429 ? 'AI usage limit reached. Please try again later.' : 'The AI service returned an error. Please try again.');
-    }
-    const answer = String(result.choices?.[0]?.message?.content || '').trim();
-    if (!answer) throw new HttpError(502, 'The assistant returned an empty response.');
-    return { reply: answer };
-  }
 
   if (is('GET', '/api/2fa/status')) return { enabled: !!user.totp_enabled, pending: !!user.totp_pending_secret && user.totp_pending_expires > now() };
   if (is('POST', '/api/2fa/setup')) {
@@ -904,7 +859,7 @@ async function api(req, method, url, body, headers) {
 }
 
 // ---------- HTTP ----------
-const TYPES = { 'index.html': 'text/html', 'app.js': 'text/javascript', 'app.css': 'text/css', 'chatbot.js': 'text/javascript', 'chatbot.css': 'text/css' };
+const TYPES = { 'index.html': 'text/html', 'app.js': 'text/javascript', 'app.css': 'text/css' };
 
 function readBody(req) {
   return new Promise((resolve, reject) => {
